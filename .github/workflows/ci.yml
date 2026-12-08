@@ -18,7 +18,32 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      # Por ahora solo los tests JVM (no necesitan el Android SDK).
-      # La compilación de la app Android se añadirá a la CI más adelante.
+      # Tests JVM de los módulos core/* (no necesitan el Android SDK).
       - name: Tests de los módulos JVM (modelo, utilidades, catálogo, parser)
         run: ./gradlew :core:model:test :core:common:test :core:catalog:test :core:parser:test --console=plain
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      # El runner trae un Android SDK, pero puede faltarle la plataforma 37.1 o las build-tools:
+      # se instalan aquí, en GitHub (las licencias del SDK se aceptan en el runner, no en el portátil).
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.1 build-tools;36.1.0 build-tools;36.0.0 platform-tools'
+      # Solo la versión de depuración: la firma de publicación nunca entra en la CI.
+      - name: Tests de las pantallas y de la mascota
+        run: ./gradlew :core:designsystem:testDebugUnitTest :app:testDebugUnitTest --console=plain
+      - name: Compilar el APK de prueba
+        run: ./gradlew :app:assembleDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arviko-connect-debug
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error
