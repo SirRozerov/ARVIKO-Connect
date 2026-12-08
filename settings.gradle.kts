@@ -1,5 +1,7 @@
 pluginManagement {
     repositories {
+        // google() solo aloja AndroidX y el plugin de Android (AGP), no el Android SDK.
+        google()
         gradlePluginPortal()
         mavenCentral()
     }
@@ -8,6 +10,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        google()
         mavenCentral()
     }
 }
@@ -16,4 +19,5 @@ rootProject.name = "arviko-connect"
 
 // Módulos JVM puros (no necesitan el Android SDK).
 include(":core:model", ":core:common", ":core:catalog", ":core:parser")
-// Los módulos Android (:app, :core:security, :feature:*…) se añadirán cuando haya SDK.
+// App Android (Jetpack Compose). Los módulos :core:security, :feature:*… se añadirán después.
+include(":app")

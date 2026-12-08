@@ -9,3 +9,6 @@ local.properties
 *.keystore
 *.p12
 keystore.properties
+connect-firma.*
+# Capturas de prueba de las pantallas (se generan, no se guardan)
+capturas/

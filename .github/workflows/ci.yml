@@ -18,5 +18,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - name: Tests de los módulos JVM (parser, catálogo, utilidades)
-        run: ./gradlew test --console=plain
+      # Por ahora solo los tests JVM (no necesitan el Android SDK).
+      # La compilación de la app Android se añadirá a la CI más adelante.
+      - name: Tests de los módulos JVM (modelo, utilidades, catálogo, parser)
+        run: ./gradlew :core:model:test :core:common:test :core:catalog:test :core:parser:test --console=plain
