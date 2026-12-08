@@ -1,0 +1,74 @@
+package org.arviko.connect.core.catalog
+
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+
+/**
+ * Reglas del catálogo (03-modelo-datos §4). Si devuelve errores, la CI falla.
+ */
+object ValidadorCatalogo {
+    private val MARCADORES_PERMITIDOS = setOf("numero", "pin", "importe", "codigo", "pin_actual", "pin_nuevo")
+    private val MARCADOR = Regex("""\{([a-z_]+)\}""")
+    private val CODIGO_USSD = Regex("""^[*#][0-9*#]*#?$""")
+    private val HEX_64 = Regex("""^[0-9a-f]{64}$""")
+    private val PAQUETE = Regex("""^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$""")
+
+    fun validar(c: Catalogo): List<String> = buildList {
+        if (c.version < 1) add("version debe ser ≥ 1")
+        fecha(c.revisado, "revisado")?.let(::add)
+
+        duplicados(c.codigos.map { it.id }, "codigo")?.let(::add)
+        c.codigos.forEach { cod ->
+            if (!CODIGO_USSD.matches(cod.codigo)) add("Código ${cod.id}: formato no válido «${cod.codigo}»")
+            if (!https(cod.fuenteUrl)) add("Código ${cod.id}: fuente_url debe ser https")
+            fecha(cod.fuenteFecha, "Código ${cod.id}: fuente_fecha")?.let(::add)
+        }
+
+        duplicados(c.plantillasOperacion.map { it.id }, "plantilla")?.let(::add)
+        c.plantillasOperacion.forEach { p ->
+            val desconocidos = MARCADOR.findAll(p.plantilla).map { it.groupValues[1] }.toSet() - MARCADORES_PERMITIDOS
+            if (desconocidos.isNotEmpty()) add("Plantilla ${p.id}: marcadores desconocidos $desconocidos")
+            if (!CODIGO_USSD.matches(MARCADOR.replace(p.plantilla, "0"))) add("Plantilla ${p.id}: formato no válido")
+            if (!https(p.fuenteUrl)) add("Plantilla ${p.id}: fuente_url debe ser https")
+            fecha(p.fuenteFecha, "Plantilla ${p.id}: fuente_fecha")?.let(::add)
+        }
+
+        duplicados(c.planes.map { it.id }, "plan")?.let(::add)
+        c.planes.forEach { p ->
+            if (p.canales.isEmpty()) add("Plan ${p.id}: sin canales de compra")
+            if (p.precio <= 0) add("Plan ${p.id}: precio debe ser > 0")
+            if (p.nombre.isBlank()) add("Plan ${p.id}: sin nombre")
+            if (p.vigenciaDias != null && p.vigenciaDias <= 0) add("Plan ${p.id}: vigencia no válida")
+            if (!https(p.fuenteUrl)) add("Plan ${p.id}: fuente_url debe ser https")
+            fecha(p.fuenteFecha, "Plan ${p.id}: fuente_fecha")?.let(::add)
+        }
+
+        // Regla RF-K2 (a): ningún código del catálogo puede ser una compra con la confirmación incluida.
+        // Hoy solo se permite el menú *133# tal cual.
+        c.codigos.filter { it.codigo.startsWith("*133") && it.codigo != "*133#" }
+            .forEach { add("Código ${it.id}: no se permiten atajos de compra (*133 con opciones)") }
+
+        c.appsOficiales.forEach { a ->
+            if (a.paquete != null && !PAQUETE.matches(a.paquete)) add("App ${a.id}: paquete no válido")
+            a.sha256Firma.filterNot { HEX_64.matches(it) }.forEach { add("App ${a.id}: huella no válida «$it»") }
+            if (a.sha256Firma.isNotEmpty() && a.paquete == null) add("App ${a.id}: huella sin paquete")
+            if (a.urlDescargaOficial != null && !https(a.urlDescargaOficial)) add("App ${a.id}: url de descarga debe ser https")
+        }
+        c.urlsOficiales.filterNot { https(it.url) }.forEach { add("URL ${it.id}: debe ser https") }
+        if (c.portalWifi.dominiosAutofill.isEmpty()) add("portal_wifi.dominios_autofill vacío")
+        c.portalWifi.dominiosAutofill.filterNot { it.endsWith(".etecsa.net") || it.endsWith(".etecsa.cu") }
+            .forEach { add("Dominio Autofill fuera de ETECSA: $it") }
+    }
+
+    private fun https(url: String) = url.startsWith("https://")
+
+    private fun fecha(texto: String, campo: String): String? = try {
+        LocalDate.parse(texto); null
+    } catch (_: DateTimeParseException) {
+        "$campo: fecha no válida «$texto» (formato aaaa-mm-dd)"
+    }
+
+    private fun duplicados(ids: List<String>, que: String): String? =
+        ids.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+            .takeIf { it.isNotEmpty() }?.let { "Ids de $que repetidos: $it" }
+}

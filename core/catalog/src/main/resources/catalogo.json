@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "revisado": "2026-12-08",
+  "codigos": [
+    {"id": "saldo", "codigo": "*222#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "bono", "codigo": "*222*266#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "datos", "codigo": "*222*328#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "voz", "codigo": "*222*869#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "sms", "codigo": "*222*767#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "amigos", "codigo": "*222*264#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "validacion", "codigo": "*222*468#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "menu_planes", "codigo": "*133#", "tipo": "MENU", "fuente_url": "https://www.mincom.gob.cu/es/printpdf/6703", "fuente_fecha": "2025-05-30"},
+    {"id": "menu_transferencias", "codigo": "*234#", "tipo": "MENU", "fuente_url": "https://help.fonoma.com/es/articles/11345908-extra-services-and-savings-options-for-mobile-users", "fuente_fecha": "2026-01-14"},
+    {"id": "menu_recarga", "codigo": "*666", "tipo": "MENU", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "cobro_revertido", "codigo": "*99", "tipo": "MARCADOR", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "numero_privado", "codigo": "#31#", "tipo": "MARCADOR", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"}
+  ],
+  "plantillas_operacion": [
+    {"id": "transferir", "plantilla": "*234*1*{numero}*{pin}*{importe}#", "fuente_url": "https://help.fonoma.com/es/articles/11345908-extra-services-and-savings-options-for-mobile-users", "fuente_fecha": "2026-01-14"},
+    {"id": "cambiar_pin", "plantilla": "*234*2*{pin_actual}*{pin_nuevo}#", "fuente_url": "https://help.fonoma.com/es/articles/11345908-extra-services-and-savings-options-for-mobile-users", "fuente_fecha": "2026-01-14"},
+    {"id": "recargar_codigo", "plantilla": "*662*{codigo}#", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"}
+  ],
+  "planes": [
+    {"id": "comb-120", "categoria": "COMBINADO", "nombre": "Combinado 2 GB", "precio": 120, "moneda": "CUP", "contenido": {"datos_mb": 2048, "voz_min": 15, "sms": 20}, "vigencia_dias": 35, "canales": ["USSD_133"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "comb-240", "categoria": "COMBINADO", "nombre": "Combinado 4 GB", "precio": 240, "moneda": "CUP", "contenido": {"datos_mb": 4096, "voz_min": 35, "sms": 40}, "vigencia_dias": 35, "canales": ["USSD_133"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "datos-240", "categoria": "DATOS", "nombre": "Datos 4,5 GB", "precio": 240, "moneda": "CUP", "contenido": {"datos_mb": 4608}, "vigencia_dias": 35, "canales": ["USSD_133"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "comb-360", "categoria": "COMBINADO", "nombre": "Combinado 6 GB", "precio": 360, "moneda": "CUP", "contenido": {"datos_mb": 6144, "voz_min": 60, "sms": 70}, "vigencia_dias": 35, "canales": ["USSD_133"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "voz-80", "categoria": "VOZ", "nombre": "Voz 80 min", "precio": 480, "moneda": "CUP", "contenido": {"voz_min": 80}, "canales": ["USSD_133", "TRANSFERMOVIL", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "voz-120", "categoria": "VOZ", "nombre": "Voz 120 min", "precio": 690, "moneda": "CUP", "contenido": {"voz_min": 120}, "canales": ["USSD_133", "TRANSFERMOVIL", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "sms-200", "categoria": "SMS", "nombre": "200 SMS", "precio": 90, "moneda": "CUP", "contenido": {"sms": 200}, "canales": ["USSD_133", "TRANSFERMOVIL", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "todus-600", "categoria": "TODUS", "nombre": "Mensajería toDus 600 MB", "precio": 25, "moneda": "CUP", "contenido": {"datos_mb": 600, "nota": "Solo para toDus"}, "canales": ["USSD_133", "TRANSFERMOVIL", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "extra-cup-3", "categoria": "EXTRA", "nombre": "Datos Extra 3 GB", "precio": 3360, "moneda": "CUP", "contenido": {"datos_mb": 3072, "nota": "No se compra con saldo"}, "canales": ["TRANSFERMOVIL", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "extra-cup-7", "categoria": "EXTRA", "nombre": "Datos Extra 7 GB", "precio": 6720, "moneda": "CUP", "contenido": {"datos_mb": 7168, "nota": "No se compra con saldo"}, "canales": ["TRANSFERMOVIL", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "extra-cup-15", "categoria": "EXTRA", "nombre": "Datos Extra 15 GB", "precio": 11760, "moneda": "CUP", "contenido": {"datos_mb": 15360, "nota": "No se compra con saldo"}, "canales": ["TRANSFERMOVIL", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "extra-usd-4", "categoria": "EXTRA", "nombre": "Datos Extra 4 GB (USD)", "precio": 10, "moneda": "USD", "contenido": {"datos_mb": 4096, "nota": "Monedero MiTransfer o tarjeta internacional en oficinas"}, "canales": ["MITRANSFER", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "extra-usd-8", "categoria": "EXTRA", "nombre": "Combinado Extra 8 GB (USD)", "precio": 20, "moneda": "USD", "contenido": {"datos_mb": 8192, "voz_min": 75, "sms": 80, "nota": "Monedero MiTransfer o tarjeta internacional en oficinas"}, "canales": ["MITRANSFER", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "extra-usd-16", "categoria": "EXTRA", "nombre": "Datos Extra 16 GB (USD)", "precio": 35, "moneda": "USD", "contenido": {"datos_mb": 16384, "nota": "Monedero MiTransfer o tarjeta internacional en oficinas"}, "canales": ["MITRANSFER", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/11345336-all-mobile-data-plan-prices-in-cuba", "fuente_fecha": "2026-01-15"},
+    {"id": "hogar-30", "categoria": "HOGAR", "nombre": "Nauta Hogar 30 h", "precio": 250, "moneda": "CUP", "contenido": {"horas": 30, "velocidad_mbps": 1}, "canales": ["TRANSFERMOVIL", "ENZONA", "MITRANSFER", "PORTAL_NAUTA", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/1262275-nauta-hogar-en-cuba-que-es-como-activarlo-planes-precios-y-nuevas-opciones-en-cup-y-usd", "fuente_fecha": "2026-01-15"},
+    {"id": "hogar-40", "categoria": "HOGAR", "nombre": "Nauta Hogar 40 h", "precio": 300, "moneda": "CUP", "contenido": {"horas": 40, "velocidad_mbps": 1}, "canales": ["TRANSFERMOVIL", "ENZONA", "MITRANSFER", "PORTAL_NAUTA", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/1262275-nauta-hogar-en-cuba-que-es-como-activarlo-planes-precios-y-nuevas-opciones-en-cup-y-usd", "fuente_fecha": "2026-01-15"},
+    {"id": "hogar-60-2", "categoria": "HOGAR", "nombre": "Nauta Hogar 60 h · 2 Mbps", "precio": 500, "moneda": "CUP", "contenido": {"horas": 60, "velocidad_mbps": 2}, "canales": ["TRANSFERMOVIL", "ENZONA", "MITRANSFER", "PORTAL_NAUTA", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/1262275-nauta-hogar-en-cuba-que-es-como-activarlo-planes-precios-y-nuevas-opciones-en-cup-y-usd", "fuente_fecha": "2026-01-15"},
+    {"id": "hogar-60-3", "categoria": "HOGAR", "nombre": "Nauta Hogar 60 h · 3 Mbps", "precio": 875, "moneda": "CUP", "contenido": {"horas": 60, "velocidad_mbps": 3}, "canales": ["TRANSFERMOVIL", "ENZONA", "MITRANSFER", "PORTAL_NAUTA", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/1262275-nauta-hogar-en-cuba-que-es-como-activarlo-planes-precios-y-nuevas-opciones-en-cup-y-usd", "fuente_fecha": "2026-01-15"},
+    {"id": "hogar-120", "categoria": "HOGAR", "nombre": "Nauta Hogar 120 h · 4 Mbps", "precio": 1375, "moneda": "CUP", "contenido": {"horas": 120, "velocidad_mbps": 4}, "canales": ["TRANSFERMOVIL", "ENZONA", "MITRANSFER", "PORTAL_NAUTA", "SERVICIOS_EN_LINEA", "OFICINA_COMERCIAL"], "fuente_url": "https://help.fonoma.com/es/articles/1262275-nauta-hogar-en-cuba-que-es-como-activarlo-planes-precios-y-nuevas-opciones-en-cup-y-usd", "fuente_fecha": "2026-01-15"}
+  ],
+  "apps_oficiales": [
+    {"id": "transfermovil", "nombre": "Transfermóvil", "paquete": "cu.etecsa.cubacel.tr.tm"},
+    {"id": "enzona", "nombre": "EnZona", "paquete": "cu.xetid.apk.enzona"},
+    {"id": "mitransfer", "nombre": "MiTransfer"},
+    {"id": "servicios_en_linea", "nombre": "Servicios en Línea"}
+  ],
+  "urls_oficiales": [
+    {"id": "portal_nauta", "nombre": "Portal de usuario Nauta", "url": "https://www.nauta.cu"},
+    {"id": "etecsa", "nombre": "ETECSA", "url": "https://www.etecsa.cu"},
+    {"id": "etecsa_planes", "nombre": "Planes, bolsas y paquetes", "url": "https://www.etecsa.cu/es/paquetes-bolsas"},
+    {"id": "etecsa_hogar", "nombre": "Nauta Hogar", "url": "https://www.etecsa.cu/es/internet/nauta-hogar"}
+  ],
+  "portal_wifi": {"dominios_autofill": ["secure.etecsa.net"]}
+}
