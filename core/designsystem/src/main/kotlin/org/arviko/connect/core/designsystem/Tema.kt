@@ -1,0 +1,208 @@
+package org.arviko.connect.core.designsystem
+
+import android.provider.Settings
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Tema de ARVIKO Connect.
+ *
+ * Misma BASE que ARVIKO Shop (fondos «Noche acogedora» y «Día suave», formas redondeadas, Inter y
+ * espaciado), para que se note que son de la misma familia. El ACENTO es propio de Connect:
+ * violeta «señal» y verde menta, en lugar del azul, cian y dorado de Shop.
+ */
+object Marca {
+    /** Colores del logo de ARVIKO (comunes a toda la familia). */
+    val Azul = Color(0xFF0A6CFF)
+    val Cian = Color(0xFF1BFBFD)
+    val Fondo = Color(0xFF01020B)
+
+    /** Acento propio de Connect. */
+    val Violeta = Color(0xFF8B6CFF)
+    val Menta = Color(0xFF3FE0A0)
+    val Coral = Color(0xFFFF8A6B)
+}
+
+/** Ajustes de apariencia que elige la persona (Ajustes → Apariencia). */
+enum class ModoTema(val titulo: String) { SISTEMA("Sistema"), OSCURO("Oscuro"), CLARO("Claro") }
+
+@Immutable
+data class AjustesApariencia(
+    val modo: ModoTema = ModoTema.SISTEMA,
+    /** Apagado de fábrica: lo enciende la persona si la app le va lenta o le molesta el movimiento. */
+    val reducirAnimaciones: Boolean = false,
+    /** Letra un 15 % más grande, además de la que ya pida Android. */
+    val letraGrande: Boolean = false,
+)
+
+@Composable
+fun AjustesApariencia.esOscuro(): Boolean = when (modo) {
+    ModoTema.OSCURO -> true
+    ModoTema.CLARO -> false
+    ModoTema.SISTEMA -> isSystemInDarkTheme()
+}
+
+// Base de Shop (fondos, superficies, textos) + acento de Connect (primary, secondary, tertiary).
+private val Oscuro = darkColorScheme(
+    primary = Color(0xFFB4A2FF), onPrimary = Color(0xFF26145E),
+    primaryContainer = Color(0xFF3E2D8F), onPrimaryContainer = Color(0xFFE9E2FF),
+    secondary = Color(0xFF6FF2BE), onSecondary = Color(0xFF00382A),
+    secondaryContainer = Color(0xFF17483E), onSecondaryContainer = Color(0xFFA8FFDC),
+    tertiary = Color(0xFFFFB59E), onTertiary = Color(0xFF4A1500),
+    background = Color(0xFF0B1026), onBackground = Color(0xFFF3F1FF),
+    surface = Color(0xFF0B1026), onSurface = Color(0xFFF3F1FF),
+    surfaceVariant = Color(0xFF1F2852), onSurfaceVariant = Color(0xFFA9B1D6),
+    surfaceContainerLowest = Color(0xFF070B1C), surfaceContainerLow = Color(0xFF111839),
+    surfaceContainer = Color(0xFF161D3F), surfaceContainerHigh = Color(0xFF1F2852),
+    surfaceContainerHighest = Color(0xFF283265),
+    outline = Color(0xFF3C4675), outlineVariant = Color(0xFF2A3359),
+    error = Color(0xFFFF8A8A), onError = Color(0xFF3A0000),
+    errorContainer = Color(0xFF4A1620), onErrorContainer = Color(0xFFFFDAD6),
+)
+
+private val Claro = lightColorScheme(
+    primary = Color(0xFF5B3FD6), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE6DEFF), onPrimaryContainer = Color(0xFF1E0E5C),
+    secondary = Color(0xFF0B7F5A), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD5F7E8), onSecondaryContainer = Color(0xFF00402C),
+    tertiary = Color(0xFFB4441F), onTertiary = Color.White,
+    background = Color(0xFFFFF7EE), onBackground = Color(0xFF22264A),
+    surface = Color(0xFFFFF7EE), onSurface = Color(0xFF22264A),
+    surfaceVariant = Color(0xFFF2ECFF), onSurfaceVariant = Color(0xFF4C5174),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFFBF6),
+    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFF2ECFF),
+    surfaceContainerHighest = Color(0xFFE9E2FB),
+    outline = Color(0xFFCFC8E0), outlineVariant = Color(0xFFE8E1F2),
+    error = Color(0xFFC62828), onError = Color.White,
+    errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
+)
+
+/** Colores con significado propio (avisos), que Material 3 no trae. */
+@Immutable
+data class ColoresEstado(
+    val bien: Color, val bienFondo: Color,
+    val aviso: Color, val avisoFondo: Color,
+)
+
+private val EstadoOscuro = ColoresEstado(Color(0xFF69F0AE), Color(0xFF0F3A2A), Color(0xFFFFC94D), Color(0xFF3A2A05))
+private val EstadoClaro = ColoresEstado(Color(0xFF1B7A3E), Color(0xFFDDF5E5), Color(0xFF8A5A00), Color(0xFFFFF0C7))
+
+/** Formas redondeadas y amables (las mismas que Shop). */
+private val Formas = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
+/** Espaciado común: todas las pantallas usan estos pasos. */
+@Immutable
+data class Espaciado(
+    val xs: Dp = 4.dp,
+    val s: Dp = 8.dp,
+    val m: Dp = 12.dp,
+    val l: Dp = 16.dp,
+    val xl: Dp = 24.dp,
+    val xxl: Dp = 32.dp,
+)
+
+/** Inter (licencia OFL, docs/licencias/Inter-OFL.txt): fuente variable, un solo archivo con todos los pesos. */
+@OptIn(ExperimentalTextApi::class)
+val Inter = FontFamily(
+    listOf(400 to FontWeight.Normal, 500 to FontWeight.Medium, 600 to FontWeight.SemiBold, 700 to FontWeight.Bold).map { (w, peso) ->
+        Font(R.font.inter, peso, variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    }
+)
+
+/** Cifras de igual ancho: saldos y precios quedan alineados. */
+const val CIFRAS = "tnum"
+
+private fun tipografia(): Typography {
+    val t = Typography()
+    fun TextStyle.inter(peso: FontWeight? = null, espacio: Double? = null) =
+        copy(fontFamily = Inter, fontWeight = peso ?: fontWeight, letterSpacing = espacio?.sp ?: letterSpacing)
+    return t.copy(
+        displaySmall = t.displaySmall.inter(FontWeight.SemiBold, -0.5),
+        headlineMedium = t.headlineMedium.inter(FontWeight.SemiBold, -0.4),
+        headlineSmall = t.headlineSmall.inter(FontWeight.SemiBold, -0.3),
+        titleLarge = t.titleLarge.inter(FontWeight.SemiBold, -0.2),
+        titleMedium = t.titleMedium.inter(FontWeight.Medium),
+        titleSmall = t.titleSmall.inter(FontWeight.Medium),
+        bodyLarge = t.bodyLarge.inter(), bodyMedium = t.bodyMedium.inter(), bodySmall = t.bodySmall.inter(),
+        labelLarge = t.labelLarge.inter(FontWeight.SemiBold), labelMedium = t.labelMedium.inter(FontWeight.Medium),
+        labelSmall = t.labelSmall.inter(FontWeight.Medium),
+    )
+}
+
+val LocalAjustesApariencia = staticCompositionLocalOf { AjustesApariencia() }
+val LocalColoresEstado = staticCompositionLocalOf { EstadoOscuro }
+val LocalEspaciado = staticCompositionLocalOf { Espaciado() }
+
+/** Cuánto crece la letra con «Letra grande». */
+const val ESCALA_LETRA_GRANDE = 1.15f
+
+/** Letra final: la de Android por la de la app, sin pasar de 2× salvo que Android ya pida más. */
+fun escalaLetra(sistema: Float, letraGrande: Boolean): Float {
+    val app = if (letraGrande) ESCALA_LETRA_GRANDE else 1f
+    return minOf(sistema * app, maxOf(2f, sistema))
+}
+
+@Composable
+fun ConnectTheme(ajustes: AjustesApariencia = AjustesApariencia(), contenido: @Composable () -> Unit) {
+    val oscuro = ajustes.esOscuro()
+    val densidad = LocalDensity.current
+    val densidadFinal = remember(densidad, ajustes.letraGrande) {
+        Density(densidad.density, escalaLetra(densidad.fontScale, ajustes.letraGrande))
+    }
+    CompositionLocalProvider(
+        LocalAjustesApariencia provides ajustes,
+        LocalColoresEstado provides if (oscuro) EstadoOscuro else EstadoClaro,
+        LocalEspaciado provides Espaciado(),
+        LocalDensity provides densidadFinal,
+    ) {
+        MaterialTheme(colorScheme = if (oscuro) Oscuro else Claro, typography = tipografia(), shapes = Formas, content = contenido)
+    }
+}
+
+/** Atajos: `ConnectTheme.espaciado.l`, `ConnectTheme.estado.bien`. */
+object ConnectTheme {
+    val espaciado: Espaciado @Composable get() = LocalEspaciado.current
+    val estado: ColoresEstado @Composable get() = LocalColoresEstado.current
+}
+
+/**
+ * Sin animaciones: lo pidió la persona en Ajustes o Android las tiene quitadas (escala de animación
+ * 0 en Opciones de desarrollador o Accesibilidad). Entonces todo se queda quieto.
+ */
+@Composable
+fun sinAnimaciones(): Boolean {
+    val contexto = LocalContext.current
+    val sistema = remember(contexto) {
+        Settings.Global.getFloat(contexto.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    return LocalAjustesApariencia.current.reducirAnimaciones || sistema
+}

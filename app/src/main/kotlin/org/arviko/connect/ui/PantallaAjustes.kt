@@ -1,0 +1,162 @@
+package org.arviko.connect.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.arviko.connect.core.designsystem.AjustesApariencia
+import org.arviko.connect.core.designsystem.ConnectTheme
+import org.arviko.connect.core.designsystem.EstadoMascota
+import org.arviko.connect.core.designsystem.Iconos
+import org.arviko.connect.core.designsystem.Mascota
+import org.arviko.connect.core.designsystem.ModoTema
+
+/** Ajustes (pestaña «Más»). Solo la apariencia funciona de verdad; lo demás es de muestra. */
+@Composable
+fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (AjustesApariencia) -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val e = ConnectTheme.espaciado
+    var autoActualizar by rememberSaveable { mutableStateOf(false) }
+    var alertaSaldo by rememberSaveable { mutableStateOf(true) }
+    var alertaBono by rememberSaveable { mutableStateOf(true) }
+    var bloqueo by rememberSaveable { mutableStateOf(false) }
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
+        Encabezado("Ajustes")
+
+        Bloque("SIM", Iconos.Movil) {
+            Fila("SIM principal", "SIM 1 · Personal")
+            Fila("Nombres de las SIM", "Personal y Trabajo")
+        }
+
+        Bloque("Permisos", Iconos.Candado) {
+            FilaPermiso("Teléfono", "Para hacer las consultas de saldo (USSD).")
+            FilaPermiso("Notificaciones", "Para avisarte del saldo y del bono.")
+        }
+
+        Bloque("Actualización automática", Iconos.Recargar) {
+            Interruptor("Consultar el saldo sola", "Apagada: ARVIKO solo consulta cuando tú lo pides.", autoActualizar) { autoActualizar = it }
+        }
+
+        Bloque("Alertas", Iconos.Info) {
+            Interruptor("Saldo bajo", "Avisar si baja de 50 CUP.", alertaSaldo) { alertaSaldo = it }
+            Interruptor("Bono a punto de vencer", "Avisar 2 días antes.", alertaBono) { alertaBono = it }
+        }
+
+        Bloque("Seguridad", Iconos.Candado) {
+            Interruptor("Bloquear la app", "Pide huella o PIN al abrirla.", bloqueo) { bloqueo = it }
+        }
+
+        Bloque("Apariencia", Iconos.Ajustes) {
+            Text("Tema", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = e.s)) {
+                ModoTema.entries.forEachIndexed { i, modo ->
+                    SegmentedButton(selected = apariencia.modo == modo, onClick = { alCambiarApariencia(apariencia.copy(modo = modo)) },
+                        shape = SegmentedButtonDefaults.itemShape(i, ModoTema.entries.size)) { Text(modo.titulo) }
+                }
+            }
+            Interruptor("Reducir animaciones", "ARVIKO y las transiciones se quedan quietos.", apariencia.reducirAnimaciones) {
+                alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
+            }
+            Interruptor("Letra grande", "Más fácil de leer, además de la letra de Android.", apariencia.letraGrande) {
+                alCambiarApariencia(apariencia.copy(letraGrande = it))
+            }
+        }
+
+        Bloque("Tus datos", Iconos.Datos) {
+            Text("Todo se guarda solo en este teléfono.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            Row(Modifier.padding(top = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
+                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Exportar") }
+                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Borrar todo", color = c.error) }
+            }
+        }
+
+        Bloque("Acerca de", Iconos.Info) {
+            Surface(color = ConnectTheme.estado.avisoFondo, contentColor = ConnectTheme.estado.aviso, shape = RoundedCornerShape(14.dp)) {
+                Text("ARVIKO no es una app oficial de ETECSA. Solo te ayuda a usar los códigos y canales oficiales.",
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(12.dp))
+            }
+            Fila("Versión", "0.1.0 (prueba)")
+            Fila("Licencia", "GPL-3.0 (código abierto)")
+            Text("Mascota", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
+                modifier = Modifier.padding(top = e.s))
+            Row(Modifier.fillMaxWidth().padding(top = e.xs), horizontalArrangement = Arrangement.SpaceBetween) {
+                EstadoMascota.entries.forEach { estado ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Mascota(estado, tamano = 64.dp)
+                        Text(estado.nombreCorto(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        AvisoEjemplo()
+    }
+}
+
+private fun EstadoMascota.nombreCorto() = when (this) {
+    EstadoMascota.CARGANDO -> "Cargando"
+    EstadoMascota.EXITO -> "Éxito"
+    EstadoMascota.ERROR -> "Error"
+    EstadoMascota.VACIO -> "Vacío"
+}
+
+@Composable
+private fun Fila(titulo: String, valor: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.bodyLarge)
+            Text(valor, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Iconos.Flecha, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun FilaPermiso(titulo: String, para: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.bodyLarge)
+            Text(para, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Sin conceder", style = MaterialTheme.typography.labelMedium, color = ConnectTheme.estado.aviso)
+        }
+        TextButton(onClick = {}, modifier = Modifier.heightIn(min = 48.dp)) { Text("Conceder") }
+    }
+}
+
+@Composable
+private fun Interruptor(titulo: String, detalle: String, activo: Boolean, alCambiar: (Boolean) -> Unit) {
+    // Toda la fila se puede tocar, y TalkBack la lee como un solo interruptor.
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(activo, role = Role.Switch, onValueChange = alCambiar),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(titulo, style = MaterialTheme.typography.bodyLarge)
+            Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = activo, onCheckedChange = null)
+    }
+}

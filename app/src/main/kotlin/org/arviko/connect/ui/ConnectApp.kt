@@ -1,0 +1,117 @@
+package org.arviko.connect.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import org.arviko.connect.core.designsystem.AjustesApariencia
+import org.arviko.connect.core.designsystem.ConnectTheme
+import org.arviko.connect.core.designsystem.EstadoMascota
+import org.arviko.connect.core.designsystem.Iconos
+import org.arviko.connect.core.designsystem.Mascota
+
+enum class Pestana(val titulo: String, val icono: ImageVector) {
+    INICIO("Inicio", Iconos.Inicio),
+    MOVIL("Móvil", Iconos.Movil),
+    COMPRAR("Comprar", Iconos.Comprar),
+    NAUTA("Nauta", Iconos.Wifi),
+    MAS("Más", Iconos.Mas),
+}
+
+/**
+ * Raíz de la app: tema, contenido de la pestaña y la barra inferior flotante (como en Shop).
+ * Pantalla completa (edge-to-edge): el contenido pasa por debajo de las barras de Android y se
+ * aparta con sus márgenes.
+ */
+@Composable
+fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: AjustesApariencia = AjustesApariencia()) {
+    var pestana by rememberSaveable { mutableStateOf(pestanaInicial) }
+    var apariencia by rememberSaveable(stateSaver = GuardadoApariencia) { mutableStateOf(aparienciaInicial) }
+    ConnectTheme(apariencia) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = { BarraInferior(pestana) { pestana = it } },
+        ) { relleno ->
+            val e = ConnectTheme.espaciado
+            val margen = Modifier.fillMaxSize().statusBarsPadding()
+            val interior = PaddingValues(start = e.l, end = e.l, top = e.l, bottom = relleno.calculateBottomPadding() + e.l)
+            when (pestana) {
+                Pestana.INICIO -> PantallaInicio(margen.verticalScroll(rememberScrollState()).padding(interior))
+                Pestana.COMPRAR -> PantallaComprar(interior, margen)
+                Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
+                Pestana.MOVIL, Pestana.NAUTA -> PantallaPronto(pestana, margen.padding(interior))
+            }
+        }
+    }
+}
+
+private val GuardadoApariencia = androidx.compose.runtime.saveable.Saver<AjustesApariencia, List<Any>>(
+    save = { listOf(it.modo.name, it.reducirAnimaciones, it.letraGrande) },
+    restore = { AjustesApariencia(org.arviko.connect.core.designsystem.ModoTema.valueOf(it[0] as String), it[1] as Boolean, it[2] as Boolean) },
+)
+
+@Composable
+private fun PantallaPronto(pestana: Pestana, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Mascota(EstadoMascota.VACIO, tamano = 120.dp)
+        Text(pestana.titulo, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
+        Text("Esta pantalla llegará en la próxima etapa.", style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun BarraInferior(actual: Pestana, alElegir: (Pestana) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Surface(Modifier.fillMaxWidth().widthIn(max = 520.dp), shape = RoundedCornerShape(50), color = c.surfaceContainerHigh,
+            shadowElevation = 6.dp) {
+            Row(Modifier.padding(6.dp).selectableGroup(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Pestana.entries.forEach { p ->
+                    val elegida = p == actual
+                    Surface(color = if (elegida) c.primaryContainer else c.surfaceContainerHigh,
+                        contentColor = if (elegida) c.onPrimaryContainer else c.onSurfaceVariant, shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                            .selectable(elegida, role = Role.Tab, onClick = { alElegir(p) })) {
+                        Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(p.icono, contentDescription = null, modifier = Modifier.size(22.dp))
+                            Text(p.titulo, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -22,6 +22,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // Robolectric necesita los recursos de la app para las pruebas de pantallas.
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
     // Firma propia de Connect (mismo método que Shop, llave distinta): la llave y sus contraseñas están
     // fuera del repositorio, en ~/.config/arviko/connect-firma.properties (solo legible por su dueña).
     // Si no existe, el release se firma con la llave de depuración (solo para pruebas).
@@ -64,6 +67,7 @@ dependencies {
     implementation(project(":core:catalog"))
     implementation(project(":core:parser"))
     implementation(project(":core:common"))
+    implementation(project(":core:designsystem"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
@@ -71,4 +75,24 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.core.ktx)
+
+    // Pruebas de pantallas y capturas en la computadora con Robolectric (sin teléfono ni emulador).
+    // No van en el APK de publicación.
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
+}
+
+/*
+ * Robolectric con Android 16 (SDK 36) necesita Java 21 para las pruebas (igual que en Shop).
+ * Se usa el Java 21 del sistema si existe; la compilación sigue con el JDK 17.
+ * Las capturas de pantalla se guardan en capturas/ (fuera del repositorio, ver .gitignore).
+ */
+val java21 = File("/usr/lib/jvm/java-21-openjdk-amd64/bin/java")
+tasks.withType<Test>().configureEach {
+    if (java21.exists()) executable = java21.path
+    systemProperty("capturas.dir", rootProject.file("capturas").absolutePath)
+    maxHeapSize = "1g"
 }
