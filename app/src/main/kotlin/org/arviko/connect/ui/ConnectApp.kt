@@ -71,7 +71,8 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
                 Pestana.INICIO -> PantallaInicio(margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.COMPRAR -> PantallaComprar(interior, margen)
                 Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
-                Pestana.MOVIL, Pestana.NAUTA -> PantallaPronto(pestana, margen.padding(interior))
+                Pestana.MOVIL -> PantallaMovil(margen.verticalScroll(rememberScrollState()).padding(interior))
+                Pestana.NAUTA -> PantallaPronto(pestana, margen.padding(interior))
             }
         }
     }

@@ -17,7 +17,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Comprueba que las 3 pantallas de ejemplo se dibujan y guarda sus capturas PNG (oscuro y claro) en
+ * Comprueba que las pantallas de ejemplo se dibujan y guarda sus capturas PNG (oscuro y claro) en
  * capturas/, sin emulador. Las animaciones van quitadas para que la captura sea siempre igual.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -38,6 +38,8 @@ class CapturasTest {
 
     @Test @Config(qualifiers = "+h1750dp") fun inicioOscuro() = capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Tus líneas")
     @Test @Config(qualifiers = "+h1750dp") fun inicioClaro() = capturar("1-inicio", Pestana.INICIO, ModoTema.CLARO, "Tus líneas")
+    @Test @Config(qualifiers = "+h1900dp") fun movilOscuro() = capturar("4-movil", Pestana.MOVIL, ModoTema.OSCURO, "Saldo principal")
+    @Test @Config(qualifiers = "+h1900dp") fun movilClaro() = capturar("4-movil", Pestana.MOVIL, ModoTema.CLARO, "Saldo principal")
     @Test @Config(qualifiers = "+h880dp") fun comprarOscuro() = capturar("2-comprar", Pestana.COMPRAR, ModoTema.OSCURO, "Revisado el 08-12-2026")
     @Test @Config(qualifiers = "+h880dp") fun comprarClaro() = capturar("2-comprar", Pestana.COMPRAR, ModoTema.CLARO, "Revisado el 08-12-2026")
     @Test @Config(qualifiers = "+h2150dp") fun ajustesOscuro() = capturar("3-ajustes", Pestana.MAS, ModoTema.OSCURO, "no es una app oficial de ETECSA")
