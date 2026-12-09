@@ -119,7 +119,6 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
             .mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } }
         t?.consultarSeguidas(lista); Unit
     }
-    var abierta by rememberSaveable { mutableStateOf<String?>(null) }
     var comprando by remember { mutableStateOf<String?>(null) }
     val tocarFavorito: (String) -> Unit = { id ->
         Favoritos.consulta(id)?.let(consultar)
@@ -147,10 +146,10 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         PanelLinea(ultimas, recargas, t?.enCurso, t?.mascota, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
         TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1))
-        Seccion("Llamadas", Iconos.Llamar, abierta == "llamadas", { abierta = if (abierta == "llamadas") null else "llamadas" }, Modifier.aparecer(3)) {
+        Seccion("Llamadas", Iconos.Llamar, Modifier.aparecer(3)) {
             Llamadas { prefijo -> t?.marcar(prefijo) }
         }
-        Seccion("Transferir y recargar", Iconos.Transferir, abierta == "recarga", { abierta = if (abierta == "recarga") null else "recarga" }, Modifier.aparecer(4)) {
+        Seccion("Transferir y recargar", Iconos.Transferir, Modifier.aparecer(4)) {
             RecargaYTransferencia(
                 simTexto = t?.sim?.let { if ((t.sims.size) > 1) "SIM ${it.ranura} · ${it.nombre}" else it.nombre } ?: "tu SIM",
                 abrirMenuTransferir = { codigos["menu_transferencias"]?.let { t?.marcar(it.codigo) } },
@@ -457,26 +456,17 @@ private fun ChipRecarga(estado: EstadoRecarga?, hoy: LocalDate, estimado: Boolea
 
 /* ---------- Secciones que se abren ---------- */
 
+/** Sección de Inicio siempre abierta (Roz: nada de desplegables aquí; se desliza y se ve todo). */
 @Composable
-private fun Seccion(titulo: String, icono: ImageVector, abierta: Boolean, alternar: () -> Unit, modifier: Modifier = Modifier,
-    contenido: @Composable () -> Unit) {
+private fun Seccion(titulo: String, icono: ImageVector, modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val giro by animateFloatAsState(if (abierta) 90f else 0f, if (sinAnimaciones()) tween(0) else tween(220), label = "giro")
     Surface(shape = RoundedCornerShape(26.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
         Column {
-            val toque = remember { MutableInteractionSource() }
-            Surface(onClick = alternar, color = Color.Transparent, interactionSource = toque,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { stateDescription = if (abierta) "Abierta" else "Cerrada" }) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconoEnCaja(icono, c.primaryContainer, c.onPrimaryContainer, 40.dp)
-                    Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 12.dp).semantics { heading() })
-                    Icon(Iconos.Flecha, contentDescription = null, modifier = Modifier.rotate(giro))
-                }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconoEnCaja(icono, c.primaryContainer, c.onPrimaryContainer, 40.dp)
+                Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 12.dp).semantics { heading() })
             }
-            AnimatedVisibility(abierta, enter = if (sinAnimaciones()) fadeIn(tween(0)) else expandVertically() + fadeIn(),
-                exit = if (sinAnimaciones()) fadeOut(tween(0)) else shrinkVertically() + fadeOut()) {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { contenido() }
-            }
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { contenido() }
         }
     }
 }
