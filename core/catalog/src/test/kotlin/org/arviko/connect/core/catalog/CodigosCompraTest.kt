@@ -18,7 +18,7 @@ class CodigosCompraTest {
         val conCodigo = c.planes.filter { it.codigoDirecto != null }.associate { it.id to it.codigoDirecto!!.codigo }
         assertEquals(esperados, conCodigo)
         // Solo los probados en un móvil se marcan directos; el resto va por el menú *133# guiado.
-        val probados = setOf("datos-240", "comb-120", "comb-240", "comb-360", "datos-diaria-25", "sms-20")
+        val probados = esperados.keys // Roz los comprobó todos a mano el 9 dic 2026
         esperados.forEach { (id, codigo) ->
             val paso = FlujoCompra.primerPaso(c.planes.first { it.id == id }.contratable())
             if (id in probados) assertEquals(codigo, (paso as PasoCompra.Resumen).codigo, id)
