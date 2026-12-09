@@ -26,6 +26,15 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 
+/** Destino de una redirección, solo si es HTTPS a un host oficial y no hay bucle. Si no, error (no se sigue). */
+internal fun siguienteRedireccion(actual: String, location: String?, saltos: Int): String {
+    require(saltos < 5) { "Demasiadas redirecciones" }
+    val destino = runCatching { URL(URL(actual), location ?: error("sin destino")).toString() }.getOrNull()
+        ?: throw java.io.IOException("Redirección sin destino")
+    if (!PortalNauta.oficial(destino)) throw java.io.IOException("Redirección a un sitio no oficial")
+    return destino
+}
+
 /** Habla con el portal por la red Wi-Fi (no por los datos móviles), con la verificación TLS de Android. */
 class TransporteWifi(private val red: Network) : Transporte {
     private val galletas = linkedMapOf<String, String>()
@@ -35,15 +44,25 @@ class TransporteWifi(private val red: Network) : Transporte {
         val con = red.openConnection(URL(url)) as? HttpsURLConnection ?: error("Solo HTTPS")
         // Sin TrustManager ni HostnameVerifier propios: los del sistema, estrictos.
         con.connectTimeout = 15_000; con.readTimeout = 20_000
-        con.instanceFollowRedirects = true
+        // Redirecciones a mano: solo se siguen a direcciones oficiales (ni galletas ni datos salen a otro sitio).
+        con.instanceFollowRedirects = false
         con.useCaches = false
         con.setRequestProperty("Connection", "close")
         if (galletas.isNotEmpty()) con.setRequestProperty("Cookie", galletas.entries.joinToString("; ") { "${it.key}=${it.value}" })
         return con
     }
 
-    private fun leer(con: HttpsURLConnection): Pagina = try {
+    private fun leer(con: HttpsURLConnection, saltos: Int = 0): Pagina = try {
         val codigo = con.responseCode
+        if (codigo in 300..399) {
+            con.headerFields["Set-Cookie"].orEmpty().forEach { g ->
+                g.substringBefore(';').split('=', limit = 2).takeIf { it.size == 2 }?.let { (k, v) -> galletas[k.trim()] = v.trim() }
+            }
+            val destino = siguienteRedireccion(con.url.toString(), con.getHeaderField("Location"), saltos)
+            con.disconnect()
+            // Tras una redirección se pide con GET: el formulario (contraseña) nunca se reenvía.
+            return leer(abrir(destino).apply { requestMethod = "GET" }, saltos + 1)
+        }
         con.headerFields["Set-Cookie"].orEmpty().forEach { g ->
             g.substringBefore(';').split('=', limit = 2).takeIf { it.size == 2 }?.let { (k, v) -> galletas[k.trim()] = v.trim() }
         }

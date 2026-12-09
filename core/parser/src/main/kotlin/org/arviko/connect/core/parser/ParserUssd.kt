@@ -35,7 +35,10 @@ object ParserUssd {
     private val SMS_DETRAS = Regex("""\bSMS\s*:\s*(\d+)\b(?!\s*SMS)""", RegexOption.IGNORE_CASE)
     private val FECHA = Regex("""\b(\d{1,2})[-/](\d{1,2})[-/](\d{2}|\d{4})\b""")
 
-    fun parsear(tipo: TipoConsulta, respuesta: String, hoy: LocalDate = LocalDate.now()): ResultadoParseo {
+/** Nunca lanza: una respuesta rara (cifras enormes, fechas imposibles) queda sin interpretar. */
+    fun parsear(tipo: TipoConsulta, respuesta: String, hoy: LocalDate = LocalDate.now()): ResultadoParseo = try { parsearSinProteger(tipo, respuesta, hoy) } catch (e: RuntimeException) { ResultadoParseo.NoInterpretado(respuesta) }
+
+    private fun parsearSinProteger(tipo: TipoConsulta, respuesta: String, hoy: LocalDate = LocalDate.now()): ResultadoParseo {
         if (respuesta.isBlank()) return ResultadoParseo.NoInterpretado(respuesta)
         val vence = primeraFecha(respuesta, hoy)
         val saldos = buildList {

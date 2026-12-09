@@ -38,23 +38,38 @@ object AvisoNauta {
         c.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, intento(c))
     }
 
+    /**
+     * Tras reiniciar el teléfono (Android borra las alarmas): si el aviso aún no tocaba, se vuelve a poner;
+     * si tocaba mientras el teléfono estaba apagado, suena ya (y solo cierra si la sesión sigue abierta).
+     */
+    fun restaurar(c: Context, ahora: Long = System.currentTimeMillis(), alTerminar: () -> Unit = {}) {
+        val cuando = prefs(c).getLong("cuando", 0L)
+        when {
+            cuando == 0L -> alTerminar()
+            cuando > ahora -> { c.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, intento(c)); alTerminar() }
+            else -> sonar(c, alTerminar)
+        }
+    }
+
     fun cancelar(c: Context) {
         prefs(c).edit().clear().apply()
         c.getSystemService(AlarmManager::class.java)?.cancel(intento(c))
     }
 
-    internal fun sonar(c: Context) {
+    internal fun sonar(c: Context, alTerminar: () -> Unit = {}) {
         val p = prefs(c)
         val minutos = p.getInt("minutos", 0)
         val cerrar = p.getBoolean("cerrar", false)
         p.edit().clear().apply()
-        if (SesionNauta.cuenta(c) == null) return
+        if (SesionNauta.cuenta(c) == null || minutos == 0) { alTerminar(); return }
         notificar(c, if (cerrar) "Se acabó tu tiempo: cerrando la sesión Nauta" else "Llevas $minutos min más en Nauta",
             if (cerrar) "ARVIKO cierra la sesión como pediste." else "Si ya terminaste, cierra la sesión para no gastar tiempo.")
         if (cerrar) CoroutineScope(Dispatchers.IO).launch {
-            val ok = NautaDirecto.cerrar(c)
-            notificar(c, if (ok) "Sesión Nauta cerrada" else "No pude cerrar la sesión", if (ok) "ETECSA confirmó el cierre." else "Ciérrala tú en la ventana oficial.")
-        }
+            try {
+                val ok = runCatching { NautaDirecto.cerrar(c) }.getOrDefault(false)
+                notificar(c, if (ok) "Sesión Nauta cerrada" else "No pude cerrar la sesión", if (ok) "ETECSA confirmó el cierre." else "Ciérrala tú en la ventana oficial.")
+            } finally { alTerminar() }
+        } else alTerminar()
     }
 
     private fun notificar(c: Context, titulo: String, texto: String) {
@@ -73,5 +88,9 @@ object AvisoNauta {
 }
 
 class AvisoNautaReceptor : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) = AvisoNauta.sonar(c.applicationContext)
+    override fun onReceive(c: Context, i: Intent) {
+        // goAsync: Android no mata el proceso mientras se cierra la sesión.
+        val fin = goAsync()
+        AvisoNauta.sonar(c.applicationContext) { fin.finish() }
+    }
 }

@@ -97,13 +97,17 @@ class AvisoRecargaReceptor : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) = AvisoRecarga.notificar(c)
 }
 
-/** Al encender el teléfono Android borra las alarmas: se vuelve a poner la del día de recarga. */
+/** Al encender el teléfono Android borra las alarmas: se vuelven a poner la del día de recarga y el aviso Nauta. */
 class ArranqueReceptor : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != Intent.ACTION_BOOT_COMPLETED) return
         val fin = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            try { runCatching { AvisoRecarga.programar(c.applicationContext) } } finally { fin.finish() }
+            var esperaNauta = false
+            try {
+                runCatching { AvisoRecarga.programar(c.applicationContext) }
+                esperaNauta = runCatching { org.arviko.connect.nauta.AvisoNauta.restaurar(c.applicationContext) { fin.finish() } }.isSuccess
+            } finally { if (!esperaNauta) fin.finish() }
         }
     }
 }

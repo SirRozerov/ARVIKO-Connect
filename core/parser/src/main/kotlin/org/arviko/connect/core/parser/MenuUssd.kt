@@ -18,7 +18,10 @@ object MenuUssd {
     private val CONFIRMAR = Regex("""Marque\s+(\d)\s+para\s+confirmar""", RegexOption.IGNORE_CASE)
     private val PRECIO = Regex("""x\s*(\d+)(?:[.,](\d{1,2}))?""", RegexOption.IGNORE_CASE)
 
-    fun leer(texto: String): Pantalla {
+/** Nunca lanza: una respuesta rara (cifras enormes, fechas imposibles) queda sin interpretar. */
+    fun leer(texto: String): Pantalla = try { leerSinProteger(texto) } catch (e: RuntimeException) { Pantalla.Otra(texto) }
+
+    private fun leerSinProteger(texto: String): Pantalla {
         CONFIRMAR.find(texto)?.let { m ->
             return Pantalla.Confirmacion(texto.trim(), m.groupValues[1].toInt(), precioCentimos(texto))
         }
@@ -33,6 +36,6 @@ object MenuUssd {
 
     /** «4GB +35min +40SMS x 240.00» → 24000. */
     fun precioCentimos(texto: String): Long? = PRECIO.findAll(texto).lastOrNull()?.let { m ->
-        m.groupValues[1].toLong() * 100 + (m.groupValues[2].ifEmpty { "0" }.padEnd(2, '0').toLong())
+        runCatching { Math.addExact(Math.multiplyExact(m.groupValues[1].toLong(), 100L), m.groupValues[2].ifEmpty { "0" }.padEnd(2, '0').toLong()) }.getOrNull()
     }
 }

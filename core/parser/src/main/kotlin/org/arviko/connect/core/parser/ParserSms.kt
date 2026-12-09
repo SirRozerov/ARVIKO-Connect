@@ -50,7 +50,7 @@ object ParserSms {
     private val fecha = Regex("""(\d{1,2})-(\d{1,2})-(\d{4}|\d{2})\b""")
     private val dinero = Regex("""$NUM\s*cup""")
 
-    private fun centimos(s: String?): Long? = s?.replace(',', '.')?.toBigDecimalOrNull()?.movePointRight(2)?.toLong()
+    private fun centimos(s: String?): Long? = s?.replace(',', '.')?.toBigDecimalOrNull()?.movePointRight(2)?.let { runCatching { it.setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull() }
     private fun Regex.valor(t: String) = centimos(find(t)?.groupValues?.get(1))
 
     /** dd-mm-aa o dd-mm-aaaa; «aa» se lee como 20aa. Las fechas aaaa-mm-dd (vigencia de la línea) no se usan. */
@@ -59,7 +59,10 @@ object ParserSms {
         runCatching { LocalDate.of(if (a.length == 2) 2000 + a.toInt() else a.toInt(), mes.toInt(), d.toInt()) }.getOrNull()
     }
 
-    fun leer(texto: String): SmsEtecsa {
+    /** Nunca lanza: un SMS raro queda como «Mensaje» sin datos. */
+    fun leer(texto: String): SmsEtecsa = try { leerSinProteger(texto) } catch (e: RuntimeException) { SmsEtecsa(Tipo.OTRO, null, null, null, null, texto) }
+
+    private fun leerSinProteger(texto: String): SmsEtecsa {
         val t = normal(texto)
         val tipo = when {
             t.startsWith("etecsa promo") || "promocion" in t.take(40) || "promo internacional" in t -> Tipo.PROMO

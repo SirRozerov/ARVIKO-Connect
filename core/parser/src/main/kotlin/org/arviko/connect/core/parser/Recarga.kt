@@ -38,7 +38,10 @@ object ParserRecarga {
      * Lee la respuesta de *222*732#. Sin fecha no se adivina nada (aún no hay muestra de la respuesta
      * cuando no se ha llegado al tope): se devuelve sin interpretar y la app enseña el texto.
      */
-    fun parsear(respuesta: String, hoy: LocalDate): EstadoRecarga {
+/** Nunca lanza: una respuesta rara (cifras enormes, fechas imposibles) queda sin interpretar. */
+    fun parsear(respuesta: String, hoy: LocalDate): EstadoRecarga = try { parsearSinProteger(respuesta, hoy) } catch (e: RuntimeException) { EstadoRecarga.SinInterpretar(respuesta) }
+
+    private fun parsearSinProteger(respuesta: String, hoy: LocalDate): EstadoRecarga {
         val fecha = fecha(respuesta, hoy)
         return when {
             fecha != null && !fecha.isBefore(hoy) -> EstadoRecarga.Bloqueada(fecha, estimado = false)
