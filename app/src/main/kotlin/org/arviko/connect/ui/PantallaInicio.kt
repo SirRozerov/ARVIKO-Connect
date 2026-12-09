@@ -13,6 +13,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,6 +117,13 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         t?.consultarSeguidas(lista); Unit
     }
     var abierta by rememberSaveable { mutableStateOf<String?>("planes") }
+    var comprando by remember { mutableStateOf<String?>(null) }
+    val tocarFavorito: (String) -> Unit = { id ->
+        Favoritos.consulta(id)?.let(consultar)
+        Favoritos.plan(id)?.let { comprando = it }
+    }
+    // Un atajo del icono: se atiende una vez.
+    LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         Encabezado("Tu línea", subtitulo = "Toca y ARVIKO pregunta a ETECSA por ti")
@@ -123,6 +131,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
         PanelLinea(ultimas, recargas, t?.enCurso, t?.mascota, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, Modifier.aparecer(0))
+        TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1))
         Acciones(t?.enCurso, Modifier.aparecer(1)) { a ->
             when (a) {
                 Accion.SALDO -> consultar(TipoConsulta.SALDO)
@@ -148,6 +157,63 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         }
         TarjetaNauta({ irA(Pestana.NAUTA) }, Modifier.aparecer(5))
     }
+    comprando?.let { DialogoComprarPlan(it) { comprando = null } }
+}
+
+/* ---------- Favoritos ---------- */
+
+@Composable
+private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irAComprar: () -> Unit, modifier: Modifier = Modifier) {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    @Suppress("UNUSED_VARIABLE") val v = Favoritos.version
+    val lista = Favoritos.lista(contexto)
+    var editar by remember { mutableStateOf(false) }
+    val c = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Iconos.Estrella, null, tint = ConnectTheme.estado.aviso, modifier = Modifier.size(20.dp))
+                Text("Tus favoritos", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                TextButton(onClick = { editar = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (lista.isEmpty()) "Elegir" else "Editar") }
+            }
+            if (lista.isEmpty()) {
+                Text("Fija tus consultas y planes de siempre: salen aquí y al mantener pulsado el icono de ARVIKO.",
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            } else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                lista.forEach { id ->
+                    val toque = remember { MutableInteractionSource() }
+                    val ocupado = Favoritos.consulta(id) != null && Favoritos.consulta(id) == enCurso
+                    androidx.compose.material3.AssistChip(onClick = { tocar(id) }, interactionSource = toque,
+                        label = { Text(if (ocupado) "Consultando…" else Favoritos.nombre(id)) },
+                        leadingIcon = { Icon(if (Favoritos.plan(id) != null) Iconos.Comprar else Iconos.Saldo, null, Modifier.size(18.dp)) },
+                        modifier = Modifier.heightIn(min = 48.dp).rebote(toque))
+                }
+            }
+        }
+    }
+    if (editar) AlertDialog(onDismissRequest = { editar = false },
+        title = { Text("Tus favoritos") },
+        text = { Column {
+            Text("Consultas", style = MaterialTheme.typography.labelLarge)
+            Favoritos.CONSULTAS.forEach { (tipo, nombre) ->
+                val id = Favoritos.deConsulta(tipo)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Checkbox) { Favoritos.alternar(contexto, id) }) {
+                    androidx.compose.material3.Checkbox(checked = id in lista, onCheckedChange = null)
+                    Text(nombre)
+                }
+            }
+            Text("Para fijar un plan, toca su estrella en Comprar.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp))
+            lista.filter { Favoritos.plan(it) != null }.forEach { id ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(Favoritos.nombre(id), modifier = Modifier.weight(1f))
+                    TextButton(onClick = { Favoritos.alternar(contexto, id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Quitar") }
+                }
+            }
+        } },
+        confirmButton = { TextButton(onClick = { editar = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") } },
+        dismissButton = { TextButton(onClick = { editar = false; irAComprar() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ir a Comprar") } })
 }
 
 private fun idDe(tipo: TipoConsulta) = when (tipo) {

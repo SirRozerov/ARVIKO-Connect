@@ -128,4 +128,16 @@ object Iconos {
         circulo(12f, 12f, 8.5f)
         moveTo(12f, 7f); lineTo(12f, 12f); lineTo(15.5f, 14f)
     }
+
+    /** Estrella de cinco puntas (favoritos). */
+    val Estrella = icono("estrella") {
+        val puntas = (0 until 10).map { i ->
+            val r = if (i % 2 == 0) 9f else 4f
+            val a = Math.toRadians(-90.0 + i * 36.0)
+            (12f + r * Math.cos(a).toFloat()) to (12.5f + r * Math.sin(a).toFloat())
+        }
+        moveTo(puntas[0].first, puntas[0].second)
+        puntas.drop(1).forEach { (x, y) -> lineTo(x, y) }
+        close()
+    }
 }

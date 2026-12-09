@@ -22,6 +22,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
@@ -194,9 +195,39 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
     }
 
     abierto?.let { cosa ->
+        DialogoDe(cosa, ranura) { abierto = null }
+    }
+}
+
+/** Resumen de compra de un plan por su id (también desde un favorito de Inicio). */
+@Composable
+fun DialogoComprarPlan(planId: String, alCerrar: () -> Unit) {
+    val catalogo = remember { CargadorCatalogo.incluido() }
+    val cosa = remember(planId) { catalogo.planes.firstOrNull { it.id == planId }?.contratable() }
+    if (cosa == null) { androidx.compose.runtime.LaunchedEffect(planId) { alCerrar() }; return }
+    DialogoDe(cosa, LocalTelefonia.current?.sim?.ranura ?: 1, alCerrar)
+}
+
+@Composable
+private fun DialogoDe(cosa: Contratable, ranura: Int, alCerrar: () -> Unit) {
+    val catalogo = remember { CargadorCatalogo.incluido() }
+    run {
         val categoria = catalogo.planes.firstOrNull { it.id == cosa.id }?.categoria
         val info = catalogo.infoPlanes.filter { categoria != null && categoria in it.categorias }.map { it.texto }
-        DialogoContratar(cosa, ranura, FlujoCompra.primerPaso(cosa), info) { abierto = null }
+        DialogoContratar(cosa, ranura, FlujoCompra.primerPaso(cosa), info, alCerrar)
+    }
+}
+
+/** Estrella para fijar o quitar un favorito. */
+@Composable
+fun BotonFavorito(id: String, nombre: String) {
+    val c = LocalContext.current
+    @Suppress("UNUSED_VARIABLE") val v = Favoritos.version
+    val fijado = Favoritos.contiene(c, id)
+    androidx.compose.material3.IconToggleButton(checked = fijado, onCheckedChange = { Favoritos.alternar(c, id) },
+        modifier = Modifier.semantics { contentDescription = if (fijado) "Quitar $nombre de favoritos" else "Añadir $nombre a favoritos" }) {
+        androidx.compose.material3.Icon(Iconos.Estrella, contentDescription = null,
+            tint = if (fijado) ConnectTheme.estado.aviso else MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -249,7 +280,8 @@ private fun TarjetaPlan(plan: Plan, elegida: Boolean, alElegir: () -> Unit, modi
     TarjetaElegible(elegida, alElegir, modifier) {
         Column(Modifier.padding(e.l), verticalArrangement = Arrangement.spacedBy(e.s)) {
             Row(verticalAlignment = Alignment.Top) {
-                Text(plan.nombre, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (Canal.USSD_133 in plan.canales) BotonFavorito(Favoritos.dePlan(plan.id), plan.nombre)
+                Text(plan.nombre, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(top = 12.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(precioTexto(plan.precio), style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = CIFRAS),
                         fontWeight = FontWeight.Bold)

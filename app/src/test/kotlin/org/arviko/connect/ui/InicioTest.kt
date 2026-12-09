@@ -111,6 +111,27 @@ class InicioTest {
         guardar("error-sin-senal")
     }
 
+    @Test fun favoritosAUnToqueYDesdeElAtajo() {
+        val c = RuntimeEnvironment.getApplication()
+        Favoritos.alternar(c, Favoritos.deConsulta(org.arviko.connect.core.model.TipoConsulta.SALDO))
+        Favoritos.alternar(c, Favoritos.dePlan("comb-360"))
+        preparar()
+        esperarTexto("Tus favoritos")
+        guardar("favoritos")
+        // Un plan favorito nunca compra directo: abre el resumen.
+        regla.onNodeWithText("Combinado 6 GB").performClick()
+        esperarTexto("¿Comprar Combinado 6 GB?")
+        regla.onNodeWithText("Cancelar").performClick()
+        repeat(5) { avanzar() }
+        // El atajo del icono con la consulta de saldo.
+        Favoritos.recibir(android.content.Intent().putExtra(Favoritos.EXTRA, "c:SALDO"))
+        esperarTexto("Tu saldo es de 250,00 CUP")
+        // Un atajo con algo fuera del catálogo no hace nada.
+        Favoritos.recibir(android.content.Intent().putExtra(Favoritos.EXTRA, "p:*133*1*1*1#"))
+        org.junit.Assert.assertNull(Favoritos.pendiente)
+        Favoritos.alternar(c, "c:SALDO"); Favoritos.alternar(c, "p:comb-360")
+    }
+
     @Test fun actualizarTodoLlenaElPanel() {
         preparar()
         regla.onNodeWithText("Actualizar todo").performClick()

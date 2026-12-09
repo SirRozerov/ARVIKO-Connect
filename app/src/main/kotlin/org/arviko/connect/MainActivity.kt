@@ -12,6 +12,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Pantalla completa: el contenido pasa por debajo de las barras de Android.
         enableEdgeToEdge()
+        if (savedInstanceState == null) org.arviko.connect.ui.Favoritos.recibir(intent)
         setContent { ConnectApp(primerArranque = !PrimerArranque.hecho(this)) }
+    }
+
+    /** Un atajo del icono con la app ya abierta. */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        org.arviko.connect.ui.Favoritos.recibir(intent)
     }
 }

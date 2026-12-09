@@ -67,6 +67,8 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
     var pestana by rememberSaveable { mutableStateOf(pestanaInicial) }
     var apariencia by rememberSaveable(stateSaver = GuardadoApariencia) { mutableStateOf(aparienciaInicial) }
     var verPermisos by rememberSaveable { mutableStateOf(primerArranque) }
+    // Un atajo del icono lleva a Inicio, que lo atiende.
+    androidx.compose.runtime.LaunchedEffect(Favoritos.pendiente) { if (Favoritos.pendiente != null) pestana = Pestana.INICIO }
     ConnectTheme(apariencia) { if (verPermisos) PantallaPermisos { verPermisos = false } else ConTelefonia {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
