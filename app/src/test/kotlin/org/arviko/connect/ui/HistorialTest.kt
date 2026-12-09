@@ -96,6 +96,10 @@ class HistorialTest {
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Compra: Combinado 6 GB").fetchSemanticsNodes().isNotEmpty() }
         regla.onNodeWithText("Compras 360 CUP").assertExists()
         regla.onNodeWithText("+360 CUP").assertExists()
+        // «Repetir compra» abre la confirmación de ARVIKO (no compra sola).
+        regla.onAllNodesWithText("Repetir compra")[0].performClick()
+        regla.onNodeWithText("¿Comprar", substring = true).assertExists()
+        regla.onNodeWithText("Cancelar").performClick()
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         File(dir, "historial.png").outputStream().use { regla.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

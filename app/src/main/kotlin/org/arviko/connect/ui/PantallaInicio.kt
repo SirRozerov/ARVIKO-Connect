@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -143,7 +144,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         Encabezado("Tu línea", subtitulo = "Toca un dato y ARVIKO pregunta a ETECSA")
         if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
-        PanelLinea(ultimas, recargas, t?.enCurso, t?.mascota, actualizarTodo,
+        PanelLinea(ultimas, recargas, t?.compras()?.value.orEmpty(), t?.enCurso, t?.mascota, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
         TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1))
         Seccion("Llamadas", Iconos.Llamar, Modifier.aparecer(3)) {
@@ -319,6 +320,7 @@ private fun Modifier.tocable(activo: Boolean, relleno: Boolean = true, alTocar: 
 private fun PanelLinea(
     ultimas: Map<String, ConsultaGuardada>,
     apuntadas: List<org.arviko.connect.datos.RecargaApuntada>,
+    compras: List<org.arviko.connect.datos.CompraApuntada>,
     enCurso: TipoConsulta?,
     mascota: EstadoMascota?,
     actualizar: () -> Unit,
@@ -333,6 +335,8 @@ private fun PanelLinea(
     val bono = ultimas[TipoConsulta.BONO.name]
     val fecha = ultimas[TipoConsulta.PROXIMA_RECARGA.name]
     val recarga = estadoRecarga(fecha?.respuesta, apuntadas.map { Recarga(LocalDate.ofEpochDay(it.diaEpoca), it.importeCup) }, hoy)
+    val planes = remember { org.arviko.connect.core.catalog.CargadorCatalogo.incluido().planes }
+    fun queda(tipo: TipoConsulta, valor: Cantidad?) = fraccionQueda(tipo, valor, compras, apuntadas, planes)
     val brillo by animateColorAsState(if (enCurso != null) c.primary.copy(alpha = 0.28f) else c.primary.copy(alpha = 0.14f), label = "brillo")
 
     Surface(shape = RoundedCornerShape(30.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
@@ -359,8 +363,10 @@ private fun PanelLinea(
                 }
             }
             Row(verticalAlignment = Alignment.Top) {
-                Indicador("Saldo", principalDe(TipoConsulta.SALDO, saldo?.respuesta)?.cantidad, saldo, ahora,
-                    venceDe(TipoConsulta.SALDO, saldo), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.SALDO) })
+                val vSaldo = principalDe(TipoConsulta.SALDO, saldo?.respuesta)?.cantidad
+                Indicador("Saldo", vSaldo, saldo, ahora,
+                    venceDe(TipoConsulta.SALDO, saldo), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.SALDO) },
+                    queda(TipoConsulta.SALDO, vSaldo))
                 Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(84.dp).background(c.outlineVariant))
                 Indicador("Bono", principalDe(TipoConsulta.BONO, bono?.respuesta)?.cantidad, bono, ahora,
                     venceDe(TipoConsulta.BONO, bono), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.BONO) })
@@ -376,6 +382,7 @@ private fun PanelLinea(
                             Text(titulo, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)
                             Text(p?.cantidad?.texto() ?: if (consulta != null) "Sin plan" else "—", style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold, maxLines = 2)
+                            queda(tipo, p?.cantidad)?.let { BarraQueda(it, Modifier.padding(vertical = 4.dp)) }
                             Text(p?.vence?.let { "vence ${FECHA_CORTA.format(it)}" } ?: consulta?.let { antiguedad(it.fechaMs, ahora) } ?: "Sin consultar",
                                 style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 2)
                         }
@@ -404,7 +411,8 @@ private fun PanelLinea(
 private fun venceDe(tipo: TipoConsulta, c: ConsultaGuardada?): LocalDate? = principalDe(tipo, c?.respuesta)?.vence
 
 @Composable
-private fun Indicador(titulo: String, valor: Cantidad?, consulta: ConsultaGuardada?, ahora: Long, vence: LocalDate?, modifier: Modifier) {
+private fun Indicador(titulo: String, valor: Cantidad?, consulta: ConsultaGuardada?, ahora: Long, vence: LocalDate?, modifier: Modifier,
+    queda: Float? = null) {
     val c = MaterialTheme.colorScheme
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(titulo, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
@@ -418,9 +426,43 @@ private fun Indicador(titulo: String, valor: Cantidad?, consulta: ConsultaGuarda
             consulta != null -> Text("Ver aviso", style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant)
             else -> Text("—", style = MaterialTheme.typography.headlineMedium, color = c.onSurfaceVariant)
         }
+        queda?.let { BarraQueda(it) }
         vence?.let { Chip("Vence ${FECHA_CORTA.format(it)}", c.secondaryContainer, c.onSecondaryContainer) }
         Text(consulta?.let { antiguedad(it.fechaMs, ahora) } ?: "Sin consultar", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
     }
+}
+
+/** Barra de lo que queda (frente a lo último comprado o recargado); ámbar si queda poco. */
+@Composable
+private fun BarraQueda(fraccion: Float, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val quieta = sinAnimaciones()
+    val f by androidx.compose.animation.core.animateFloatAsState(fraccion, if (quieta) tween(0) else tween(700), label = "queda")
+    val color = if (fraccion < 0.25f) ConnectTheme.estado.aviso else c.secondary
+    androidx.compose.material3.LinearProgressIndicator(progress = { f }, color = color, trackColor = c.surfaceContainerHighest,
+        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round, gapSize = 0.dp, drawStopIndicator = {},
+        modifier = modifier.fillMaxWidth().height(6.dp).semantics { stateDescription = "Queda el ${(fraccion * 100).toInt()} %" })
+}
+
+/**
+ * Cuánto queda (0..1) frente a lo último que la persona compró (datos, minutos, SMS) o recargó (saldo).
+ * Sin compra o recarga apuntada no hay referencia: null y no se dibuja nada (no se inventa).
+ */
+fun fraccionQueda(tipo: TipoConsulta, valor: Cantidad?, compras: List<org.arviko.connect.datos.CompraApuntada>,
+    recargas: List<org.arviko.connect.datos.RecargaApuntada>, planes: List<org.arviko.connect.core.catalog.Plan>): Float? {
+    if (valor == null) return null
+    val porId = planes.associateBy { it.id }
+    fun ultimo(con: (org.arviko.connect.core.catalog.Contenido) -> Long?) =
+        compras.sortedByDescending { it.fechaMs }.firstNotNullOfOrNull { porId[it.productoId]?.contenido?.let(con) }?.takeIf { it > 0 }
+    val (actual, ref) = when {
+        tipo == TipoConsulta.SALDO && valor is Cantidad.Dinero ->
+            valor.centimos to (recargas.maxByOrNull { it.diaEpoca }?.importeCup?.times(100)?.takeIf { it > 0 } ?: return null)
+        tipo == TipoConsulta.DATOS && valor is Cantidad.Datos -> valor.bytes to ((ultimo { it.datosMb } ?: return null) * 1024 * 1024)
+        tipo == TipoConsulta.VOZ && valor is Cantidad.Tiempo -> valor.segundos to ((ultimo { it.vozMin?.toLong() } ?: return null) * 60)
+        tipo == TipoConsulta.SMS && valor is Cantidad.Mensajes -> valor.cantidad.toLong() to (ultimo { it.sms?.toLong() } ?: return null)
+        else -> return null
+    }
+    return (actual.toFloat() / ref).coerceIn(0f, 1f)
 }
 
 @Composable
@@ -549,9 +591,13 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
         }
         OutlinedTextField(monto, { monto = it.filter(Char::isDigit).take(6) }, label = { Text("Monto en CUP") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Montos rápidos (en CUP): reparten el ancho y nunca se cortan.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("25", "50", "100", "200").forEach { m ->
-                FilterChip(selected = monto == m, onClick = { monto = m }, label = { Text("$m CUP") }, modifier = Modifier.heightIn(min = 48.dp))
+                FilterChip(selected = monto == m, onClick = { monto = m }, label = {
+                    Text(m, maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "$m CUP" })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically,

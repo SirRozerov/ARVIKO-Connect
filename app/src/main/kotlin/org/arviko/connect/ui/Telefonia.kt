@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import kotlinx.coroutines.flow.first
 import android.Manifest
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,11 +85,29 @@ class Telefonia internal constructor(
     fun refrescarSims() { sims = Sims.lista(contexto); sim = Sims.elegida(contexto, sims) }
     fun elegir(s: Sim) { Sims.elegir(contexto, s); sim = s; alCambiarDatos() }
 
-    private fun revisarAlertas(tipo: TipoConsulta, texto: String) {
+    private suspend fun revisarAlertas(tipo: TipoConsulta, texto: String) {
         val p = principalDe(tipo, texto) ?: return
         val dinero = p.cantidad as? org.arviko.connect.core.model.Cantidad.Dinero
         if (tipo == TipoConsulta.SALDO && dinero != null) Alertas.revisarSaldo(contexto, dinero.centimos)
-        if (tipo != TipoConsulta.SALDO) p.vence?.let { Alertas.programarVencimiento(contexto, tipo, it) }
+        // El último plan comprado de ese tipo: el aviso trae «Renovar» (abre la confirmación de ARVIKO, nunca compra solo).
+        val renovar = planParaRenovar(tipo)
+        if (tipo != TipoConsulta.SALDO) p.vence?.let { Alertas.programarVencimiento(contexto, tipo, it, renovar = renovar) }
+        val datos = p.cantidad as? org.arviko.connect.core.model.Cantidad.Datos
+        if (tipo == TipoConsulta.DATOS && datos != null) Alertas.revisarDatos(contexto, datos.bytes, renovar)
+    }
+
+    private suspend fun planParaRenovar(tipo: TipoConsulta): String? {
+        val planes = org.arviko.connect.core.catalog.CargadorCatalogo.incluido().planes.filter(::seCompraAqui).associateBy { it.id }
+        val compras = runCatching { repo.compras(sim?.subId ?: -1).first() }.getOrDefault(emptyList())
+        return compras.sortedByDescending { it.fechaMs }.firstOrNull { c ->
+            val k = planes[c.productoId]?.contenido ?: return@firstOrNull false
+            when (tipo) {
+                TipoConsulta.DATOS, TipoConsulta.BONO -> k.datosMb != null
+                TipoConsulta.VOZ -> k.vozMin != null
+                TipoConsulta.SMS -> k.sms != null
+                else -> false
+            }
+        }?.productoId
     }
 
     /** Widget y aviso de recarga siguen a los datos guardados. */

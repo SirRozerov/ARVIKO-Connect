@@ -49,6 +49,12 @@ fun esCubacel(operador: String?): Boolean = operador.isNullOrEmpty() || operador
  * Un solo USSD a la vez por SIM (la red no admite dos), con 30 s de espera como máximo.
  * Solo consultas: este motor no hace transferencias ni compras.
  */
+const val SIN_COBERTURA = "Sin cobertura: ahora mismo no hay señal de Cubacel. Prueba cuando tengas señal (o acércate a una ventana)."
+
+/** true solo si Android dice claramente que no hay servicio; si no lo sabe (null), se intenta igual. */
+fun sinCobertura(estado: Int?) = estado == android.telephony.ServiceState.STATE_OUT_OF_SERVICE ||
+    estado == android.telephony.ServiceState.STATE_POWER_OFF
+
 class MotorUssd(private val contexto: Context) {
     private val colas = ConcurrentHashMap<Int, Mutex>()
     private val ultimoEnvio = ConcurrentHashMap<Int, Long>()
@@ -103,6 +109,9 @@ class MotorUssd(private val contexto: Context) {
     private fun antesDeEnviar(tm: TelephonyManager): RespuestaUssd.Fallida? {
         val avion = android.provider.Settings.Global.getInt(contexto.contentResolver, android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1
         if (avion) return RespuestaUssd.Fallida("Tienes el modo avión activado. Desactívalo para consultar.", Salida.AJUSTES_RED)
+        // Sin cobertura: no se lanza el USSD (fallaría tras esperar); se dice claro.
+        val servicio = runCatching { @Suppress("MissingPermission") tm.serviceState?.state }.getOrNull()
+        if (sinCobertura(servicio)) return RespuestaUssd.Fallida(SIN_COBERTURA, Salida.REINTENTAR)
         return when (tm.simState) {
             TelephonyManager.SIM_STATE_ABSENT -> RespuestaUssd.Fallida("No hay SIM en esta ranura. Pon tu SIM Cubacel o elige la otra.", Salida.NINGUNA)
             TelephonyManager.SIM_STATE_PIN_REQUIRED, TelephonyManager.SIM_STATE_PUK_REQUIRED ->
@@ -121,7 +130,7 @@ class MotorUssd(private val contexto: Context) {
             override fun onReceiveUssdResponseFailed(t: TelephonyManager, pedido: String, fallo: Int) {
                 val motivo = when (fallo) {
                     TelephonyManager.USSD_ERROR_SERVICE_UNAVAIL ->
-                        RespuestaUssd.Fallida("No hay señal o la red no deja consultar ahora. Busca mejor cobertura o prueba desde el marcador.", Salida.MARCADOR)
+                        RespuestaUssd.Fallida(SIN_COBERTURA, Salida.REINTENTAR)
                     else -> RespuestaUssd.Fallida("ETECSA no pudo responder. Prueba otra vez o desde el marcador.", Salida.MARCADOR)
                 }
                 if (cont.isActive) cont.resume(motivo)

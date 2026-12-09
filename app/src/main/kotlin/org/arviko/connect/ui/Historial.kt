@@ -59,7 +59,7 @@ fun resumenMensual(compras: List<CompraApuntada>, recargas: List<RecargaApuntada
 }
 
 /** Una línea del historial: qué pasó, cuándo y cuánto. */
-data class Evento(val ms: Long, val titulo: String, val detalle: String, val tipo: TipoEvento)
+data class Evento(val ms: Long, val titulo: String, val detalle: String, val tipo: TipoEvento, val planId: String? = null)
 
 enum class TipoEvento { CONSULTA, COMPRA, RECARGA, TRANSFERENCIA }
 
@@ -96,7 +96,7 @@ fun eventos(consultas: List<ConsultaGuardada>, compras: List<CompraApuntada>, re
     }
     compras.forEach {
         if (it.productoId == TRANSFERENCIA) add(Evento(it.fechaMs, it.nombre, "−${cup(it.centimos)} CUP", TipoEvento.TRANSFERENCIA))
-        else add(Evento(it.fechaMs, "Compra: ${it.nombre}", "−${cup(it.centimos)} CUP", TipoEvento.COMPRA))
+        else add(Evento(it.fechaMs, "Compra: ${it.nombre}", "−${cup(it.centimos)} CUP", TipoEvento.COMPRA, planId = it.productoId))
     }
     recargas.forEach {
         add(Evento(LocalDate.ofEpochDay(it.diaEpoca).atTime(12, 0).atZone(zona).toInstant().toEpochMilli(),
@@ -177,6 +177,12 @@ fun Historial(modifier: Modifier = Modifier) {
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.outlineVariant)
         val fecha = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("es"))
         val soloDia = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es"))
+        // «Repetir compra»: abre la misma confirmación de ARVIKO y luego el «Marque 1» de ETECSA. Nunca compra solo.
+        var repetir by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        repetir?.let { DialogoComprarPlan(it) { repetir = null } }
+        val comprables = androidx.compose.runtime.remember {
+            org.arviko.connect.core.catalog.CargadorCatalogo.incluido().planes.filter(::seCompraAqui).map { it.id }.toSet()
+        }
         lista.take(10).forEach { e ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -184,11 +190,15 @@ fun Historial(modifier: Modifier = Modifier) {
                     Text((if (e.tipo == TipoEvento.RECARGA) soloDia else fecha).format(Instant.ofEpochMilli(e.ms).atZone(ZoneId.systemDefault())), style = MaterialTheme.typography.labelSmall,
                         color = c.onSurfaceVariant)
                 }
-                Text(e.detalle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = when (e.tipo) {
-                    TipoEvento.COMPRA, TipoEvento.TRANSFERENCIA -> c.primary
-                    TipoEvento.RECARGA -> colorRecargas
-                    TipoEvento.CONSULTA -> c.onSurface
-                })
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(e.detalle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = when (e.tipo) {
+                        TipoEvento.COMPRA, TipoEvento.TRANSFERENCIA -> c.primary
+                        TipoEvento.RECARGA -> colorRecargas
+                        TipoEvento.CONSULTA -> c.onSurface
+                    })
+                    if (e.planId != null && e.planId in comprables) androidx.compose.material3.TextButton(onClick = { repetir = e.planId },
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Repetir compra") }
+                }
             }
         }
     }
