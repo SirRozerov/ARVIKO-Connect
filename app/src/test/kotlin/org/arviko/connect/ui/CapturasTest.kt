@@ -27,7 +27,7 @@ class CapturasTest {
     @get:Rule val regla = createComposeRule()
 
     private fun capturar(nombre: String, pestana: Pestana, modo: ModoTema, textoEsperado: String, letraGrande: Boolean = false) {
-        regla.setContent { ConnectApp(pestana, AjustesApariencia(modo = modo, reducirAnimaciones = true, letraGrande = letraGrande)) }
+        regla.setContent { ConnectApp(pestana, AjustesApariencia(modo = modo, reducirAnimaciones = true, tamanoLetra = if (letraGrande) org.arviko.connect.core.designsystem.TamanoLetra.GRANDE else org.arviko.connect.core.designsystem.TamanoLetra.NORMAL)) }
         regla.waitForIdle()
         regla.onNodeWithText(textoEsperado, substring = true).assertExists()
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }

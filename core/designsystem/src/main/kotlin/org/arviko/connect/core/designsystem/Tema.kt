@@ -54,9 +54,14 @@ data class AjustesApariencia(
     val modo: ModoTema = ModoTema.SISTEMA,
     /** Apagado de fábrica: lo enciende la persona si la app le va lenta o le molesta el movimiento. */
     val reducirAnimaciones: Boolean = false,
-    /** Letra un 15 % más grande, además de la que ya pida Android. */
-    val letraGrande: Boolean = false,
+    /** Tamaño de letra de la app (como en ARVIKO Shop), además del que ya pida Android. */
+    val tamanoLetra: TamanoLetra = TamanoLetra.NORMAL,
+    /** En el tema oscuro, fondo totalmente negro: en pantallas OLED gasta menos batería. */
+    val negroPuro: Boolean = false,
 )
+
+/** Mismas opciones y nombres que ARVIKO Shop. */
+enum class TamanoLetra(val titulo: String, val escala: Float) { NORMAL("Normal", 1f), GRANDE("Grande", 1.15f), MUY_GRANDE("Muy grande", 1.3f) }
 
 @Composable
 fun AjustesApariencia.esOscuro(): Boolean = when (modo) {
@@ -162,21 +167,26 @@ val LocalAjustesApariencia = staticCompositionLocalOf { AjustesApariencia() }
 val LocalColoresEstado = staticCompositionLocalOf { EstadoOscuro }
 val LocalEspaciado = staticCompositionLocalOf { Espaciado() }
 
-/** Cuánto crece la letra con «Letra grande». */
-const val ESCALA_LETRA_GRANDE = 1.15f
-
 /** Letra final: la de Android por la de la app, sin pasar de 2× salvo que Android ya pida más. */
-fun escalaLetra(sistema: Float, letraGrande: Boolean): Float {
-    val app = if (letraGrande) ESCALA_LETRA_GRANDE else 1f
-    return minOf(sistema * app, maxOf(2f, sistema))
-}
+fun escalaLetra(sistema: Float, tamano: TamanoLetra): Float = minOf(sistema * tamano.escala, maxOf(2f, sistema))
+
+/** Negro puro: fondos #000 de verdad y superficies casi negras (los textos y acentos no cambian). */
+private val OscuroNegro = Oscuro.copy(
+    background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF07080F), surfaceContainer = Color(0xFF0D0F1C), surfaceContainerHigh = Color(0xFF161A2E),
+    surfaceContainerHighest = Color(0xFF1F2440), surfaceVariant = Color(0xFF161A2E),
+    outline = Color(0xFF353C63), outlineVariant = Color(0xFF22284A),
+)
+
+/** Colores de la app según los ajustes (para pruebas de contraste). */
+fun esquemaDe(oscuro: Boolean, negroPuro: Boolean) = if (oscuro) (if (negroPuro) OscuroNegro else Oscuro) else Claro
 
 @Composable
 fun ConnectTheme(ajustes: AjustesApariencia = AjustesApariencia(), contenido: @Composable () -> Unit) {
     val oscuro = ajustes.esOscuro()
     val densidad = LocalDensity.current
-    val densidadFinal = remember(densidad, ajustes.letraGrande) {
-        Density(densidad.density, escalaLetra(densidad.fontScale, ajustes.letraGrande))
+    val densidadFinal = remember(densidad, ajustes.tamanoLetra) {
+        Density(densidad.density, escalaLetra(densidad.fontScale, ajustes.tamanoLetra))
     }
     CompositionLocalProvider(
         LocalAjustesApariencia provides ajustes,
@@ -184,7 +194,7 @@ fun ConnectTheme(ajustes: AjustesApariencia = AjustesApariencia(), contenido: @C
         LocalEspaciado provides Espaciado(),
         LocalDensity provides densidadFinal,
     ) {
-        MaterialTheme(colorScheme = if (oscuro) Oscuro else Claro, typography = tipografia(), shapes = Formas, content = contenido)
+        MaterialTheme(colorScheme = esquemaDe(oscuro, ajustes.negroPuro), typography = remember { tipografia() }, shapes = Formas, content = contenido)
     }
 }
 

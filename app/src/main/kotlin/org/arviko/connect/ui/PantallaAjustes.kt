@@ -66,19 +66,28 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             AlertasDeSaldo()
         }
 
-        Bloque("Apariencia", Iconos.Ajustes) {
-            Text("Tema", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = e.s)) {
+        // Mismo orden y nombres que en ARVIKO Shop.
+        Bloque("Tema y letra", Iconos.Ajustes) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = e.s)) {
                 ModoTema.entries.forEachIndexed { i, modo ->
                     SegmentedButton(selected = apariencia.modo == modo, onClick = { alCambiarApariencia(apariencia.copy(modo = modo)) },
                         shape = SegmentedButtonDefaults.itemShape(i, ModoTema.entries.size)) { Text(modo.titulo) }
                 }
             }
-            Interruptor("Reducir animaciones", "ARVIKO y las transiciones se quedan quietos.", apariencia.reducirAnimaciones) {
-                alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
+            Text("Tamaño de letra", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = e.s, bottom = e.s))
+            val tamanos = org.arviko.connect.core.designsystem.TamanoLetra.entries
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                tamanos.forEachIndexed { i, t ->
+                    SegmentedButton(selected = apariencia.tamanoLetra == t, onClick = { alCambiarApariencia(apariencia.copy(tamanoLetra = t)) },
+                        shape = SegmentedButtonDefaults.itemShape(i, tamanos.size)) { Text(t.titulo, maxLines = 1) }
+                }
             }
-            Interruptor("Letra grande", "Más fácil de leer, además de la letra de Android.", apariencia.letraGrande) {
-                alCambiarApariencia(apariencia.copy(letraGrande = it))
+            Interruptor("Negro puro", "En el tema oscuro, fondo totalmente negro: gasta menos batería en muchas pantallas.", apariencia.negroPuro) {
+                alCambiarApariencia(apariencia.copy(negroPuro = it))
+            }
+            Interruptor("Reducir animaciones", "Si la app te va lenta: ARVIKO y las pantallas se quedan quietos y todo va más fluido.",
+                apariencia.reducirAnimaciones) {
+                alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
             }
         }
 

@@ -4,6 +4,7 @@ import org.arviko.connect.core.catalog.Contenido
 import org.arviko.connect.core.designsystem.escalaLetra
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import androidx.compose.ui.graphics.luminance
 
 class FormatoTest {
     @Test fun fechaCortaGiraLaFecha() = assertEquals("08-12-2026", fechaCorta("2026-12-08"))
@@ -21,10 +22,12 @@ class FormatoTest {
     }
 
     @Test fun letraGrandeNoPasaDeDosVeces() {
-        assertEquals(1.15f, escalaLetra(1f, true), 0.001f)
-        assertEquals(1f, escalaLetra(1f, false), 0.001f)
-        assertEquals(2f, escalaLetra(1.9f, true), 0.001f)
-        assertEquals(2.5f, escalaLetra(2.5f, true), 0.001f)
+        val G = org.arviko.connect.core.designsystem.TamanoLetra.GRANDE
+        assertEquals(1.15f, escalaLetra(1f, G), 0.001f)
+        assertEquals(1f, escalaLetra(1f, org.arviko.connect.core.designsystem.TamanoLetra.NORMAL), 0.001f)
+        assertEquals(1.3f, escalaLetra(1f, org.arviko.connect.core.designsystem.TamanoLetra.MUY_GRANDE), 0.001f)
+        assertEquals(2f, escalaLetra(1.9f, G), 0.001f)
+        assertEquals(2.5f, escalaLetra(2.5f, G), 0.001f)
     }
 
     @Test fun cantidadesDelSaldo() {
@@ -33,5 +36,16 @@ class FormatoTest {
         assertEquals(null, cantidad("Sin bono"))
         assertEquals("245,50", cantidadTexto(245.5))
         assertEquals("0,00", cantidadTexto(0.0))
+    }
+
+    /** Negro puro: fondo #000 y los textos siguen legibles (contraste WCAG AA ≥ 4,5). */
+    @Test fun negroPuroContraste() {
+        val e = org.arviko.connect.core.designsystem.esquemaDe(oscuro = true, negroPuro = true)
+        assertEquals(androidx.compose.ui.graphics.Color.Black, e.background)
+        fun lum(c: androidx.compose.ui.graphics.Color) = c.luminance()
+        fun contraste(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color) =
+            (maxOf(lum(a), lum(b)) + 0.05f) / (minOf(lum(a), lum(b)) + 0.05f)
+        listOf(e.onBackground to e.background, e.onSurfaceVariant to e.surfaceContainer, e.primary to e.background,
+            e.onSurface to e.surfaceContainerHighest).forEach { (t, f) -> org.junit.Assert.assertTrue(contraste(t, f) >= 4.5f) }
     }
 }

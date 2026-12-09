@@ -102,15 +102,19 @@ object AparienciaGuardada {
         AjustesApariencia(
             runCatching { org.arviko.connect.core.designsystem.ModoTema.valueOf(p.getString("modo", null)!!) }
                 .getOrDefault(org.arviko.connect.core.designsystem.ModoTema.SISTEMA),
-            p.getBoolean("reducir", false), p.getBoolean("letra", false))
+            p.getBoolean("reducir", false),
+            runCatching { org.arviko.connect.core.designsystem.TamanoLetra.valueOf(p.getString("tamano", null)!!) }
+                .getOrElse { if (p.getBoolean("letra", false)) org.arviko.connect.core.designsystem.TamanoLetra.GRANDE else org.arviko.connect.core.designsystem.TamanoLetra.NORMAL },
+            p.getBoolean("negro", false))
     }
     fun guardar(c: android.content.Context, a: AjustesApariencia) =
-        prefs(c).edit().putString("modo", a.modo.name).putBoolean("reducir", a.reducirAnimaciones).putBoolean("letra", a.letraGrande).apply()
+        prefs(c).edit().putString("modo", a.modo.name).putBoolean("reducir", a.reducirAnimaciones).putString("tamano", a.tamanoLetra.name).putBoolean("negro", a.negroPuro).apply()
 }
 
 private val GuardadoApariencia = androidx.compose.runtime.saveable.Saver<AjustesApariencia, List<Any>>(
-    save = { listOf(it.modo.name, it.reducirAnimaciones, it.letraGrande) },
-    restore = { AjustesApariencia(org.arviko.connect.core.designsystem.ModoTema.valueOf(it[0] as String), it[1] as Boolean, it[2] as Boolean) },
+    save = { listOf(it.modo.name, it.reducirAnimaciones, it.tamanoLetra.name, it.negroPuro) },
+    restore = { AjustesApariencia(org.arviko.connect.core.designsystem.ModoTema.valueOf(it[0] as String), it[1] as Boolean,
+        org.arviko.connect.core.designsystem.TamanoLetra.valueOf(it[2] as String), it[3] as Boolean) },
 )
 
 @Composable
