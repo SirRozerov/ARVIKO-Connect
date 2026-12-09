@@ -71,6 +71,13 @@ object ValidadorCatalogo {
             fecha(i.fuenteFecha, "Info: fuente_fecha")?.let(::add)
         }
 
+        duplicados(c.infoUtil.map { it.id }, "info_util")?.let(::add)
+        c.infoUtil.forEach { i ->
+            if (i.numero != null && !Regex("\\d{3,12}").matches(i.numero)) add("Info ${i.id}: número no válido")
+            if (i.porConfirmar && i.nota.isNullOrBlank()) add("Info ${i.id}: por confirmar sin nota")
+            i.fuenteUrl?.let { if (!https(it)) add("Info ${i.id}: fuente_url debe ser https") }
+        }
+
         // Regla RF-K2 (a): ningún código del catálogo puede ser una compra con la confirmación incluida.
         // Hoy solo se permite el menú *133# tal cual.
         c.codigos.filter { it.codigo.startsWith("*133") && it.codigo != "*133#" }

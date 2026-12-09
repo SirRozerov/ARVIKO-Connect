@@ -23,6 +23,21 @@ data class Catalogo(
     val servicios: List<Servicio> = emptyList(),
     /** Datos oficiales para la ficha de cada plan (vigencia, acumulación, orden de consumo…). */
     @SerialName("info_planes") val infoPlanes: List<InfoPlan> = emptyList(),
+    /** Información útil: atención al cliente, reglas de ETECSA en lenguaje sencillo. */
+    @SerialName("info_util") val infoUtil: List<InfoUtil> = emptyList(),
+)
+
+@Serializable
+data class InfoUtil(
+    val id: String,
+    val titulo: String,
+    val texto: String,
+    /** Número para marcar (se abre el marcador; nunca se llama solo). */
+    val numero: String? = null,
+    @SerialName("fuente_url") val fuenteUrl: String? = null,
+    @SerialName("fuente_fecha") val fuenteFecha: String? = null,
+    @SerialName("por_confirmar") val porConfirmar: Boolean = false,
+    val nota: String? = null,
 )
 
 @Serializable

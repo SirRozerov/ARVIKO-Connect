@@ -83,5 +83,14 @@
     {"texto": "Sin plan, la tarifa por consumo cobra 0,25 CUP por MB en sitios .cu y 0,50 CUP por MB en el resto.", "categorias": ["DATOS", "COMBINADO"], "fuente_url": "https://www.etecsa.cu/es/paquetes-bolsas", "fuente_fecha": "2026-12-09"},
     {"texto": "Los datos se gastan en este orden: Plan Diario, toDus, bono nacional, bono internacional, planes y, al final, tarifa por consumo.", "categorias": ["DATOS", "TODUS", "COMBINADO"], "fuente_url": "https://www.etecsa.cu/es/paquetes-bolsas", "fuente_fecha": "2026-12-09"},
     {"texto": "Los Planes Extra no se compran con saldo: solo en Transfermóvil, Servicios en Línea o MiTransfer.", "categorias": ["EXTRA"], "fuente_url": "https://www.etecsa.cu/es/paquetes-bolsas", "fuente_fecha": "2026-12-09"}
+  ],
+  "info_util": [
+    {"id": "atencion", "titulo": "Atención al cliente de ETECSA", "texto": "Para reclamaciones y dudas sobre tu línea. Llama desde tu móvil.", "numero": "118", "por_confirmar": true, "nota": "Número por confirmar con ETECSA"},
+    {"id": "llamada_gratis", "titulo": "Línea gratuita de ETECSA", "texto": "Información comercial sin costo.", "numero": "080043434", "por_confirmar": true, "nota": "Número por confirmar con ETECSA"},
+    {"id": "tope_recarga", "titulo": "Tope de recarga", "texto": "ETECSA permite recargar hasta 360 CUP cada 30 días. ARVIKO te dice en Inicio cuándo podrás volver a recargar.", "fuente_url": "https://www.etecsa.cu", "fuente_fecha": "2026-12-09", "nota": "Visto en una respuesta real de ETECSA al consultar la fecha de recarga"},
+    {"id": "orden_consumo", "titulo": "En qué orden se gastan tus datos", "texto": "Primero el Plan Diario, luego toDus, el bono nacional, el bono internacional, los planes y al final la tarifa por consumo (saldo).", "fuente_url": "https://www.etecsa.cu/es/paquetes-bolsas", "fuente_fecha": "2026-12-09"},
+    {"id": "tarifa_consumo", "titulo": "Si no tienes plan de datos", "texto": "La tarifa por consumo cobra del saldo 0,25 CUP por MB en sitios .cu y 0,50 CUP por MB en el resto.", "fuente_url": "https://www.etecsa.cu/es/paquetes-bolsas", "fuente_fecha": "2026-12-09"},
+    {"id": "vigencia", "titulo": "Vigencia de los planes", "texto": "Los combinados duran 35 días. Si compras otro plan del mismo tipo, se suma y la vigencia pasa a ser la del último.", "fuente_url": "https://www.mincom.gob.cu/es/node/6703", "fuente_fecha": "2026-12-09"},
+    {"id": "pin", "titulo": "Tu PIN de transferencia", "texto": "Es tuyo y secreto: ARVIKO nunca lo pide ni lo guarda. Si alguien te lo pide por mensaje o llamada, es un engaño."}
   ]
 }

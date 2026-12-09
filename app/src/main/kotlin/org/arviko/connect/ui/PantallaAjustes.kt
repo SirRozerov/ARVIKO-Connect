@@ -86,6 +86,8 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             CodigosDeCompra()
         }
 
+        InformacionUtil()
+        EnlacesOficiales()
         TusDatos()
 
         Bloque("Acerca de", Iconos.Info) {
