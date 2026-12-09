@@ -359,7 +359,14 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
     // Un precio sin confirmar no se enseña (Roz, 9 dic 2026: nada sin confirmar en la app).
     val precio = cosa.precio?.takeIf { !cosa.precioPorConfirmar }?.let { "${precioTexto(it)} CUP" }
     fun marcar(codigo: String) {
+        // Si hay otra operación con la ventana de ETECSA abierta, no se abre una nueva.
+        if (org.arviko.connect.telefonia.VentanaEtecsa.abierta(contexto)) {
+            android.widget.Toast.makeText(contexto, org.arviko.connect.telefonia.VentanaEtecsa.TEXTO, android.widget.Toast.LENGTH_LONG).show()
+            alCerrar(); return
+        }
         // ACTION_DIAL: abre el marcador con el código escrito; la persona pulsa llamar (y elige la SIM si se lo pide).
+        // Desde aquí puede confirmar una compra en ETECSA: cuenta como operación de dinero.
+        org.arviko.connect.telefonia.VentanaEtecsa.abrir(contexto)
         org.arviko.connect.telefonia.abrirMarcador(contexto, codigo)
         alCerrar()
     }

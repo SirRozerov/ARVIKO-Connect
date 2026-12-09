@@ -121,6 +121,8 @@ class Telefonia internal constructor(
     /** Varias consultas una detrás de otra (ETECSA solo atiende una a la vez); para si una falla. */
     fun consultarSeguidas(lista: List<Pair<TipoConsulta, String>>) {
         if (enCurso != null || lista.isEmpty()) return
+        // Con la ventana de ETECSA de una operación de dinero abierta, ninguna consulta sale.
+        if (ventanaAbierta()) { aviso = textoVentana; return }
         enCurso = lista.first().first; mascota = EstadoMascota.CARGANDO; aviso = null
         alcance.launch {
             var seguir = true
@@ -194,11 +196,9 @@ class Telefonia internal constructor(
      * adelanto) ETECSA puede seguir esperando respuesta durante 60 s. Mientras tanto no se abre otra
      * operación ni se consulta nada. Se guarda en disco: sobrevive si Android cierra ARVIKO.
      */
-    private fun abrirVentana(ahora: Long) = marcarBloqueo("ventana", ahora)
-    fun ventanaAbierta(ahora: Long = System.currentTimeMillis()): Boolean =
-        bloqueado("ventana", ahora, VENTANA_ETECSA_MS) || org.arviko.connect.telefonia.compraAbierta()
-    private val VENTANA_ETECSA_MS = 60_000L
-    private val textoVentana = "ETECSA puede tener abierta la ventana de la operación anterior. Ciérrala y espera un minuto antes de hacer otra."
+    private fun abrirVentana(ahora: Long) = org.arviko.connect.telefonia.VentanaEtecsa.abrir(contexto, ahora)
+    fun ventanaAbierta(ahora: Long = System.currentTimeMillis()): Boolean = org.arviko.connect.telefonia.VentanaEtecsa.abierta(contexto, ahora)
+    private val textoVentana = org.arviko.connect.telefonia.VentanaEtecsa.TEXTO
 
     /**
      * Envía la transferencia por la SIM elegida. El PIN solo vive en [pin] y se borra al terminar:

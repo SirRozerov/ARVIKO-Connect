@@ -71,4 +71,19 @@ class DobleEnvioTest {
         assertNotNull(otra.transferir("51234567", 25, "4821".toCharArray(), t0 + 35_000))
         assertEquals(true, otra.ventanaAbierta(t0 + 35_000))
     }
+
+    @Test fun ningunaConsultaNiMenu133ConLaVentanaAbierta() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val t = nueva()
+        // El menú *133# abierto en el marcador también abre la ventana.
+        org.arviko.connect.telefonia.VentanaEtecsa.abrir(app)
+        org.junit.Assert.assertTrue(org.arviko.connect.telefonia.VentanaEtecsa.abierta(app))
+        t.consultar(org.arviko.connect.core.model.TipoConsulta.SALDO, "*222#")
+        assertNull(t.enCurso)
+        assertEquals(org.arviko.connect.telefonia.VentanaEtecsa.TEXTO, t.aviso)
+        assertNotNull(t.comprar("voz-40", "Voz 40 min", 4000, "*133*2*1#"))
+        // Pasado el minuto (tiempo real), la consulta sí sale.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(61))
+        org.junit.Assert.assertFalse(org.arviko.connect.telefonia.VentanaEtecsa.abierta(app, System.currentTimeMillis() + 61_000))
+    }
 }
