@@ -70,4 +70,12 @@ class PermisosTest {
         // En la prueba Android no contesta al diálogo: la pantalla espera su respuesta.
         regla.onNodeWithText("Permisos de ARVIKO Connect").assertExists()
     }
+
+    @Test fun laBienvenidaSePuedeSaltar() {
+        regla.setContent { ConnectApp(primerArranque = true, aparienciaInicial = AjustesApariencia(reducirAnimaciones = true)) }
+        regla.onNodeWithText("Saltar").performClick()
+        regla.waitForIdle()
+        regla.onNodeWithText("Tu línea hoy").assertExists()
+        assertTrue(PrimerArranque.hecho(RuntimeEnvironment.getApplication()))
+    }
 }

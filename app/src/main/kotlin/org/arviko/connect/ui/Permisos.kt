@@ -87,13 +87,15 @@ fun PantallaPermisos(alTerminar: () -> Unit) {
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { terminar() }
     val colores = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
-    if (paso == 0) { PasoBienvenida({ paso = 1 }); return }
+    // «Saltar»: entra directo; los permisos se piden al usar cada cosa.
+    val saltar = { PrimerArranque.marcar(c); alTerminar() }
+    if (paso == 0) { PasoBienvenida({ paso = 1 }, saltar); return }
     if (paso == 2) { PasoListo { PrimerArranque.marcar(c); alTerminar() }; return }
 
     Surface(color = colores.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(e.l),
             verticalArrangement = Arrangement.spacedBy(e.m), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Paso 2 de 3", style = MaterialTheme.typography.labelLarge, color = colores.primary)
+            CabeceraPaso(2, saltar)
             Mascota(EstadoMascota.EXITO, tamano = 96.dp)
             Text("Permisos de ARVIKO Connect", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text("Con ellos todo va con un toque. Acepta todos o solo los que quieras: la app funciona igual y lo que falte lo harás a mano.",
@@ -154,24 +156,32 @@ fun EstadoPermisos() {
 }
 
 @Composable
-private fun PasoBase(paso: Int, contenido: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun CabeceraPaso(paso: Int, saltar: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Paso $paso de 3", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+        if (saltar != null) TextButton(onClick = saltar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Saltar") }
+    }
+}
+
+@Composable
+private fun PasoBase(paso: Int, saltar: (() -> Unit)? = null, contenido: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val e = ConnectTheme.espaciado
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(e.l),
             verticalArrangement = Arrangement.spacedBy(e.m), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Paso $paso de 3", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            CabeceraPaso(paso, saltar)
             contenido()
         }
     }
 }
 
 @Composable
-private fun PasoBienvenida(seguir: () -> Unit) = PasoBase(1) {
+private fun PasoBienvenida(seguir: () -> Unit, saltar: () -> Unit) = PasoBase(1, saltar) {
     Mascota(EstadoMascota.EXITO, tamano = 128.dp)
     Text("¡Hola! Soy ARVIKO Connect", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     Text("Tu línea Cubacel y tu Nauta, a un toque:", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-    listOf("Saldo, datos, minutos y SMS sin teclear códigos", "Compra planes con un botón", "Transfiere y recarga en segundos",
-        "Entra al Wi-Fi Nauta eligiendo tu cuenta").forEach {
+    listOf("Saldo, datos, minutos y SMS sin teclear códigos", "Compra planes: ETECSA te pide confirmar", "Transfiere saldo y recarga",
+        "Entra al Wi-Fi Nauta o a tu Nauta Hogar").forEach {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(14.dp))
         }
