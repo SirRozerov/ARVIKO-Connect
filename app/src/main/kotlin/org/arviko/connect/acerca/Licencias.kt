@@ -58,7 +58,7 @@ fun PantallaLicencias(alCerrar: () -> Unit) {
                 if (l == null) LazyColumn(Modifier.fillMaxSize()) {
                     items(Licencias.lista) { lic ->
                         Column(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .then(if (lic.archivo != null) Modifier.clickable { abierta = lic } else Modifier).padding(vertical = 10.dp)) {
+                            .then(if (lic.archivo != null) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Leer la licencia") { abierta = lic } else Modifier).padding(vertical = 10.dp)) {
                             Text(lic.titulo, style = MaterialTheme.typography.bodyLarge)
                             Text(lic.componentes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

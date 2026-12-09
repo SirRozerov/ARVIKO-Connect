@@ -1,5 +1,8 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,18 +57,22 @@ fun TecladoPin(titulo: String, subtitulo: String?, error: String?, alCompletar: 
         Mascota(EstadoMascota.VACIO, tamano = 96.dp)
         Text(titulo, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
         subtitulo?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
-        Row(Modifier.padding(vertical = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // TalkBack: «3 cifras escritas» (nunca las cifras).
+        Row(Modifier.padding(vertical = 20.dp).clearAndSetSemantics {
+                contentDescription = if (pin.isEmpty()) "PIN vacío" else "${pin.length} ${if (pin.length == 1) "cifra escrita" else "cifras escritas"}" },
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(maxOf(4, pin.length)) { i ->
                 Box(Modifier.size(14.dp).clip(CircleShape).background(if (i < pin.length) c.primary else c.outlineVariant))
             }
         }
-        Text(error ?: " ", color = c.error, style = MaterialTheme.typography.bodySmall)
+        Text(error ?: " ", color = c.error, style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Assertive })
         Spacer(Modifier.height(12.dp))
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("", "0", "⌫")).forEach { fila ->
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                 fila.forEach { k ->
                     Box(Modifier.size(72.dp).clip(CircleShape).background(if (k.isEmpty()) c.background else c.surfaceContainerHigh)
-                        .then(if (k.isEmpty()) Modifier else Modifier.clickable {
+                        .then(if (k.isEmpty()) Modifier else Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) {
                             vista.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                             pin = if (k == "⌫") pin.dropLast(1) else (pin + k).take(8)
                         }).semantics { contentDescription = if (k == "⌫") "Borrar" else k }, contentAlignment = Alignment.Center) {
@@ -75,7 +82,7 @@ fun TecladoPin(titulo: String, subtitulo: String?, error: String?, alCompletar: 
             }
         }
         val listo = pin.length in 4..8
-        TextButton(onClick = { val p = pin.toCharArray(); pin = ""; alCompletar(p) }, enabled = listo, modifier = Modifier.padding(top = 8.dp)) {
+        TextButton(onClick = { val p = pin.toCharArray(); pin = ""; alCompletar(p) }, enabled = listo, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
             Text("Aceptar")
         }
         extra()
