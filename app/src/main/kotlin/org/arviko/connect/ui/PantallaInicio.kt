@@ -186,8 +186,12 @@ private fun AvisoResultado(r: ResultadoConsulta?, cerrar: () -> Unit) {
                         modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                     TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cerrar", color = texto) }
                 }
-                TextButton(onClick = { verRespuesta = !verRespuesta }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(if (verRespuesta) "Ocultar respuesta" else if (ultimo.correcto) "Ver respuesta de ETECSA" else "Ver detalle", color = texto)
+                if (ultimo.correcto) TextButton(onClick = { verRespuesta = !verRespuesta }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (verRespuesta) "Ocultar respuesta" else "Ver respuesta de ETECSA", color = texto)
+                } else {
+                    // El motivo, claro, y una salida.
+                    Text(ultimo.respuesta, style = MaterialTheme.typography.bodyMedium, color = texto, modifier = Modifier.padding(top = 4.dp))
+                    SalidaError(ultimo, texto, cerrar)
                 }
                 AnimatedVisibility(verRespuesta) {
                     Surface(color = c.surface.copy(alpha = 0.6f), shape = RoundedCornerShape(14.dp)) {
@@ -196,6 +200,25 @@ private fun AvisoResultado(r: ResultadoConsulta?, cerrar: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SalidaError(r: ResultadoConsulta, color: Color, cerrar: () -> Unit) {
+    val t = LocalTelefonia.current
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val codigo = r.codigo
+    when (r.salida) {
+        org.arviko.connect.telefonia.Salida.REINTENTAR -> if (codigo != null)
+            TextButton(onClick = { cerrar(); t?.consultar(r.tipo, codigo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar", color = color) }
+        org.arviko.connect.telefonia.Salida.MARCADOR -> Row {
+            if (codigo != null) TextButton(onClick = { cerrar(); t?.consultar(r.tipo, codigo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar", color = color) }
+            if (codigo != null) TextButton(onClick = { cerrar(); t?.marcar(codigo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Usar el marcador", color = color) }
+        }
+        org.arviko.connect.telefonia.Salida.AJUSTES_RED -> TextButton(onClick = {
+            runCatching { contexto.startActivity(android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)) }
+        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ajustes de red", color = color) }
+        else -> Unit
     }
 }
 

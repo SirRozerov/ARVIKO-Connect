@@ -47,12 +47,14 @@ class InicioTest {
         "*222*732#" to "Ud ha alcanzado el monto de recarga permitido de 360 CUP. Puede recargar posterior al dia 27-12-26",
     )
 
+    private var fallo: RespuestaUssd.Fallida? = null
+
     private fun preparar(espera: CompletableDeferred<Unit>? = null) {
         val base = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), BaseConnect::class.java).allowMainThreadQueries().build()
         RepositorioDestinatarios.ponerParaPruebas(RepositorioDestinatarios(base.destinatarios()))
         RepositorioConsultas.ponerParaPruebas(RepositorioConsultas(base.consultas(), { _, codigo ->
             espera?.await()
-            RespuestaUssd.Correcta(respuestas[codigo] ?: "Respuesta de prueba")
+            fallo ?: RespuestaUssd.Correcta(respuestas[codigo] ?: "Respuesta de prueba")
         }))
         regla.mainClock.autoAdvance = false
         regla.setContent { ConnectApp(Pestana.INICIO, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
@@ -96,6 +98,17 @@ class InicioTest {
         guardar("aviso-saldo")
         regla.onNodeWithText("Ver respuesta de ETECSA").performClick()
         esperarTexto("Linea activa hasta")
+    }
+
+    @Test fun sinSenalDiceQuePasaYOfreceSalida() {
+        fallo = RespuestaUssd.Fallida("No hay señal o la red no deja consultar ahora.", org.arviko.connect.telefonia.Salida.MARCADOR)
+        preparar()
+        regla.onNodeWithText("Saldo").performClick()
+        esperarTexto("No se pudo consultar")
+        regla.onNodeWithText("No hay señal", substring = true).assertExists()
+        regla.onNodeWithText("Reintentar").assertExists()
+        regla.onNodeWithText("Usar el marcador").assertExists()
+        guardar("error-sin-senal")
     }
 
     @Test fun actualizarTodoLlenaElPanel() {

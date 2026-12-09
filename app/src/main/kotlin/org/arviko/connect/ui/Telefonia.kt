@@ -127,7 +127,7 @@ class Telefonia internal constructor(
             }
             is RespuestaUssd.Fallida -> {
                 mascota = EstadoMascota.ERROR
-                resultado = ResultadoConsulta(tipo, false, "No se pudo consultar", r.motivo)
+                resultado = ResultadoConsulta(tipo, false, "No se pudo consultar", r.motivo, salida = r.salida, codigo = codigo)
             }
             RespuestaUssd.SinPermiso -> { mascota = null; pendiente = tipo to codigo }
         }
@@ -174,7 +174,8 @@ class Telefonia internal constructor(
 
 /** Aviso tras una consulta: [mensaje] arriba; [respuesta] (de ETECSA, o el motivo del error) con un toque. */
 data class ResultadoConsulta(val tipo: TipoConsulta, val correcto: Boolean, val mensaje: String, val respuesta: String,
-    val celebrar: Boolean = false, val cuando: Long = System.nanoTime())
+    val celebrar: Boolean = false, val salida: org.arviko.connect.telefonia.Salida? = null, val codigo: String? = null,
+    val cuando: Long = System.nanoTime())
 
 val LocalTelefonia = staticCompositionLocalOf<Telefonia?> { null }
 
@@ -185,7 +186,14 @@ fun ConTelefonia(contenido: @Composable () -> Unit) {
     val t = remember { Telefonia(contexto, RepositorioConsultas.de(contexto), alcance) }
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         val p = t.pendiente; t.pendiente = null
-        if (p != null) { if (concedido) t.consultar(p.first, p.second) else t.alMarcador(p.second) }
+        if (p != null) {
+            if (concedido) t.consultar(p.first, p.second)
+            else {
+                android.widget.Toast.makeText(contexto, "Sin permiso, te abro el marcador. Puedes darlo luego en Ajustes → Permisos.",
+                    android.widget.Toast.LENGTH_LONG).show()
+                t.alMarcador(p.second)
+            }
+        }
     }
     t.pedirPermiso = { permiso.launch(Manifest.permission.CALL_PHONE) }
     CompositionLocalProvider(LocalTelefonia provides t) {
@@ -195,7 +203,7 @@ fun ConTelefonia(contenido: @Composable () -> Unit) {
             AlertDialog(onDismissRequest = { t.pendiente = null },
                 title = { Text("Permiso para consultar") },
                 text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Para mandar el código $codigo y leer la respuesta de ETECSA, Android pide el permiso «Teléfono».")
+                    Text("Para preguntar a ETECSA y leer su respuesta, Android pide el permiso «Teléfono».")
                     Text("ARVIKO solo lo usa para las consultas que tú pulses. No hace llamadas ni compras por su cuenta.")
                 } },
                 confirmButton = { Button(onClick = { t.pedirPermiso() }) { Text("Dar permiso") } },

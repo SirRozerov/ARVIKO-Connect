@@ -19,10 +19,16 @@ import kotlin.coroutines.resume
 
 sealed interface RespuestaUssd {
     data class Correcta(val texto: String) : RespuestaUssd
-    data class Fallida(val motivo: String) : RespuestaUssd
+    data class Fallida(val motivo: String, val salida: Salida = Salida.REINTENTAR) : RespuestaUssd
     /** Sin permiso de Teléfono: la app abre el marcador con el código para que lo envíe la persona. */
     data object SinPermiso : RespuestaUssd
 }
+
+/** Qué puede hacer la persona tras un fallo. */
+enum class Salida { REINTENTAR, MARCADOR, AJUSTES_RED, NINGUNA }
+
+/** Cubacel (ETECSA): código de país y red 368-01. */
+fun esCubacel(operador: String?): Boolean = operador.isNullOrEmpty() || operador.startsWith("36801")
 
 /**
  * Envía códigos USSD (*222#…) por la SIM elegida y devuelve el texto de ETECSA.
@@ -45,11 +51,27 @@ class MotorUssd(private val contexto: Context) {
         return colas.getOrPut(subId ?: -1) { Mutex() }.withLock {
             if (enLlamada()) return@withLock RespuestaUssd.Fallida("Hay una llamada en curso. Termínala y vuelve a intentarlo.")
             val base = contexto.getSystemService(TelephonyManager::class.java)
-                ?: return@withLock RespuestaUssd.Fallida("Este teléfono no tiene línea móvil.")
+                ?: return@withLock RespuestaUssd.Fallida("Este teléfono no tiene línea móvil.", Salida.NINGUNA)
             val tm = if (subId != null && subId >= 0) base.createForSubscriptionId(subId) else base
-            withTimeoutOrNull(30_000) {
+            antesDeEnviar(tm)?.let { return@withLock it }
+            val r = withTimeoutOrNull(30_000) {
                 suspendCancellableCoroutine<RespuestaUssd> { cont -> pedir(tm, codigo, cont) }
             } ?: RespuestaUssd.Fallida("ETECSA no respondió en 30 segundos. Prueba otra vez en un momento.")
+            if (r is RespuestaUssd.Fallida && !esCubacel(tm.simOperator))
+                RespuestaUssd.Fallida("Esta SIM no parece de Cubacel (ETECSA). Las consultas de ARVIKO solo funcionan con Cubacel.", Salida.NINGUNA)
+            else r
+        }
+    }
+
+    /** Sin SIM o en modo avión no tiene sentido esperar 30 s: se dice ya y cómo arreglarlo. */
+    private fun antesDeEnviar(tm: TelephonyManager): RespuestaUssd.Fallida? {
+        val avion = android.provider.Settings.Global.getInt(contexto.contentResolver, android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+        if (avion) return RespuestaUssd.Fallida("Tienes el modo avión activado. Desactívalo para consultar.", Salida.AJUSTES_RED)
+        return when (tm.simState) {
+            TelephonyManager.SIM_STATE_ABSENT -> RespuestaUssd.Fallida("No hay SIM en esta ranura. Pon tu SIM Cubacel o elige la otra.", Salida.NINGUNA)
+            TelephonyManager.SIM_STATE_PIN_REQUIRED, TelephonyManager.SIM_STATE_PUK_REQUIRED ->
+                RespuestaUssd.Fallida("La SIM está bloqueada. Desbloquéala con su PIN y vuelve a intentarlo.", Salida.NINGUNA)
+            else -> null
         }
     }
 
@@ -62,10 +84,11 @@ class MotorUssd(private val contexto: Context) {
 
             override fun onReceiveUssdResponseFailed(t: TelephonyManager, pedido: String, fallo: Int) {
                 val motivo = when (fallo) {
-                    TelephonyManager.USSD_ERROR_SERVICE_UNAVAIL -> "El servicio USSD no está disponible ahora (¿sin cobertura?)."
-                    else -> "ETECSA no pudo responder. Prueba otra vez en un momento."
+                    TelephonyManager.USSD_ERROR_SERVICE_UNAVAIL ->
+                        RespuestaUssd.Fallida("No hay señal o la red no deja consultar ahora. Busca mejor cobertura o prueba desde el marcador.", Salida.MARCADOR)
+                    else -> RespuestaUssd.Fallida("ETECSA no pudo responder. Prueba otra vez o desde el marcador.", Salida.MARCADOR)
                 }
-                if (cont.isActive) cont.resume(RespuestaUssd.Fallida(motivo))
+                if (cont.isActive) cont.resume(motivo)
             }
         }
         try {
