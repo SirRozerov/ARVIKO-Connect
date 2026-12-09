@@ -1,5 +1,7 @@
 package org.arviko.connect.ui
 
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,13 +86,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             CodigosDeCompra()
         }
 
-        Bloque("Tus datos", Iconos.Datos) {
-            Text("Todo se guarda solo en este teléfono.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-            Row(Modifier.padding(top = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
-                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Exportar") }
-                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Borrar todo", color = c.error) }
-            }
-        }
+        TusDatos()
 
         Bloque("Acerca de", Iconos.Info) {
             Surface(color = ConnectTheme.estado.avisoFondo, contentColor = ConnectTheme.estado.aviso, shape = RoundedCornerShape(14.dp)) {
@@ -229,4 +225,62 @@ private fun AlertasDeSaldo() {
     Interruptor("Paquetes por vencer", "Te aviso ${org.arviko.connect.datos.Alertas.DIAS_ANTES} días antes de que venzan tus datos, bono, minutos o SMS.", paquetes) {
         pedirOActivar("paquetes", it)
     }
+}
+
+/** Copia de seguridad local (archivo JSON donde tú elijas, sin contraseñas) y borrar todo. */
+@Composable
+private fun TusDatos() {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val alcance = androidx.compose.runtime.rememberCoroutineScope()
+    val c = MaterialTheme.colorScheme
+    val e = ConnectTheme.espaciado
+    var mensaje by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+    var borrar by androidx.compose.runtime.remember { mutableStateOf(false) }
+    val io = kotlinx.coroutines.Dispatchers.IO
+    fun alTerminar() { org.arviko.connect.widget.WidgetSaldo.actualizar(contexto); org.arviko.connect.datos.AvisoRecarga.reprogramar(contexto) }
+    val guardar = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) alcance.launch {
+            mensaje = kotlinx.coroutines.withContext(io) { runCatching {
+                val json = org.arviko.connect.datos.CopiaSeguridad.aJson(org.arviko.connect.datos.CopiaSeguridad.reunir(contexto))
+                contexto.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+                "Copia guardada. No lleva contraseñas."
+            }.getOrElse { "No se pudo guardar la copia." } }
+        }
+    }
+    val abrir = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) alcance.launch {
+            mensaje = kotlinx.coroutines.withContext(io) { runCatching {
+                val texto = contexto.contentResolver.openInputStream(uri)!!.use { s -> String(s.readBytes().take(2_000_000).toByteArray()) }
+                org.arviko.connect.datos.CopiaSeguridad.restaurar(contexto, org.arviko.connect.datos.CopiaSeguridad.deJson(texto))
+            }.getOrElse { "Ese archivo no es una copia de ARVIKO Connect." } }
+            alTerminar()
+        }
+    }
+    Bloque("Tus datos", Iconos.Datos) {
+        Text("Todo se guarda solo en este teléfono. Haz una copia antes de cambiar de móvil: lleva tu agenda, cuentas Nauta (sin contraseña), recargas, compras, favoritos y avisos.",
+            style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+        Row(Modifier.padding(top = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
+            OutlinedButton(onClick = { guardar.launch(org.arviko.connect.datos.CopiaSeguridad.NOMBRE_ARCHIVO) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Guardar copia") }
+            OutlinedButton(onClick = { abrir.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Recuperar") }
+        }
+        OutlinedButton(onClick = { borrar = true }, modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 48.dp)) {
+            Text("Borrar todo", color = c.error)
+        }
+        mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = e.xs)) }
+    }
+    if (borrar) androidx.compose.material3.AlertDialog(onDismissRequest = { borrar = false },
+        title = { Text("¿Borrar todo?") },
+        text = { Text("Se borran de este teléfono tus cuentas Nauta, agenda, historial, favoritos y avisos. No se puede deshacer. Tu línea y tu saldo en ETECSA no cambian.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = {
+            borrar = false
+            alcance.launch {
+                kotlinx.coroutines.withContext(io) { org.arviko.connect.datos.CopiaSeguridad.borrarTodo(contexto) }
+                alTerminar(); mensaje = "Borrado."
+            }
+        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Borrar todo", color = c.error) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { borrar = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
 }

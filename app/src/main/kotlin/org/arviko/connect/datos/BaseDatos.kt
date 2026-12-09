@@ -82,6 +82,9 @@ interface ConsultasDao {
     @Query("SELECT * FROM recargas WHERE subId = :subId ORDER BY diaEpoca")
     fun recargas(subId: Int): Flow<List<RecargaApuntada>>
 
+    @Query("SELECT * FROM recargas")
+    suspend fun todasRecargas(): List<RecargaApuntada>
+
     @Query("DELETE FROM recargas WHERE id = :id")
     suspend fun borrarRecarga(id: Long)
 }
@@ -124,6 +127,9 @@ interface DestinatariosDao {
 
     @Upsert suspend fun guardar(d: Destinatario)
 
+    @Query("SELECT * FROM destinatarios")
+    suspend fun todos(): List<Destinatario>
+
     @Query("DELETE FROM destinatarios WHERE numero = :numero")
     suspend fun borrar(numero: String)
 }
@@ -145,6 +151,9 @@ interface ComprasDao {
 
     @Query("SELECT * FROM compras WHERE subId = :subId ORDER BY fechaMs DESC")
     fun todas(subId: Int): Flow<List<CompraApuntada>>
+
+    @Query("SELECT * FROM compras")
+    suspend fun lista(): List<CompraApuntada>
 }
 
 class Conversores {
