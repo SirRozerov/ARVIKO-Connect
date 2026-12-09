@@ -38,4 +38,16 @@ class MenuUssdTest {
     }
 
     @Test fun textoSueltoNoEsMenu() = assertTrue(MenuUssd.leer("Saldo: 250.00 CUP.") is MenuUssd.Pantalla.Otra)
+
+    /** Las tres confirmaciones vistas al marcar los códigos encadenados (9 dic 2026, canceladas sin gasto). */
+    @Test fun confirmacionesRealesConTextosDistintos() {
+        listOf(
+            "¿Desea comprar un Plan Diario de 200 MB x 25.00? Marque 1 para confirmar." to 2500L,
+            "¿Desea comprar el plan de 20 SMS x 15.00? Marque 1 para confirmar." to 1500L,
+            "¿Desea comprar el Plan de 2GB +15min + 20 SMS + bono.cu x 120.00 CUP? Marque 1 para confirmar." to 12000L,
+        ).forEach { (texto, centimos) ->
+            val p = MenuUssd.leer(texto) as MenuUssd.Pantalla.Confirmacion
+            assertEquals(1, p.tecla); assertEquals(centimos, p.precio, texto)
+        }
+    }
 }

@@ -38,7 +38,7 @@ class ComprarTest {
         regla.onNodeWithText("Contratar").assertIsDisplayed().performClick()
         regla.onNodeWithText("¿Comprar Combinado 2 GB?").assertIsDisplayed()
         regla.onNodeWithText("Marque 1 para confirmar", substring = true).assertIsDisplayed()
-        regla.onNodeWithText("Primera vez", substring = true).assertIsDisplayed()
+        regla.onNodeWithText("La primera vez", substring = true).assertDoesNotExist()  // ya probado en un móvil
         val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         java.io.File(dir, "comprar-un-toque.png").outputStream().use {
             regla.onNode(androidx.compose.ui.test.isDialog()).captureToImage().asAndroidBitmap()

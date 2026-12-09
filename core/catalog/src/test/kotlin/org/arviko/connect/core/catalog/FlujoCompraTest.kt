@@ -81,6 +81,8 @@ class FlujoCompraTest {
         assertEquals(listOf(3, 5), ruta("voz-40").ruta)
         assertEquals(listOf(2, 4), ruta("sms-120").ruta)
         assertEquals("Pulsa 4 → 3", ruta("amigo-consultar").pasos)
+        listOf("comb-120", "sms-20").forEach { assertTrue((FlujoCompra.primerPaso(p.getValue(it)) as PasoCompra.Resumen).comprobado, it) }
+        assertTrue(!(FlujoCompra.primerPaso(p.getValue("comb-360")) as PasoCompra.Resumen).comprobado)
         // Probado en un móvil (9 dic): lleva directo a «Marque 1 para confirmar».
         assertEquals(PasoCompra.Resumen("*133*1*3#", comprobado = true, guia = ruta("datos-diaria-25")), FlujoCompra.primerPaso(p.getValue("datos-diaria-25")))
         assertEquals(250.0, p.getValue("voz-40").precio)

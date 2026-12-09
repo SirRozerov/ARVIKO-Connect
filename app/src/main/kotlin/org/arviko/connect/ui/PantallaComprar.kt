@@ -345,7 +345,7 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                         Text("Se cobra del saldo de la SIM $ranura.")
                         Text("Al tocar «Comprar», ETECSA te preguntará «¿Desea comprar…? Marque 1 para confirmar». Escribe 1 y pulsa Enviar.")
                         if (!paso.comprobado) Surface(color = ConnectTheme.estado.avisoFondo, shape = RoundedCornerShape(12.dp)) {
-                            Text("Primera vez: comprueba que ETECSA te pide confirmar. Si no aparece esa pregunta, cancela y avísanos.",
+                            Text("Este código sigue el mismo camino que los ya probados. La primera vez, comprueba que ETECSA te pide confirmar; si no aparece esa pregunta, cancela.",
                                 color = ConnectTheme.estado.aviso, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
                         }
                         Text("La compra no se puede deshacer.", color = ConnectTheme.estado.aviso, style = MaterialTheme.typography.bodySmall)
