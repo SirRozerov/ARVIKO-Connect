@@ -569,6 +569,7 @@ private fun FilaLlamada(titulo: String, detalle: String, icono: ImageVector, alP
 private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> Unit, abrirMenuRecarga: () -> Unit,
     alAnotar: (LocalDate, Long) -> Unit) {
     val c = MaterialTheme.colorScheme
+    val telefonia = LocalTelefonia.current
     val contexto = LocalContext.current
     var numero by rememberSaveable { mutableStateOf("") }
     var monto by rememberSaveable { mutableStateOf("") }
@@ -642,6 +643,8 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
             } else null,
         ) {
             if (guardarFrecuente) alcance.launch { agenda.anotar(destino, alias) }
+            // Al registro de gastos, solo con el número oculto.
+            telefonia?.apuntarTransferencia(numeroOculto(destino), cup * 100)
             resumen = null; abrirMenuTransferir()
         }
         "recargar" -> HojaResumen(

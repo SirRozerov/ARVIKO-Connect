@@ -63,6 +63,19 @@ class HistorialTest {
         assertEquals("−25 CUP", e[0].detalle)
     }
 
+    @Test fun totalesPorTipoYPeriodo() {
+        val hoy = LocalDate.of(2026, 12, 9)
+        val compras = listOf(
+            CompraApuntada(subId = 1, productoId = "comb-360", nombre = "Combinado 6 GB", centimos = 36000, fechaMs = ms(hoy)),
+            CompraApuntada(subId = 1, productoId = "sms-20", nombre = "20 SMS", centimos = 1500, fechaMs = ms(LocalDate.of(2026, 11, 3))),
+            CompraApuntada(subId = 1, productoId = TRANSFERENCIA, nombre = "Transferencia a 5*****23", centimos = 10000, fechaMs = ms(hoy)))
+        val recargas = listOf(RecargaApuntada(subId = 1, diaEpoca = LocalDate.of(2026, 12, 1).toEpochDay(), importeCup = 360))
+        assertEquals(listOf("Combinados" to 36000L, "Transferencias" to 10000L, "Recargas" to 36000L),
+            totalesPorTipo(compras, recargas, Periodo.MES, hoy, zona))
+        assertEquals(1500L, totalesPorTipo(compras, recargas, Periodo.TRES, hoy, zona).toMap()["SMS"])
+        assertEquals("Transferencia a 5*****23", eventos(emptyList(), compras, emptyList(), zona).first { it.tipo == TipoEvento.TRANSFERENCIA }.titulo)
+    }
+
     @After fun limpiar() = RepositorioConsultas.ponerParaPruebas(null)
 
     @Test fun pantallaMovilEnsenaElHistorial() {

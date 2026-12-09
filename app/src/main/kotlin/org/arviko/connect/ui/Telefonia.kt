@@ -139,6 +139,12 @@ class Telefonia internal constructor(
 
     fun marcar(codigo: String) = abrirMarcador(contexto, codigo)
 
+    /** Transferencia que la persona lanza (se confirma luego en el menú de ETECSA): solo el número oculto. */
+    fun apuntarTransferencia(numeroOculto: String, centimos: Long) = alcance.launch {
+        repo.apuntarCompra(org.arviko.connect.datos.CompraApuntada(subId = sim?.subId ?: -1, productoId = TRANSFERENCIA,
+            nombre = "Transferencia a $numeroOculto", centimos = centimos, fechaMs = System.currentTimeMillis()))
+    }
+
     /** Momento de la última compra enviada: evita el doble toque (una compra cada 30 s). */
     var ultimaCompraMs by mutableStateOf(0L); private set
 
@@ -182,6 +188,9 @@ class Telefonia internal constructor(
 data class ResultadoConsulta(val tipo: TipoConsulta, val correcto: Boolean, val mensaje: String, val respuesta: String,
     val celebrar: Boolean = false, val salida: org.arviko.connect.telefonia.Salida? = null, val codigo: String? = null,
     val cuando: Long = System.nanoTime())
+
+/** productoId con que se apuntan las transferencias en el registro. */
+const val TRANSFERENCIA = "transferencia"
 
 val LocalTelefonia = staticCompositionLocalOf<Telefonia?> { null }
 
