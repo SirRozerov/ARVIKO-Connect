@@ -4,9 +4,11 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import org.arviko.connect.core.designsystem.AjustesApariencia
 import org.junit.Rule
 import org.junit.Test
@@ -20,23 +22,13 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "es-w400dp-h880dp-xhdpi")
 class ComprarTest {
-    @Test fun planAmigoSoloGuiaPorElMenu() {
-        regla.setContent { ConnectApp(Pestana.COMPRAR, AjustesApariencia(reducirAnimaciones = true)) }
-        regla.onNodeWithText("Plan Amigo y más").performScrollTo().performClick()
-        regla.onNodeWithText("Consultar Plan Amigo").performClick()
-        regla.onNodeWithText("Contratar").performClick()
-        regla.onNodeWithText("Pulsa 4 → 3").assertIsDisplayed()
-        regla.onNodeWithText("Abrir *133#").assertIsDisplayed()
-    }
-
     @get:Rule val regla = createComposeRule()
 
     @Test fun elegirYContratarAbreElMenuOficialConConfirmacion() {
         regla.setContent { ConnectApp(Pestana.COMPRAR, AjustesApariencia(reducirAnimaciones = true)) }
-        regla.onNodeWithText("Contratar").assertDoesNotExist()
-        regla.onNodeWithText("Combinado 2 GB").performClick()
-        regla.onNodeWithText("Contratar").assertIsDisplayed().performClick()
-        regla.onNodeWithText("¿Comprar Combinado 2 GB?").assertIsDisplayed()
+        // Un botón «Comprar» en cada plan: sin elegir y luego «Contratar».
+        regla.onNodeWithContentDescription("Comprar Combinado 2 GB por 120 CUP").performClick()
+        regla.onNodeWithText("¿Comprar Combinado 2 GB por 120 CUP con la SIM 1?").assertIsDisplayed()
         regla.onNodeWithText("Escribe 1 y pulsa Enviar", substring = true).assertIsDisplayed()
         regla.onNodeWithText("La primera vez", substring = true).assertDoesNotExist()  // ya probado en un móvil
         val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
@@ -45,14 +37,16 @@ class ComprarTest {
                 .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         regla.onNodeWithText("Cancelar").performClick()
-        regla.onNodeWithText("¿Comprar Combinado 2 GB?").assertDoesNotExist()
+        regla.onNodeWithText("¿Comprar Combinado 2 GB", substring = true).assertDoesNotExist()
     }
 
-    @Test fun losDatosExtraIndicanSuCanal() {
+    @Test fun soloLoQueSeCompraConSaldo() {
         regla.setContent { ConnectApp(Pestana.COMPRAR, AjustesApariencia(reducirAnimaciones = true)) }
-        regla.onNodeWithText("Extra").performScrollTo().performClick()
-        regla.onNodeWithText("Datos Extra 3 GB").performClick()
-        regla.onNodeWithText("Contratar").performClick()
-        regla.onNodeWithText("no se compra con saldo", substring = true).assertIsDisplayed()
+        regla.onNodeWithText("Nauta Hogar 30 h").assertDoesNotExist()
+        regla.onNodeWithText("Datos Extra 3 GB").assertDoesNotExist()
+        regla.onNodeWithText("Habilitar tarifa por consumo").assertDoesNotExist()
+        regla.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
+            .performScrollToNode(androidx.compose.ui.test.hasText("se compran en Transfermóvil", substring = true))
+        regla.onNodeWithText("se compran en Transfermóvil", substring = true).assertIsDisplayed()
     }
 }

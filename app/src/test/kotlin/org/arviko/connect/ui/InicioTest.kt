@@ -123,7 +123,7 @@ class InicioTest {
         guardar("favoritos")
         // Un plan favorito nunca compra directo: abre el resumen.
         regla.onNodeWithText("Combinado 6 GB").performClick()
-        esperarTexto("¿Comprar Combinado 6 GB?")
+        esperarTexto("¿Comprar Combinado 6 GB por 360 CUP con la SIM")
         regla.onNodeWithText("Cancelar").performClick()
         repeat(5) { avanzar() }
         // El atajo del icono con la consulta de saldo.

@@ -180,19 +180,19 @@ class Telefonia internal constructor(
     var ultimaCompraMs by mutableStateOf(0L); private set
 
     /**
-     * Un toque = una compra: marca el código (ETECSA pedirá «Marque 1»), la apunta en el registro y,
-     * a los 20 s, consulta el saldo para enseñar cómo quedó. Sin reintentos.
+     * Un toque = una compra: marca el código (ETECSA pedirá «Marque 1») y la apunta en el registro.
+     * Sin reintentos ni consultas automáticas detrás.
      */
     fun comprar(productoId: String, nombre: String, centimos: Long, codigo: String, ahora: Long = System.currentTimeMillis()): Boolean {
         if (ahora - ultimaCompraMs < 30_000) return false
         ultimaCompraMs = ahora
         val subId = sim?.subId
-        val directo = org.arviko.connect.telefonia.marcarCompra(contexto, codigo, subId)
+        org.arviko.connect.telefonia.marcarCompra(contexto, codigo, subId)
         alcance.launch {
             repo.apuntarCompra(
                 org.arviko.connect.datos.CompraApuntada(subId = subId ?: -1, productoId = productoId, nombre = nombre, centimos = centimos, fechaMs = ahora))
-            val saldo = org.arviko.connect.core.catalog.CargadorCatalogo.incluido().codigos.firstOrNull { it.id == "saldo" }?.codigo
-            if (directo && saldo != null) { delay(20_000); consultar(TipoConsulta.SALDO, saldo) }
+            // Sin consulta de saldo automática: si la ventana de ETECSA sigue abierta esperando el «1»,
+            // otro código podría llegar como respuesta («Opción no válida»).
         }
         return true
     }
