@@ -223,9 +223,25 @@ private fun PanelLinea(
     Surface(shape = RoundedCornerShape(30.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.background(Brush.verticalGradient(listOf(brillo, Color.Transparent))).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val contexto = androidx.compose.ui.platform.LocalContext.current
+            val umbral = remember { org.arviko.connect.datos.Alertas.umbralCup(contexto) }
+            val animo = animoSaldo(saldo?.respuesta, umbral)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Tu línea hoy", style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Mascota(mascota ?: if (saldo == null) EstadoMascota.VACIO else EstadoMascota.EXITO, tamano = 48.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("Tu línea hoy", style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant)
+                    fraseAnimo(animo, umbral)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                            color = if (animo == Animo.PREOCUPADO) ConnectTheme.estado.aviso else ConnectTheme.estado.bien)
+                    }
+                }
+                // key: al cambiar el ánimo la animación vuelve a empezar (salta de alegría o se preocupa).
+                androidx.compose.runtime.key(animo) {
+                    Mascota(mascota ?: when (animo) {
+                        Animo.SIN_DATOS -> EstadoMascota.VACIO
+                        Animo.CONTENTO -> EstadoMascota.EXITO
+                        Animo.PREOCUPADO -> EstadoMascota.ERROR
+                    }, tamano = 48.dp)
+                }
             }
             Row(verticalAlignment = Alignment.Top) {
                 Indicador("Saldo", principalDe(TipoConsulta.SALDO, saldo?.respuesta)?.cantidad, saldo, ahora,

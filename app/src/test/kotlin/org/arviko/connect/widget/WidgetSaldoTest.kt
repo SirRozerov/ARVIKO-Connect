@@ -78,4 +78,10 @@ class AlertasTest {
         org.junit.Assert.assertFalse(org.arviko.connect.ui.saldoSubio("Saldo: 370.00 CUP.", "Saldo: 365.00 CUP."))
         org.junit.Assert.assertFalse(org.arviko.connect.ui.saldoSubio(null, "Saldo: 365.00 CUP."))
     }
+
+    @Test fun animoSegunElUmbral() {
+        assertEquals(org.arviko.connect.ui.Animo.PREOCUPADO, org.arviko.connect.ui.animoSaldo("Saldo: 20.00 CUP.", 50))
+        assertEquals(org.arviko.connect.ui.Animo.CONTENTO, org.arviko.connect.ui.animoSaldo("Saldo: 250.00 CUP.", 50))
+        assertEquals(org.arviko.connect.ui.Animo.SIN_DATOS, org.arviko.connect.ui.animoSaldo(null, 50))
+    }
 }

@@ -101,3 +101,17 @@ internal fun saldoSubio(antes: String?, ahora: String): Boolean {
     return b > a
 }
 
+
+/** Cómo se siente ARVIKO con tu saldo: contento si estás por encima del umbral, preocupado si no. */
+enum class Animo { SIN_DATOS, CONTENTO, PREOCUPADO }
+
+internal fun animoSaldo(respuestaSaldo: String?, umbralCup: Long): Animo {
+    val c = (principalDe(TipoConsulta.SALDO, respuestaSaldo)?.cantidad as? Cantidad.Dinero)?.centimos ?: return Animo.SIN_DATOS
+    return if (c < umbralCup * 100) Animo.PREOCUPADO else Animo.CONTENTO
+}
+
+internal fun fraseAnimo(a: Animo, umbralCup: Long): String? = when (a) {
+    Animo.SIN_DATOS -> null
+    Animo.CONTENTO -> "¡Vas bien de saldo!"
+    Animo.PREOCUPADO -> "Te queda poco saldo (menos de $umbralCup CUP)"
+}
