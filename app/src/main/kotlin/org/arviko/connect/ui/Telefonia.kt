@@ -167,16 +167,26 @@ class Telefonia internal constructor(
      * nunca va a disco, historial, copia ni registro. Un intento por toque y como mucho uno cada 30 s.
      * Sin permiso «Teléfono», devuelve false (la pantalla ofrece el menú oficial).
      */
-    fun transferir(numero: String, montoCup: Long, pin: CharArray, ahora: Long = System.currentTimeMillis()): Boolean {
+    /** Envía la transferencia. Devuelve null si se abrió la ventana de ETECSA, o el motivo por el que no. */
+    fun transferir(numero: String, montoCup: Long, pin: CharArray, ahora: Long = System.currentTimeMillis()): String? {
         val codigo = codigoTransferencia(numero, pin, montoCup)
         pin.fill('0')
-        if (codigo == null || transfiriendo || enCurso != null || ahora - ultimaTransferenciaMs < 30_000) return false
+        val motivo = when {
+            codigo == null -> "Revisa el número (8 cifras, empieza por 5 o 6), el monto y el PIN (4 a 8 cifras)."
+            transfiriendo -> "Ya hay una transferencia en marcha."
+            enCurso != null -> "Espera a que termine la consulta en curso y vuelve a tocar «Transferir»."
+            ahora - ultimaTransferenciaMs < 30_000 -> "Espera 30 segundos entre una transferencia y otra."
+            else -> null
+        }
+        if (motivo != null || codigo == null) return motivo
         ultimaTransferenciaMs = ahora
         val subId = sim?.subId ?: -1
         val oculto = numeroOculto(numero)
-        // Por la ventana del sistema (como las compras): en algunos móviles Android rechaza la
-        // transferencia en segundo plano («ETECSA no pudo responder»). El código vive solo aquí, en memoria.
+        // Por la ventana del sistema (como las compras): tel:*234*1*NUMERO*PIN*MONTO# con la SIM elegida;
+        // sin permiso de llamadas, el marcador. El código vive solo aquí, en memoria.
         val directo = org.arviko.connect.telefonia.marcarCompra(contexto, codigo, sim?.subId)
+        // Por si el teléfono no enseña la ventana: el código queda SOLO en memoria hasta cerrar el aviso.
+        codigoPendiente?.fill('0'); codigoPendiente = if (directo) codigo.toCharArray() else null
         resultadoTransferencia = ResultadoTransferencia(true, "Mira la ventana de ETECSA",
             if (directo) "ETECSA te dirá si la transferencia de $montoCup CUP a $oculto se hizo. Si te pide confirmar, escribe 1 y pulsa Enviar."
             else "Se abrió el marcador: pulsa llamar para enviar la transferencia de $montoCup CUP a $oculto.", "")
@@ -184,6 +194,26 @@ class Telefonia internal constructor(
             repo.apuntarCompra(org.arviko.connect.datos.CompraApuntada(subId = subId, productoId = TRANSFERENCIA,
                 nombre = "Transferencia a $oculto", centimos = montoCup * 100, fechaMs = ahora))
         }
+        return null
+    }
+
+    private var codigoPendiente: CharArray? = null
+    val hayPlanB get() = codigoPendiente != null
+
+    /** «No salió la ventana»: el mismo código en el marcador (la persona pulsa llamar). Luego se borra. */
+    fun transferenciaAlMarcador() {
+        codigoPendiente?.let { abrirMarcador(contexto, String(it)); it.fill('0') }
+        codigoPendiente = null; resultadoTransferencia = null
+    }
+
+    fun cerrarTransferencia() { codigoPendiente?.fill('0'); codigoPendiente = null; resultadoTransferencia = null }
+
+    /** Cambiar la clave de transferencia: *234*2*VIEJA*NUEVA# por la ventana del sistema. Las claves se borran al momento. */
+    fun cambiarClave(vieja: CharArray, nueva: CharArray): Boolean {
+        val codigo = codigoCambioClave(vieja, nueva)
+        vieja.fill('0'); nueva.fill('0')
+        if (codigo == null || enCurso != null || transfiriendo) return false
+        org.arviko.connect.telefonia.marcarCompra(contexto, codigo, sim?.subId)
         return true
     }
 

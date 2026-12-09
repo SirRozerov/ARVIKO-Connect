@@ -40,8 +40,13 @@ class CifradorTest {
         assert(UsuarioNauta.valido("Pepe.Perez@nauta.com.cu"))
         assert(UsuarioNauta.valido(" ana@nauta.co.cu "))
         assert(UsuarioNauta.nacional("ana@nauta.co.cu"))
-        assertFalse(UsuarioNauta.valido("ana@gmail.com"))
-        assertFalse(UsuarioNauta.valido("ana@nauta.cu"))
+        // Nauta Plus y otros tipos se aceptan; solo se avisa si el dominio no es conocido.
+        assert(UsuarioNauta.tipo("ana@nautaplus.com.cu") == "Nauta Plus")
+        assert(UsuarioNauta.tipo("Ana@Nauta.com.cu") == "Nauta")
+        assert(UsuarioNauta.tipo("ana@nauta.co.cu") == "Nauta nacional")
+        assert(UsuarioNauta.valido("ana@gmail.com") && UsuarioNauta.tipo("ana@gmail.com") == null)
+        assertFalse(UsuarioNauta.valido("ana"))
+        assertFalse(UsuarioNauta.valido("ana@"))
     }
 }
 

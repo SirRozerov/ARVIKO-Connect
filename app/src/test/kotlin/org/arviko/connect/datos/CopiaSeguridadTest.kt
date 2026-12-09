@@ -34,7 +34,7 @@ class CopiaSeguridadTest {
     @Test fun descartaLoRaro() {
         val malo = """{"app":"ARVIKO Connect","version":1,
             "destinatarios":[{"numero":"123","alias":"x"},{"numero":"61234567","alias":"ok"}],
-            "cuentas_nauta":[{"usuario":"alguien@gmail.com","tipo":"WIFI"}],
+            "cuentas_nauta":[{"usuario":"alguien","tipo":"WIFI"}],
             "recargas":[{"dia":1,"importeCup":-5}],
             "avisos":{"umbral_cup":7,"otra":true,"paquetes":true}}"""
         val c = CopiaSeguridad.deJson(malo)

@@ -389,6 +389,19 @@ private fun PanelLinea(
                 }
             }
             ChipRecarga(recarga, hoy, fecha == null, consultarFecha)
+            // Consultas sueltas: para quien solo quiere ver una cosa sin «Actualizar todo».
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Triple("Saldo", Iconos.Saldo) { consultar(TipoConsulta.SALDO) },
+                    Triple("Bono", Iconos.Bono) { consultar(TipoConsulta.BONO) },
+                    Triple("Recarga", Iconos.Recargar, consultarFecha)).forEach { (texto, icono, accion) ->
+                    androidx.compose.material3.FilledTonalButton(onClick = accion, enabled = enCurso == null,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        androidx.compose.material3.Icon(icono, null, Modifier.size(18.dp))
+                        Text(texto, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+            }
             val quieta = sinAnimaciones()
             AnimatedVisibility(enCurso != null, enter = if (quieta) fadeIn(tween(0)) else expandVertically() + fadeIn(),
                 exit = if (quieta) fadeOut(tween(0)) else shrinkVertically() + fadeOut()) {
@@ -616,7 +629,13 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
             interactionSource = toque, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque)) {
             Text(if (enviando) "Transfiriendo…" else cup?.let { "Transferir $it CUP" } ?: "Transferir")
         }
-        TextButton(onClick = abrirMenuTransferir, modifier = Modifier.heightIn(min = 48.dp)) { Text("¿No tienes PIN? Créalo en ETECSA") }
+        var cambiandoClave by remember { mutableStateOf(false) }
+        TextButton(onClick = { cambiandoClave = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cambiar clave de transferencia") }
+        if (cambiandoClave) DialogoCambiarClave({ cambiandoClave = false }) { vieja, nueva ->
+            cambiandoClave = false
+            if (telefonia?.cambiarClave(vieja, nueva) != true)
+                android.widget.Toast.makeText(contexto, "Revisa las claves (4 a 8 cifras) o espera a que termine la consulta.", android.widget.Toast.LENGTH_LONG).show()
+        }
 
         // Recarga con tarjeta: su propia tarjeta pequeña.
         Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -636,13 +655,15 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
     }
 
     telefonia?.resultadoTransferencia?.let { r ->
-        androidx.compose.material3.AlertDialog(onDismissRequest = { telefonia.resultadoTransferencia = null },
+        androidx.compose.material3.AlertDialog(onDismissRequest = { telefonia.cerrarTransferencia() },
             title = { Text(r.titulo) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 r.detalle?.let { Text(it) }
                 if (!r.exito && r.respuesta.isNotBlank()) Text("«${r.respuesta}»", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             } },
-            confirmButton = { TextButton(onClick = { telefonia.resultadoTransferencia = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Entendido") } })
+            confirmButton = { TextButton(onClick = { telefonia.cerrarTransferencia() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Entendido") } },
+            dismissButton = { if (telefonia.hayPlanB) TextButton(onClick = { telefonia.transferenciaAlMarcador() },
+                modifier = Modifier.heightIn(min = 48.dp)) { Text("No salió: usar el marcador") } })
     }
     when (resumen) {
         "transferir" -> if (destino != null && cup != null) HojaResumen(
@@ -659,9 +680,8 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
         ) {
             if (guardarFrecuente) alcance.launch { agenda.anotar(destino, alias) }
             val clave = pin.toCharArray(); pin = ""; resumen = null
-            if (telefonia == null || !telefonia.transferir(destino, cup, clave)) {
-                android.widget.Toast.makeText(contexto, "Espera un poco antes de otra transferencia.", android.widget.Toast.LENGTH_LONG).show()
-            }
+            val no = telefonia?.transferir(destino, cup, clave) ?: "La línea no está lista. Prueba otra vez."
+            if (no != null) android.widget.Toast.makeText(contexto, no, android.widget.Toast.LENGTH_LONG).show()
         }
         "recargar" -> HojaResumen(
             titulo = "Revisa la recarga",
@@ -752,4 +772,28 @@ private fun TarjetaNauta(abrir: () -> Unit, modifier: Modifier = Modifier) {
             OutlinedButton(onClick = abrir, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Ir a Nauta") }
         }
     }
+}
+
+/** Cambiar la clave de transferencia. Las claves solo viven en memoria (remember) y se borran al enviar. */
+@Composable
+private fun DialogoCambiarClave(alCerrar: () -> Unit, alCambiar: (CharArray, CharArray) -> Unit) {
+    var vieja by remember { mutableStateOf("") }
+    var nueva by remember { mutableStateOf("") }
+    val bien = { t: String -> t.length in 4..8 }
+    AlertDialog(onDismissRequest = alCerrar,
+        title = { Text("Cambiar clave de transferencia") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Si nunca la cambiaste, la clave de fábrica suele ser 1234.", style = MaterialTheme.typography.bodySmall)
+            listOf(Triple("Clave actual", vieja) { v: String -> vieja = v }, Triple("Clave nueva", nueva) { v: String -> nueva = v }).forEach { (t, v, poner) ->
+                OutlinedTextField(v, { poner(it.filter(Char::isDigit).take(8)) }, label = { Text(t) }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
+            }
+            Text("Se abre la ventana de ETECSA con el cambio; allí ves si se hizo. ARVIKO no guarda ninguna clave.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } },
+        confirmButton = { Button(onClick = {
+            val a = vieja.toCharArray(); val b = nueva.toCharArray(); vieja = ""; nueva = ""; alCambiar(a, b)
+        }, enabled = bien(vieja) && bien(nueva) && vieja != nueva, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cambiar") } },
+        dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
 }

@@ -3,13 +3,29 @@ package org.arviko.connect.datos
 import android.content.Context
 import java.util.UUID
 
-/** Validación del usuario Nauta: solo cuentas @nauta.com.cu (internacional) o @nauta.co.cu (nacional). */
+/**
+ * Usuario Nauta. Hay varios tipos: @nauta.com.cu (Nauta), @nauta.co.cu (nacional) y Nauta Plus
+ * (…@nautaplus…). Se acepta cualquier usuario con forma de correo: si no es de un tipo conocido,
+ * la pantalla solo avisa «revisa el usuario» (ETECSA puede tener tipos nuevos).
+ */
 object UsuarioNauta {
-    private val FORMA = Regex("""^[a-z0-9._-]+@nauta\.(com|co)\.cu$""")
+    private val FORMA = Regex("""^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*$""")
 
     fun normalizar(texto: String) = texto.trim().lowercase()
     fun valido(texto: String) = FORMA.matches(normalizar(texto))
     fun nacional(texto: String) = normalizar(texto).endsWith("@nauta.co.cu")
+
+    /** «Nauta», «Nauta nacional», «Nauta Plus» o null si el dominio no es uno conocido. */
+    fun tipo(texto: String): String? {
+        val u = normalizar(texto)
+        return when {
+            !valido(u) -> null
+            u.endsWith("@nauta.com.cu") -> "Nauta"
+            u.endsWith("@nauta.co.cu") -> "Nauta nacional"
+            "@nautaplus" in u -> "Nauta Plus"
+            else -> null
+        }
+    }
 }
 
 /** Cuentas Nauta: guarda, cambia y borra; cifra la contraseña antes de tocar la base de datos. */

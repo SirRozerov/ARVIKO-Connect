@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
@@ -170,11 +171,19 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
         EstadoSesionDirecta(sesion, Modifier.aparecer(0))
     } else Bloque("Conectarte al Wi-Fi", Iconos.Wifi, Modifier.aparecer(0)) {
         if (usables.isEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(vertical = e.s), horizontalAlignment = Alignment.CenterHorizontally) {
-                Mascota(EstadoMascota.VACIO, tamano = 96.dp)
-                Text("Añade tu cuenta Nauta para entrar con un toque.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                Text("La contraseña se guarda cifrada y solo en este teléfono.", style = MaterialTheme.typography.bodySmall,
-                    color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+            // Sin cuentas: la misma pantalla, con un hueco para la primera cuenta.
+            androidx.compose.material3.Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .clickable(role = Role.Button) { editar(Edicion(null, "", "", TipoCuenta.WIFI)) }) {
+                Row(Modifier.heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Mascota(EstadoMascota.VACIO, tamano = 44.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text("Añade tu cuenta Nauta", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Text("Nauta, nacional o Nauta Plus. La contraseña queda cifrada en este teléfono.",
+                            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
+                }
             }
         }
         // Cuentas como tarjetas: tocar elige (con animación); mantener pulsada, editar o borrar.
@@ -220,8 +229,8 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
         }
         TextButton(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
             modifier = Modifier.heightIn(min = 48.dp)) { Text("+ Agregar cuenta") }
-        if (actual != null) {
-            Button(onClick = { guardarUltima(contexto, actual.id); conectando = actual }, enabled = actual.tieneContrasena,
+        run {
+            Button(onClick = { actual?.let { guardarUltima(contexto, it.id); conectando = it } }, enabled = actual?.tieneContrasena == true,
                 modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 60.dp)) {
                 Text("Autenticar", style = MaterialTheme.typography.titleMedium)
             }
@@ -319,7 +328,16 @@ private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Mod
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         Encabezado(if (ed.id == null) "Añadir cuenta" else "Editar cuenta", subtitulo = "Nauta")
-        OutlinedTextField(usuario, { usuario = it; error = null }, label = { Text("Usuario (…@nauta.com.cu o …@nauta.co.cu)") },
+        OutlinedTextField(usuario, { usuario = it; error = null }, label = { Text("Usuario Nauta") },
+            supportingText = {
+                val t = UsuarioNauta.tipo(usuario)
+                Text(when {
+                    usuario.isBlank() -> "Nauta, Nauta nacional o Nauta Plus"
+                    t != null -> t
+                    UsuarioNauta.valido(usuario) -> "Revisa el usuario: no parece de Nauta"
+                    else -> "Escribe el usuario completo, con @"
+                }, color = if (usuario.isNotBlank() && t == null) ConnectTheme.estado.aviso else MaterialTheme.colorScheme.onSurfaceVariant)
+            },
             singleLine = true, isError = error != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth())
         OutlinedTextField(alias, { alias = it }, label = { Text("Nombre para reconocerla (opcional)") }, singleLine = true,
@@ -341,7 +359,7 @@ private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Mod
         Row(horizontalArrangement = Arrangement.spacedBy(e.s)) {
             OutlinedButton(onClick = cerrar, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancelar") }
             Button(onClick = {
-                if (!UsuarioNauta.valido(usuario)) { error = "Escribe un usuario Nauta completo, por ejemplo nombre@nauta.com.cu"; return@Button }
+                if (!UsuarioNauta.valido(usuario)) { error = "Escribe tu usuario Nauta completo, con @ y su dominio"; return@Button }
                 val clave = if (contrasena.isEmpty()) null else contrasena.toCharArray()
                 contrasena = ""
                 alcance.launch { repo?.guardar(ed.id, usuario, alias, tipo, clave); cerrar() }

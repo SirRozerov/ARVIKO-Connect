@@ -45,7 +45,7 @@ class NautaTest {
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(reducirAnimaciones = true)) }
         regla.onNodeWithText("+ Agregar cuenta").performClick()
         regla.onNodeWithText("Guardar").performClick()
-        regla.onNodeWithText("Escribe un usuario Nauta completo", substring = true).assertExists()
+        regla.onNodeWithText("Escribe tu usuario Nauta completo", substring = true).assertExists()
     }
 
     /** Datos inventados. Con contraseña falsa (bytes cualquiera): solo cuenta que «tiene contraseña». */

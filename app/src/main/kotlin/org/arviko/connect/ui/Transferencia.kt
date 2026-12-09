@@ -14,6 +14,13 @@ fun codigoTransferencia(numero: String, pin: CharArray, montoCup: Long): String?
     return "*234*1*$numero*${String(pin)}*$montoCup#"
 }
 
+/** Cambio de clave de transferencia: «*234*2*VIEJA*NUEVA#» (sin verificar en un móvil). */
+fun codigoCambioClave(vieja: CharArray, nueva: CharArray): String? {
+    val bien = { c: CharArray -> c.size in 4..8 && c.all { it.isDigit() } }
+    if (!bien(vieja) || !bien(nueva)) return null
+    return "*234*2*${String(vieja)}*${String(nueva)}#"
+}
+
 const val TRANSFERENCIA_VERIFICADA = false
 
 /** Lo que ETECSA contestó a una transferencia, en palabras sencillas. */

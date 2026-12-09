@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import androidx.compose.ui.test.onLast
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -93,7 +94,7 @@ class InicioTest {
     @Test fun saldoConsultandoYAviso() {
         val espera = CompletableDeferred<Unit>()
         preparar(espera)
-        regla.onNodeWithText("Saldo").performClick()
+        regla.onAllNodesWithText("Saldo").onLast().performClick()
         esperarTexto("Consultando a ETECSA…")
         guardar("consultando")
         espera.complete(Unit)
@@ -106,7 +107,7 @@ class InicioTest {
     @Test fun sinSenalDiceQuePasaYOfreceSalida() {
         fallo = RespuestaUssd.Fallida("No hay señal o la red no deja consultar ahora.", org.arviko.connect.telefonia.Salida.MARCADOR)
         preparar()
-        regla.onNodeWithText("Saldo").performClick()
+        regla.onAllNodesWithText("Saldo").onLast().performClick()
         esperarTexto("No se pudo consultar")
         regla.onNodeWithText("No hay señal", substring = true).assertExists()
         regla.onNodeWithText("Reintentar").assertExists()
@@ -137,12 +138,12 @@ class InicioTest {
 
     @Test fun etecsaOcupadaNoBorraElUltimoSaldo() {
         preparar()
-        regla.onNodeWithText("Saldo").performClick()
+        regla.onAllNodesWithText("Saldo").onLast().performClick()
         esperarTexto("Tu saldo es de 250,00 CUP")
         regla.onNodeWithText("Cerrar").performClick()
         repeat(40) { avanzar() }
         fallo = RespuestaUssd.Fallida(org.arviko.connect.telefonia.ETECSA_OCUPADA)
-        regla.onNodeWithText("Saldo").performClick()
+        regla.onAllNodesWithText("Saldo").onLast().performClick()
         esperarTexto("ETECSA está ocupada")
         regla.onNodeWithText("250,00").assertExists()
     }
@@ -178,6 +179,12 @@ class InicioTest {
         regla.onNodeWithText("Transferir 100 CUP ahora", substring = false).performClick()
         // Se abre la ventana de ETECSA (como las compras): allí se ve si se hizo.
         esperarTexto("Mira la ventana de ETECSA")
+        // De verdad sale el código hacia el teléfono (llamada directa o, sin permiso, el marcador).
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val telecom = org.robolectric.Shadows.shadowOf(app.getSystemService(android.telecom.TelecomManager::class.java))
+        val marcado = telecom.allOutgoingCalls.map { it.address.schemeSpecificPart } +
+            listOfNotNull(org.robolectric.Shadows.shadowOf(app).nextStartedActivity?.data?.schemeSpecificPart)
+        check(marcado.single() == "*234*1*51234523*1234*100#") { marcado.toString() }
         guardar("transferencia-hecha", regla.onNode(isDialog()))
         regla.onNodeWithText("Entendido").performClick()
         repeat(20) { avanzar() }
