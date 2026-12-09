@@ -1,0 +1,151 @@
+package org.arviko.connect.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.arviko.connect.core.designsystem.ConnectTheme
+import org.arviko.connect.core.designsystem.Iconos
+import org.arviko.connect.core.model.Cantidad
+import org.arviko.connect.core.model.TipoConsulta
+import org.arviko.connect.datos.CompraApuntada
+import org.arviko.connect.datos.ConsultaGuardada
+import org.arviko.connect.datos.RecargaApuntada
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** Lo gastado (compras hechas desde ARVIKO) y lo recargado (recargas apuntadas) en un mes, en céntimos. */
+data class Mes(val mes: YearMonth, val compras: Long, val recargas: Long)
+
+/** Los últimos [meses] meses, del más antiguo al actual, aunque estén vacíos. */
+fun resumenMensual(compras: List<CompraApuntada>, recargas: List<RecargaApuntada>, hoy: LocalDate,
+    zona: ZoneId = ZoneId.systemDefault(), meses: Int = 6): List<Mes> {
+    val actual = YearMonth.from(hoy)
+    return (meses - 1 downTo 0).map { atras ->
+        val m = actual.minusMonths(atras.toLong())
+        Mes(m,
+            compras.filter { YearMonth.from(Instant.ofEpochMilli(it.fechaMs).atZone(zona)) == m }.sumOf { it.centimos },
+            recargas.filter { YearMonth.from(LocalDate.ofEpochDay(it.diaEpoca)) == m }.sumOf { it.importeCup * 100 })
+    }
+}
+
+/** Una línea del historial: qué pasó, cuándo y cuánto. */
+data class Evento(val ms: Long, val titulo: String, val detalle: String, val tipo: TipoEvento)
+
+enum class TipoEvento { CONSULTA, COMPRA, RECARGA }
+
+fun eventos(consultas: List<ConsultaGuardada>, compras: List<CompraApuntada>, recargas: List<RecargaApuntada>,
+    zona: ZoneId = ZoneId.systemDefault(), max: Int = 30): List<Evento> = buildList {
+    consultas.filter { it.tipo == TipoConsulta.SALDO.name }.forEach { c ->
+        val d = principalDe(TipoConsulta.SALDO, c.respuesta)?.cantidad as? Cantidad.Dinero
+        add(Evento(c.fechaMs, "Consulta de saldo", d?.let { "${cup(it.centimos)} CUP" } ?: "Ver respuesta en Móvil", TipoEvento.CONSULTA))
+    }
+    compras.forEach { add(Evento(it.fechaMs, "Compra: ${it.nombre}", "−${cup(it.centimos)} CUP", TipoEvento.COMPRA)) }
+    recargas.forEach {
+        add(Evento(LocalDate.ofEpochDay(it.diaEpoca).atTime(12, 0).atZone(zona).toInstant().toEpochMilli(),
+            "Recarga apuntada", "+${it.importeCup} CUP", TipoEvento.RECARGA))
+    }
+}.sortedByDescending { it.ms }.take(max)
+
+private fun cup(centimos: Long): String =
+    if (centimos % 100 == 0L) (centimos / 100).toString() else "%d,%02d".format(centimos / 100, centimos % 100)
+
+/** Historial: gráfico de los últimos 6 meses (compras y recargas) y lo último que pasó. */
+@Composable
+fun Historial(modifier: Modifier = Modifier) {
+    val t = LocalTelefonia.current
+    val consultas = t?.historial()?.value.orEmpty()
+    val compras = t?.compras()?.value.orEmpty()
+    val recargas = t?.recargas()?.value.orEmpty()
+    val meses = resumenMensual(compras, recargas, LocalDate.now())
+    val lista = eventos(consultas, compras, recargas)
+    val c = MaterialTheme.colorScheme
+    val colorCompras = c.primary
+    val colorRecargas = ConnectTheme.estado.bien
+
+    Bloque("Historial", Iconos.Reloj, modifier) {
+        if (lista.isEmpty()) {
+            Text("Aún no hay nada. Aquí verás tus compras desde ARVIKO, las recargas que apuntes y tus consultas de saldo.",
+                style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            return@Bloque
+        }
+        val tope = meses.maxOf { maxOf(it.compras, it.recargas) }.coerceAtLeast(1)
+        val formatoMes = { m: YearMonth -> m.month.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("es")).trimEnd('.') }
+        val descripcion = meses.joinToString("; ") { "${formatoMes(it.mes)}: compras ${cup(it.compras)} CUP, recargas ${cup(it.recargas)} CUP" }
+        Canvas(Modifier.fillMaxWidth().height(140.dp).padding(top = 8.dp).semantics { contentDescription = "Gráfico por mes. $descripcion" }) {
+            val ancho = size.width / meses.size
+            val barra = ancho * 0.28f
+            meses.forEachIndexed { i, m ->
+                val x = i * ancho + ancho / 2
+                listOf(m.compras to colorCompras, m.recargas to colorRecargas).forEachIndexed { j, (v, color) ->
+                    val alto = (v.toFloat() / tope) * size.height
+                    val izq = x - barra - 2f + j * (barra + 4f)
+                    drawRoundRect(color.copy(alpha = if (v == 0L) 0.15f else 1f), Offset(izq, size.height - alto.coerceAtLeast(4f)),
+                        Size(barra, alto.coerceAtLeast(4f)), CornerRadius(6f, 6f))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            meses.forEach { m ->
+                Text(formatoMes(m.mes), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
+                    modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 6.dp)) {
+            Leyenda(colorCompras, "Compras ${cup(meses.last().compras)} CUP")
+            Leyenda(colorRecargas, "Recargas ${cup(meses.last().recargas)} CUP")
+        }
+        Text("Este mes. Solo cuenta lo que pasa por ARVIKO.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.outlineVariant)
+        val fecha = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("es"))
+        val soloDia = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es"))
+        lista.take(10).forEach { e ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(e.titulo, style = MaterialTheme.typography.bodyMedium)
+                    Text((if (e.tipo == TipoEvento.RECARGA) soloDia else fecha).format(Instant.ofEpochMilli(e.ms).atZone(ZoneId.systemDefault())), style = MaterialTheme.typography.labelSmall,
+                        color = c.onSurfaceVariant)
+                }
+                Text(e.detalle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = when (e.tipo) {
+                    TipoEvento.COMPRA -> c.primary
+                    TipoEvento.RECARGA -> colorRecargas
+                    TipoEvento.CONSULTA -> c.onSurface
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Leyenda(color: Color, texto: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).background(color, CircleShape))
+        Text(texto, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+    }
+}

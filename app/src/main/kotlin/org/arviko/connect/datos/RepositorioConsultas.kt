@@ -11,8 +11,12 @@ class RepositorioConsultas(
     private val dao: ConsultasDao,
     private val enviar: suspend (subId: Int, codigo: String) -> RespuestaUssd,
     private val reloj: () -> Long = System::currentTimeMillis,
+    private val comprasDao: ComprasDao? = null,
 ) {
     fun ultimas(subId: Int): Flow<List<ConsultaGuardada>> = dao.ultimas(subId)
+    fun historial(subId: Int, n: Int = 200): Flow<List<ConsultaGuardada>> = dao.historial(subId, n)
+    fun compras(subId: Int): Flow<List<CompraApuntada>> = comprasDao?.todas(subId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    suspend fun apuntarCompra(c: CompraApuntada) { comprasDao?.apuntar(c) }
     fun recargas(subId: Int): Flow<List<RecargaApuntada>> = dao.recargas(subId)
 
     suspend fun consultar(subId: Int, tipo: TipoConsulta, codigo: String): RespuestaUssd {
@@ -34,7 +38,8 @@ class RepositorioConsultas(
         @Volatile private var unico: RepositorioConsultas? = null
         fun de(c: Context): RepositorioConsultas = unico ?: synchronized(this) {
             unico ?: MotorUssd(c.applicationContext).let { m ->
-                RepositorioConsultas(BaseConnect.de(c).consultas(), { s, cod -> m.enviar(s.takeIf { it >= 0 }, cod) })
+                RepositorioConsultas(BaseConnect.de(c).consultas(), { s, cod -> m.enviar(s.takeIf { it >= 0 }, cod) },
+                    comprasDao = BaseConnect.de(c).compras())
             }.also { unico = it }
         }
 

@@ -152,7 +152,7 @@ class Telefonia internal constructor(
         val subId = sim?.subId
         val directo = org.arviko.connect.telefonia.marcarCompra(contexto, codigo, subId)
         alcance.launch {
-            org.arviko.connect.datos.BaseConnect.de(contexto).compras().apuntar(
+            repo.apuntarCompra(
                 org.arviko.connect.datos.CompraApuntada(subId = subId ?: -1, productoId = productoId, nombre = nombre, centimos = centimos, fechaMs = ahora))
             val saldo = org.arviko.connect.core.catalog.CargadorCatalogo.incluido().codigos.firstOrNull { it.id == "saldo" }?.codigo
             if (directo && saldo != null) { delay(20_000); consultar(TipoConsulta.SALDO, saldo) }
@@ -164,6 +164,12 @@ class Telefonia internal constructor(
 
     @Composable fun ultimas(): State<List<ConsultaGuardada>> =
         remember(sim) { repo.ultimas(sim?.subId ?: -1) }.collectAsState(emptyList())
+
+    @Composable fun historial(): State<List<ConsultaGuardada>> =
+        remember(sim) { repo.historial(sim?.subId ?: -1) }.collectAsState(emptyList())
+
+    @Composable fun compras(): State<List<org.arviko.connect.datos.CompraApuntada>> =
+        remember(sim) { repo.compras(sim?.subId ?: -1) }.collectAsState(emptyList())
 
     @Composable fun recargas(): State<List<RecargaApuntada>> =
         remember(sim) { repo.recargas(sim?.subId ?: -1) }.collectAsState(emptyList())

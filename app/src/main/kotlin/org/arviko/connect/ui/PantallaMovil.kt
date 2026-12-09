@@ -64,11 +64,10 @@ fun CodigoUssd.nombre(): String = when (id) {
  * código llegan más adelante.
  */
 @Composable
-fun PantallaMovil(modifier: Modifier = Modifier) {
+fun PantallaMovil(modifier: Modifier = Modifier, irA: (Pestana) -> Unit = {}) {
     val t = LocalTelefonia.current
     val catalogo = remember { CargadorCatalogo.incluido() }
     val codigos = remember { catalogo.codigos.associateBy { it.id } }
-    var pronto by rememberSaveable { mutableStateOf<String?>(null) }
     val e = ConnectTheme.espaciado
     val c = MaterialTheme.colorScheme
     val ultimas = t?.ultimas()?.value.orEmpty().associateBy { it.tipo }
@@ -77,7 +76,7 @@ fun PantallaMovil(modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         Encabezado("Tu móvil", subtitulo = "Consultas, transferencias y recargas", mascota = t?.mascota)
         if (t != null) ElegirSim(t)
-        (t?.aviso ?: pronto)?.let {
+        t?.aviso?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = ConnectTheme.estado.aviso,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
@@ -101,21 +100,23 @@ fun PantallaMovil(modifier: Modifier = Modifier) {
             Text("Envía saldo a otro número Cubacel con el menú oficial de ETECSA.", style = MaterialTheme.typography.bodyMedium)
             Text("Tu PIN de transferencia no se guarda nunca: lo escribes tú cada vez.", style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant, modifier = Modifier.padding(top = e.xs))
-            Button(onClick = { pronto = "Las transferencias guiadas llegarán pronto. Mientras, puedes hacerlo desde Inicio → Recarga y transferencia." },
+            Button(onClick = { irA(Pestana.INICIO) },
                 modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
-                Text("Transferir saldo")
+                Text("Ir a transferir (en Inicio)")
             }
         }
 
         Bloque("Recargar", Iconos.Recargar, Modifier.aparecer(3)) {
             Text("Recarga con el código de tu tarjeta. ARVIKO solo lo marca por ti.", style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = { pronto = "«Recargar con código» llegará pronto." },
+            OutlinedButton(onClick = { irA(Pestana.INICIO) },
                 modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
-                Text("Recargar con código")
+                Text("Ir a recargar (en Inicio)")
             }
         }
 
-        Bloque("Llamadas especiales", Iconos.Llamar, Modifier.aparecer(4)) {
+        Historial(Modifier.aparecer(4))
+
+        Bloque("Llamadas especiales", Iconos.Llamar, Modifier.aparecer(5)) {
             Text("Se abre el marcador con el código delante: escribe el número y llama.", style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant)
             listOfNotNull(codigos["cobro_revertido"], codigos["numero_privado"]).forEachIndexed { i, cod ->
