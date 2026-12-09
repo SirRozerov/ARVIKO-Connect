@@ -40,10 +40,9 @@ object Marca {
     val Cian = Color(0xFF1BFBFD)
     val Fondo = Color(0xFF01020B)
 
-    /** Acento propio de Connect. */
-    val Violeta = Color(0xFF8B6CFF)
-    val Menta = Color(0xFF3FE0A0)
-    val Coral = Color(0xFFFF8A6B)
+    /** Azul claro y oro de la familia ARVIKO (Shop, Lab y la web). Sin violeta (Roz, 9 dic 2026). */
+    val AzulClaro = Color(0xFF3D8BFF)
+    val Oro = Color(0xFFFFC850)
 }
 
 /** Ajustes de apariencia que elige la persona (Ajustes → Apariencia). */
@@ -72,11 +71,11 @@ fun AjustesApariencia.esOscuro(): Boolean = when (modo) {
 
 // Base de Shop (fondos, superficies, textos) + acento de Connect (primary, secondary, tertiary).
 private val Oscuro = darkColorScheme(
-    primary = Color(0xFFB4A2FF), onPrimary = Color(0xFF26145E),
-    primaryContainer = Color(0xFF3E2D8F), onPrimaryContainer = Color(0xFFE9E2FF),
-    secondary = Color(0xFF6FF2BE), onSecondary = Color(0xFF00382A),
-    secondaryContainer = Color(0xFF17483E), onSecondaryContainer = Color(0xFFA8FFDC),
-    tertiary = Color(0xFFFFB59E), onTertiary = Color(0xFF4A1500),
+    primary = Color(0xFF7AA2FF), onPrimary = Color(0xFF0B1A4D),
+    primaryContainer = Color(0xFF2B3A86), onPrimaryContainer = Color(0xFFE3E9FF),
+    secondary = Color(0xFF5EF0E6), onSecondary = Color(0xFF00302C),
+    secondaryContainer = Color(0xFF1F4B5E), onSecondaryContainer = Color(0xFFA6FFF2),
+    tertiary = Color(0xFFFFD38A), onTertiary = Color(0xFF3A2600),
     background = Color(0xFF0B1026), onBackground = Color(0xFFF3F1FF),
     surface = Color(0xFF0B1026), onSurface = Color(0xFFF3F1FF),
     surfaceVariant = Color(0xFF1F2852), onSurfaceVariant = Color(0xFFA9B1D6),
@@ -89,18 +88,18 @@ private val Oscuro = darkColorScheme(
 )
 
 private val Claro = lightColorScheme(
-    primary = Color(0xFF5B3FD6), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE6DEFF), onPrimaryContainer = Color(0xFF1E0E5C),
-    secondary = Color(0xFF0B7F5A), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD5F7E8), onSecondaryContainer = Color(0xFF00402C),
-    tertiary = Color(0xFFB4441F), onTertiary = Color.White,
+    primary = Color(0xFF2F5BEA), onPrimary = Color.White,
+    primaryContainer = Color(0xFFDDE6FF), onPrimaryContainer = Color(0xFF10225C),
+    secondary = Color(0xFF007C86), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDFF7F2), onSecondaryContainer = Color(0xFF0E5E55),
+    tertiary = Color(0xFFB06A00), onTertiary = Color.White,
     background = Color(0xFFFFF7EE), onBackground = Color(0xFF22264A),
     surface = Color(0xFFFFF7EE), onSurface = Color(0xFF22264A),
-    surfaceVariant = Color(0xFFF2ECFF), onSurfaceVariant = Color(0xFF4C5174),
+    surfaceVariant = Color(0xFFEEF2FF), onSurfaceVariant = Color(0xFF4C5174),
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFFBF6),
-    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFF2ECFF),
-    surfaceContainerHighest = Color(0xFFE9E2FB),
-    outline = Color(0xFFCFC8E0), outlineVariant = Color(0xFFE8E1F2),
+    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEEF2FF),
+    surfaceContainerHighest = Color(0xFFE3E9FB),
+    outline = Color(0xFFC8D0E6), outlineVariant = Color(0xFFE1E6F2),
     error = Color(0xFFC62828), onError = Color.White,
     errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
 )

@@ -48,4 +48,20 @@ class FormatoTest {
         listOf(e.onBackground to e.background, e.onSurfaceVariant to e.surfaceContainer, e.primary to e.background,
             e.onSurface to e.surfaceContainerHighest).forEach { (t, f) -> org.junit.Assert.assertTrue(contraste(t, f) >= 4.5f) }
     }
+
+    /** Paleta azul de ARVIKO: AA (4,5:1) en claro, oscuro y negro puro para textos y botones. */
+    @Test fun paletaAzulContrasteAA() {
+        fun contraste(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color) =
+            (maxOf(a.luminance(), b.luminance()) + 0.05f) / (minOf(a.luminance(), b.luminance()) + 0.05f)
+        listOf(false to false, true to false, true to true).forEach { (oscuro, negro) ->
+            val e = org.arviko.connect.core.designsystem.esquemaDe(oscuro, negro)
+            listOf("primario/fondo" to (e.primary to e.background), "primario/tarjeta" to (e.primary to e.surfaceContainer),
+                "texto botón" to (e.onPrimary to e.primary), "secundario/tarjeta" to (e.secondary to e.surfaceContainer),
+                "contenedor" to (e.onPrimaryContainer to e.primaryContainer), "texto suave" to (e.onSurfaceVariant to e.surfaceContainerHigh),
+            ).forEach { (que, par) ->
+                val r = contraste(par.first, par.second)
+                org.junit.Assert.assertTrue("$que oscuro=$oscuro negro=$negro: $r", r >= 4.5f)
+            }
+        }
+    }
 }

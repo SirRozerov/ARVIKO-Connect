@@ -41,7 +41,7 @@ private val CUERPO = Color(0xFF2496FF); private val SOMBRA = Color(0xFF105CC8); 
 private val PICO = Color(0xFF1BFBFD); private val OJO = Color(0xFF01020B); private val MEJ = Color(0xFFFF8CAA)
 private val BLANCO = Color(0xFFEBF0FF); private val LADO = Color(0xFF0E46AA); private val LADO2 = Color(0xFF093080)
 private val METAL = Color(0xFFC8D2E6)
-private val VIOLETA = Marca.Violeta; private val MENTA = Marca.Menta; private val CORAL = Marca.Coral
+private val VIOLETA = Marca.AzulClaro; private val MENTA = Marca.Cian; private val CORAL = Marca.Oro
 
 @Composable
 fun Mascota(estado: EstadoMascota, modifier: Modifier = Modifier, tamano: Dp = 96.dp) {

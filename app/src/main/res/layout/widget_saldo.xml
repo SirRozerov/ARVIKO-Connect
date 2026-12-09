@@ -49,7 +49,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:maxLines="1"
-        android:textColor="#6FF2BE"
+        android:textColor="#5EF0E6"
         android:textSize="13sp"
         android:visibility="gone" />
 
