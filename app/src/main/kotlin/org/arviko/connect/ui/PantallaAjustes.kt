@@ -109,7 +109,6 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 Text("ARVIKO no es una app oficial de ETECSA. Solo te ayuda a usar los códigos y canales oficiales.",
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(12.dp))
             }
-            Fila("Versión", "0.1.0 (prueba)")
             Fila("Licencia", "GPL-3.0 (código abierto)")
             Text("Mascota", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
                 modifier = Modifier.padding(top = e.s))
@@ -122,6 +121,8 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 }
             }
         }
+        org.arviko.connect.acerca.BloqueActualizacion()
+        org.arviko.connect.acerca.BloqueSiguenos()
     }
 }
 

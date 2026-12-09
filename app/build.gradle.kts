@@ -23,9 +23,11 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // Único sitio donde se cambia de dónde se lee la versión publicada (web de ARVIKO).
+        buildConfigField("String", "URL_VERSION", "\"https://arviko-app.github.io/connect/version.json\"")
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 
     // Robolectric necesita los recursos de la app para las pruebas de pantallas.
     testOptions { unitTests.isIncludeAndroidResources = true }
