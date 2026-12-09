@@ -59,6 +59,8 @@ class MotorUssd(private val contexto: Context) {
     private val colas = ConcurrentHashMap<Int, Mutex>()
     private val ultimoEnvio = ConcurrentHashMap<Int, Long>()
 
+    init { RegistroTecnico.iniciar(contexto) }
+
     fun tienePermiso() = contexto.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
 
     /** Con una llamada en curso, Android no envía el USSD. Se mira sin permisos especiales. */
@@ -100,9 +102,18 @@ class MotorUssd(private val contexto: Context) {
             ?: return RespuestaUssd.Fallida("Este teléfono no tiene línea móvil.", Salida.NINGUNA)
         val tm = if (subId != null && subId >= 0) base.createForSubscriptionId(subId) else base
         antesDeEnviar(tm)?.let { return it }
-        val r = withTimeoutOrNull(30_000) {
+        RegistroTecnico.anotar("consulta", "${RegistroTecnico.tapar(codigo)} | sendUssdRequest | SIM ${subId ?: "por defecto"}")
+        val r0 = withTimeoutOrNull(30_000) {
             suspendCancellableCoroutine<RespuestaUssd> { cont -> pedir(tm, codigo, cont) }
-        } ?: RespuestaUssd.Fallida("ETECSA no respondió en 30 segundos. Prueba otra vez en un momento.")
+        }
+        // Sin respuesta, la sesión con ETECSA puede seguir abierta un rato: se anota para que no se compre encima.
+        RegistroTecnico.ussdTerminada(contesto = r0 is RespuestaUssd.Correcta)
+        RegistroTecnico.anotar("respuesta", when (r0) {
+            is RespuestaUssd.Correcta -> "contestó (${r0.texto.length} letras)" + if (r0.texto.contains("no v", true)) " «no válida»" else ""
+            null -> "sin respuesta en 30 s"
+            else -> "falló"
+        })
+        val r = r0 ?: RespuestaUssd.Fallida("ETECSA no respondió en 30 segundos. Prueba otra vez en un momento.")
         return if (r is RespuestaUssd.Fallida && !esCubacel(tm.simOperator))
             RespuestaUssd.Fallida("Esta SIM no parece de Cubacel (ETECSA). Las consultas de ARVIKO solo funcionan con Cubacel.", Salida.NINGUNA)
         else r
@@ -170,26 +181,59 @@ const val VENTANA_COMPRA_MS = 60_000L
 
 fun marcarCompra(c: Context, codigo: String, subId: Int?): Boolean {
     compraAbiertaHasta = android.os.SystemClock.elapsedRealtime() + VENTANA_COMPRA_MS
-    return marcarDirecto(c, codigo, subId)
+    return marcarDirecto(c, codigo, subId, "compra")
+}
+
+/**
+ * Si hace poco hubo una consulta USSD, la sesión con ETECSA puede seguir abierta y el código de compra
+ * llegaría como respuesta a ella («Opción no válida»). Devuelve cuántos segundos esperar, o 0.
+ */
+fun esperaAntesDeMarcar(): Long {
+    val hace = RegistroTecnico.haceUssd() ?: return 0
+    val minimo = if (RegistroTecnico.ultimaUssdSinRespuesta) 60L else 4L
+    return (minimo - hace).coerceAtLeast(0)
 }
 
 /**
  * Llama (o marca un código) con la SIM elegida: con permiso de llamadas, directo; sin él o si falla,
  * el marcador con el número escrito. No pasa por la cola USSD. Devuelve true si se llamó directo.
  */
-fun marcarDirecto(c: Context, codigo: String, subId: Int?): Boolean {
+fun marcarDirecto(c: Context, codigo: String, subId: Int?, accion: String = "llamada"): Boolean {
+    RegistroTecnico.iniciar(c)
     val uri = Uri.fromParts("tel", codigo, null)
+    val hace = RegistroTecnico.haceUssd()?.let { "última consulta hace $it s" + if (RegistroTecnico.ultimaUssdSinRespuesta) " (sin respuesta)" else "" }
+        ?: "sin consultas antes"
+    val tapado = RegistroTecnico.tapar(codigo)
     if (c.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        val cuenta = cuentaDeSim(c, subId)
+        // Con dos SIM y sin saber cuál es la elegida, placeCall iría por la SIM por defecto (quizá la otra
+        // línea): mejor el marcador, donde la persona ve y elige la SIM.
+        if (cuenta == null && variasSims(c)) {
+            RegistroTecnico.anotar(accion, "$tapado | marcador (no se halló la SIM ${subId ?: "-"}) | $hace")
+            abrirMarcador(c, codigo)
+            return false
+        }
         val ok = runCatching {
             val tm = c.getSystemService(android.telecom.TelecomManager::class.java)
             val extras = android.os.Bundle()
-            cuentaDeSim(c, subId)?.let { extras.putParcelable(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+            cuenta?.let { extras.putParcelable(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
             tm.placeCall(uri, extras)
-        }.isSuccess
-        if (ok) return true
-    }
+        }
+        RegistroTecnico.anotar(accion, "$tapado | placeCall ${uri.encodedSchemeSpecificPart.let(RegistroTecnico::tapar)} | " +
+            "SIM ${subId ?: "-"} ${if (cuenta != null) "con cuenta" else "por defecto"} | $hace" +
+            (ok.exceptionOrNull()?.let { " | error ${it.javaClass.simpleName}" } ?: ""))
+        if (ok.isSuccess) return true
+    } else RegistroTecnico.anotar(accion, "$tapado | marcador (sin permiso de llamadas) | $hace")
     abrirMarcador(c, codigo)
     return false
+}
+
+@Suppress("MissingPermission")
+private fun variasSims(c: Context): Boolean = runCatching {
+    c.getSystemService(android.telecom.TelecomManager::class.java).callCapablePhoneAccounts.size > 1
+}.getOrElse {
+    // Sin permiso para listarlas: se pregunta a la telefonía cuántas ranuras activas hay.
+    @Suppress("DEPRECATION") (c.getSystemService(TelephonyManager::class.java)?.phoneCount ?: 1) > 1
 }
 
 private fun cuentaDeSim(c: Context, subId: Int?): android.telecom.PhoneAccountHandle? = runCatching {

@@ -65,7 +65,7 @@ class WidgetSaldo : AppWidgetProvider() {
             recarga = when (estado) {
                 is EstadoRecarga.Bloqueada -> "Recarga después del ${FECHA_CORTA.format(estado.posteriorA)}" + if (estado.estimado) " (estimado)" else ""
                 is EstadoRecarga.Disponible -> "Ya puedes recargar" + if (estado.estimado) " (estimado)" else ""
-                is EstadoRecarga.SinInterpretar -> "Fecha de recarga por confirmar"
+                is EstadoRecarga.SinInterpretar -> "Abre ARVIKO para ver la recarga"
                 null -> "Abre ARVIKO para consultar"
             },
             actualizado = ultimaMs?.let { "Consultado el " + HORA.format(Instant.ofEpochMilli(it).atZone(zona)) } ?: "Sin consultas todavía",

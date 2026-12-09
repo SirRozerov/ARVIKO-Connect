@@ -336,7 +336,6 @@ private fun OpcionPlan(p: Plan, elegida: Boolean, elegir: () -> Unit) {
                 Text(p.nombre, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 val detalle = (p.contenido.resumen() + listOfNotNull(p.vigenciaDias?.let { if (it == 1) "1 día" else "$it días" })).joinToString(" · ")
                 Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                if (!p.verificado) Text("Por confirmar con ETECSA", style = MaterialTheme.typography.labelSmall, color = ConnectTheme.estado.aviso)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(precioTexto(p.precio), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
@@ -346,16 +345,12 @@ private fun OpcionPlan(p: Plan, elegida: Boolean, elegir: () -> Unit) {
     }
 }
 
-@Composable
-private fun PorConfirmar() {
-    Etiqueta("Por confirmar con ETECSA", ConnectTheme.estado.avisoFondo, ConnectTheme.estado.aviso, Iconos.Info)
-}
-
 /** Paso a paso de «Contratar». Ningún camino compra sin que la persona confirme en el menú de ETECSA. */
 @Composable
 private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, info: List<String>, alCerrar: () -> Unit) {
     val contexto = LocalContext.current
-    val precio = cosa.precio?.let { "${precioTexto(it)} CUP" + if (cosa.precioPorConfirmar) " (por confirmar)" else "" }
+    // Un precio sin confirmar no se enseña (Roz, 9 dic 2026: nada sin confirmar en la app).
+    val precio = cosa.precio?.takeIf { !cosa.precioPorConfirmar }?.let { "${precioTexto(it)} CUP" }
     fun marcar(codigo: String) {
         // ACTION_DIAL: abre el marcador con el código escrito; la persona pulsa llamar (y elige la SIM si se lo pide).
         org.arviko.connect.telefonia.abrirMarcador(contexto, codigo)
@@ -420,10 +415,10 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                 } },
                 confirmButton = {
                     if (!enviado) Button(onClick = {
-                        val ok = t?.comprar(cosa.id, cosa.nombre, ((cosa.precio ?: 0.0) * 100).toLong(), paso.codigo)
-                            ?: run { marcar(paso.codigo); false }
-                        if (ok) enviado = true
-                        else android.widget.Toast.makeText(contexto, "Espera un momento: termina la consulta o la compra anterior.", android.widget.Toast.LENGTH_SHORT).show()
+                        if (t == null) { marcar(paso.codigo); return@Button }
+                        val motivo = t.comprar(cosa.id, cosa.nombre, ((cosa.precio ?: 0.0) * 100).toLong(), paso.codigo)
+                        if (motivo == null) enviado = true
+                        else android.widget.Toast.makeText(contexto, motivo, android.widget.Toast.LENGTH_LONG).show()
                     }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
                     else Button(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
                 },

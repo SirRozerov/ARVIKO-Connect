@@ -116,10 +116,11 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             TusDatos()
         }
 
-        SeccionAjustes("Información y códigos", Iconos.Asterisco, "informacion util webs oficiales codigos avanzado ussd", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Información y códigos", Iconos.Asterisco, "informacion util webs oficiales codigos avanzado ussd registro tecnico fallo depuracion", filtro, abierta, { abierta = it }) {
             InformacionUtil()
             EnlacesOficiales()
             Bloque("Avanzado", Iconos.Asterisco) { CodigosDeCompra() }
+            Bloque("Registro técnico", Iconos.Info) { RegistroTecnicoVista() }
         }
 
         SeccionAjustes("Acerca de", Iconos.Info, "version actualizacion licencias fallo sugerir correo mascota", filtro, abierta, { abierta = it }) {
@@ -386,4 +387,29 @@ private fun TusDatos() {
             }
         }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Borrar todo", color = c.error) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { borrar = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+}
+
+/**
+ * Lo último que ARVIKO mandó a la red (código, método y SIM), para mandárnoslo si una compra falla.
+ * Números, PIN, montos y códigos de recarga salen tapados; solo se guarda en este teléfono.
+ */
+@Composable
+private fun RegistroTecnicoVista() {
+    val c = MaterialTheme.colorScheme
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    var lineas by remember { mutableStateOf(org.arviko.connect.telefonia.RegistroTecnico.run { iniciar(contexto); lineas() }) }
+    Text("Si una compra o consulta falla, copia esto y mándanoslo. No lleva números, PIN ni montos.",
+        style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+    if (lineas.isEmpty()) Text("Aún no hay nada.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp))
+    else Text(lineas.takeLast(12).joinToString("\n"), style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+        modifier = Modifier.padding(top = 8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+        TextButton(onClick = {
+            val cb = contexto.getSystemService(android.content.ClipboardManager::class.java)
+            cb?.setPrimaryClip(android.content.ClipData.newPlainText("Registro técnico ARVIKO Connect", lineas.joinToString("\n")))
+            android.widget.Toast.makeText(contexto, "Copiado", android.widget.Toast.LENGTH_SHORT).show()
+        }, enabled = lineas.isNotEmpty()) { Text("Copiar") }
+        TextButton(onClick = { org.arviko.connect.telefonia.RegistroTecnico.borrar(); lineas = emptyList() }, enabled = lineas.isNotEmpty()) { Text("Borrar") }
+    }
 }

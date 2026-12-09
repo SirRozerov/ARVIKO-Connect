@@ -179,6 +179,7 @@ class Telefonia internal constructor(
             transfiriendo -> "Ya hay una transferencia en marcha."
             enCurso != null -> "Espera a que termine la consulta en curso y vuelve a tocar «Transferir»."
             ahora - ultimaTransferenciaMs < 30_000 -> "Espera 30 segundos entre una transferencia y otra."
+            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
             else -> null
         }
         if (motivo != null || codigo == null) return motivo
@@ -258,11 +259,20 @@ class Telefonia internal constructor(
      * Un toque = una compra: marca el código (ETECSA pedirá «Marque 1») y la apunta en el registro.
      * Sin reintentos ni consultas automáticas detrás.
      */
-    fun comprar(productoId: String, nombre: String, centimos: Long, codigo: String, ahora: Long = System.currentTimeMillis()): Boolean {
-        // Con una consulta en marcha, su código llegaría a la ventana de ETECSA que espera el «1»
-        // y ETECSA contestaría «Opción no válida». Primero termina la consulta.
-        if (enCurso != null || transfiriendo) return false
-        if (ahora - ultimaCompraMs < 30_000) return false
+    /**
+     * Abre la compra con la SIM elegida. Devuelve null si se envió, o por qué no (para decirlo tal cual).
+     * Con una consulta en marcha o recién terminada, la sesión USSD puede seguir abierta y el código
+     * llegaría como respuesta a ella: ETECSA contestaría «Opción no válida». Primero se espera.
+     */
+    fun comprar(productoId: String, nombre: String, centimos: Long, codigo: String, ahora: Long = System.currentTimeMillis()): String? {
+        val motivo = when {
+            enCurso != null -> "Espera a que termine la consulta en curso y vuelve a tocar «Comprar»."
+            transfiriendo -> "Hay una transferencia en marcha. Termínala primero."
+            ahora - ultimaCompraMs < 30_000 -> "Espera 30 segundos entre una compra y otra."
+            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
+            else -> null
+        }
+        if (motivo != null) return motivo
         ultimaCompraMs = ahora
         val subId = sim?.subId
         org.arviko.connect.telefonia.marcarCompra(contexto, codigo, subId)
@@ -272,7 +282,12 @@ class Telefonia internal constructor(
             // Sin consulta de saldo automática: si la ventana de ETECSA sigue abierta esperando el «1»,
             // otro código podría llegar como respuesta («Opción no válida»).
         }
-        return true
+        return null
+    }
+
+    private fun esperaTexto(): String {
+        val s = org.arviko.connect.telefonia.esperaAntesDeMarcar()
+        return "ETECSA aún tiene abierta la consulta anterior. Espera $s segundos y vuelve a tocar."
     }
 
     fun cerrarAviso() { resultado = null }

@@ -35,9 +35,9 @@ class FlujoCompraTest {
     }
 
     @Test
-    fun `un codigo sin comprobar va al resumen con aviso`() {
+    fun `un codigo sin comprobar va por el menu guiado`() {
         val plan = todo.first { Canal.USSD_133 in it.canales }.copy(codigoDirecto = CodigoDirecto("*133*1#", verificadoCampo = false))
-        assertEquals(PasoCompra.Resumen("*133*1#", comprobado = false, guia = (FlujoCompra.primerPaso(plan) as PasoCompra.Resumen).guia), FlujoCompra.primerPaso(plan))
+        assertTrue(FlujoCompra.primerPaso(plan) is PasoCompra.Menu133)
     }
 
     @Test
@@ -82,7 +82,8 @@ class FlujoCompraTest {
         assertEquals(listOf(2, 4), ruta("sms-120").ruta)
         assertEquals("Pulsa 4 → 3", ruta("amigo-consultar").pasos)
         listOf("comb-120", "sms-20").forEach { assertTrue((FlujoCompra.primerPaso(p.getValue(it)) as PasoCompra.Resumen).comprobado, it) }
-        assertTrue(!(FlujoCompra.primerPaso(p.getValue("comb-360")) as PasoCompra.Resumen).comprobado)
+        assertTrue((FlujoCompra.primerPaso(p.getValue("comb-360")) as PasoCompra.Resumen).comprobado)
+        assertTrue(FlujoCompra.primerPaso(p.getValue("voz-40")) is PasoCompra.Menu133)
         // Probado en un móvil (9 dic): lleva directo a «Marque 1 para confirmar».
         assertEquals(PasoCompra.Resumen("*133*1*3#", comprobado = true, guia = ruta("datos-diaria-25")), FlujoCompra.primerPaso(p.getValue("datos-diaria-25")))
         assertEquals(250.0, p.getValue("voz-40").precio)

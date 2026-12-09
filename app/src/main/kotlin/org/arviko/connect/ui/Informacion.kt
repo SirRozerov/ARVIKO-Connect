@@ -55,7 +55,7 @@ fun EnlacesOficiales(modifier: Modifier = Modifier) {
 @Composable
 fun InformacionUtil(modifier: Modifier = Modifier) {
     val c = LocalContext.current
-    val info = remember { CargadorCatalogo.incluido().infoUtil }
+    val info = remember { CargadorCatalogo.incluido().infoUtil.filter { !it.porConfirmar } } // nada sin confirmar a la vista
     val col = MaterialTheme.colorScheme
     Bloque("Información útil", Iconos.Info, modifier) {
         info.forEachIndexed { i, d ->
@@ -64,8 +64,7 @@ fun InformacionUtil(modifier: Modifier = Modifier) {
                 Text(d.titulo, style = MaterialTheme.typography.titleSmall)
                 Text(d.texto, style = MaterialTheme.typography.bodyMedium, color = col.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (d.porConfirmar) Etiqueta("Por confirmar", ConnectTheme.estado.avisoFondo, ConnectTheme.estado.aviso)
-                    else d.fuenteFecha?.let { Text("Revisado el ${fechaCorta(it)}", style = MaterialTheme.typography.labelSmall, color = col.onSurfaceVariant) }
+                    d.fuenteFecha?.let { Text("Revisado el ${fechaCorta(it)}", style = MaterialTheme.typography.labelSmall, color = col.onSurfaceVariant) }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     d.numero?.let { n ->
                         TextButton(onClick = { abrirMarcador(c, n) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Llamar al $n") }

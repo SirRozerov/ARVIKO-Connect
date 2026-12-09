@@ -53,7 +53,9 @@ object FlujoCompra {
         val menu = PasoCompra.Menu133(MENU_133, c.textoEtecsa ?: c.nombre, c.ruta133, c.rutaDeducida, c.confirmacion,
             esCompra = c.precio != null && !c.id.endsWith("-consultar"))
         return when {
-            Canal.USSD_133 in c.canales && directo != null -> PasoCompra.Resumen(directo.codigo, directo.verificadoCampo, menu)
+            // Solo los códigos probados en un móvil se marcan solos; los demás, por el menú *133# guiado
+            // (un código mal deducido da «Opción no válida», como pasó con 4,5 GB el 9 dic 2026).
+            Canal.USSD_133 in c.canales && directo != null && directo.verificadoCampo -> PasoCompra.Resumen(directo.codigo, true, menu)
             Canal.USSD_133 in c.canales -> menu
             else -> PasoCompra.CanalExterno(c.canales.first())
         }

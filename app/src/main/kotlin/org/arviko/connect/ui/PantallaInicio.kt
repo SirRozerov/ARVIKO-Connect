@@ -508,7 +508,7 @@ private fun ChipRecarga(estado: EstadoRecarga?, hoy: LocalDate, estimado: Boolea
         is EstadoRecarga.Bloqueada -> Triple("Recarga después del ${FECHA_CORTA.format(estado.posteriorA)} · " +
             textosRecarga(estado, hoy).second!!.lowercase() + if (estado.estimado) " (estimado)" else "", est.avisoFondo, est.aviso)
         is EstadoRecarga.Disponible -> Triple("Ya puedes recargar" + if (estado.estimado) " (estimado)" else "", est.bienFondo, est.bien)
-        is EstadoRecarga.SinInterpretar -> Triple("Fecha de recarga por confirmar · toca para ver", c.surfaceContainerHighest, c.onSurface)
+        is EstadoRecarga.SinInterpretar -> Triple("¿Cuándo puedo recargar? Toca para saberlo", c.surfaceContainerHighest, c.onSurface)
     }
     val toque = remember { MutableInteractionSource() }
     Surface(onClick = consultar, color = fondo, contentColor = color, shape = RoundedCornerShape(16.dp), interactionSource = toque,
