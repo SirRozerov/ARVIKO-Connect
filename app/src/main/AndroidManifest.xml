@@ -5,11 +5,15 @@
   - READ_PHONE_STATE: solo con dos SIM, para saber cuáles hay y elegir una.
   - POST_NOTIFICATIONS: contador de la sesión Nauta y aviso del día de recarga y alertas de saldo y paquetes (si se activan).
   - RECEIVE_BOOT_COMPLETED: volver a poner el aviso del día de recarga al encender el teléfono. allowBackup=false: los datos del usuario no viajan a copias de seguridad.
+  - INTERNET y ACCESS_NETWORK_STATE: entrar y salir del portal oficial de Nauta (solo HTTPS a secure.etecsa.net, al tocar «Autenticar»).
   Sin tráfico de red sin cifrar.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Solo para entrar y salir del portal oficial de Nauta (secure.etecsa.net) cuando la persona toca «Autenticar». -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -55,6 +59,7 @@
         </receiver>
 
         <receiver android:name=".datos.AvisoRecargaReceptor" android:exported="false" />
+        <receiver android:name=".nauta.CerrarSesionReceptor" android:exported="false" />
         <receiver android:name=".datos.AlertaPaqueteReceptor" android:exported="false" />
 
         <receiver android:name=".datos.ArranqueReceptor" android:exported="true">

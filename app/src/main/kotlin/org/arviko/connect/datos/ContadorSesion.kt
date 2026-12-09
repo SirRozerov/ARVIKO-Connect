@@ -27,8 +27,8 @@ object ContadorSesion {
     /** Cuándo empezó (milisegundos de reloj), o null si no hay sesión contada. */
     fun inicio(c: Context): Long? = prefs(c).getLong(CLAVE, 0L).takeIf { it > 0 }
 
-    fun iniciar(c: Context, ahora: Long = System.currentTimeMillis()) {
-        prefs(c).edit().putLong(CLAVE, ahora).apply()
+    fun iniciar(c: Context, ahora: Long = System.currentTimeMillis(), titulo: String = "Sesión Nauta abierta") {
+        prefs(c).edit().putLong(CLAVE, ahora).putString("titulo", titulo).apply()
         notificar(c, ahora)
     }
 
@@ -38,6 +38,7 @@ object ContadorSesion {
     }
 
     private fun notificar(c: Context, inicio: Long) {
+        val directa = org.arviko.connect.nauta.SesionNauta.cuenta(c) != null
         val nm = NotificationManagerCompat.from(c)
         if (!nm.areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= 26) {
@@ -52,12 +53,16 @@ object ContadorSesion {
         }
         val n = NotificationCompat.Builder(c, CANAL)
             .setSmallIcon(R.drawable.ic_notificacion)
-            .setContentTitle("Sesión Nauta abierta")
-            .setContentText("Recuerda cerrarla en la ventana oficial.")
+            .setContentTitle(prefs(c).getString("titulo", null) ?: "Sesión Nauta abierta")
+            .setContentText(if (directa) "Toca «Cerrar sesión» al terminar." else "Recuerda cerrarla en la ventana oficial.")
             .setWhen(inicio).setShowWhen(true).setUsesChronometer(true)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(abrir)
+            .apply {
+                if (directa) addAction(0, "Cerrar sesión", PendingIntent.getBroadcast(c, 4,
+                    Intent(c, org.arviko.connect.nauta.CerrarSesionReceptor::class.java), PendingIntent.FLAG_IMMUTABLE))
+            }
             .build()
         try { nm.notify(ID, n) } catch (_: SecurityException) { /* sin permiso: el contador sigue en la app */ }
     }

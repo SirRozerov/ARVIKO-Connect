@@ -26,8 +26,9 @@ import org.arviko.connect.datos.RepositorioNauta
 class AutofillArviko : AutofillService() {
     override fun onFillRequest(request: FillRequest, cancel: CancellationSignal, callback: FillCallback) {
         val estructura = request.fillContexts.lastOrNull()?.structure ?: return callback.onSuccess(null)
-        val campos = CamposLogin.buscar(convertir(estructura), estructura.activityComponent.packageName)
-            ?: return callback.onSuccess(null)
+        val paquete = estructura.activityComponent.packageName
+        if (!appDeConfianza(paquete)) return callback.onSuccess(null)
+        val campos = CamposLogin.buscar(convertir(estructura), paquete) ?: return callback.onSuccess(null)
         CoroutineScope(Dispatchers.IO).launch {
             val respuesta = runCatching { construir(campos) }.getOrNull()
             if (!cancel.isCanceled) callback.onSuccess(respuesta)
@@ -53,6 +54,19 @@ class AutofillArviko : AutofillService() {
         }
         return r.build()
     }
+
+    /**
+     * El nombre del paquete no basta (otra app podría llamarse igual si el navegador real no está
+     * instalado): solo apps del sistema o instaladas desde Google Play.
+     */
+    private fun appDeConfianza(paquete: String): Boolean = runCatching {
+        val pm = packageManager
+        val info = pm.getApplicationInfo(paquete, 0)
+        val sistema = info.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        val instalador = if (android.os.Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(paquete).installingPackageName
+            else @Suppress("DEPRECATION") pm.getInstallerPackageName(paquete)
+        sistema || instalador == "com.android.vending"
+    }.getOrDefault(false)
 
     /** ARVIKO no guarda nada que se escriba en otras apps. */
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) = callback.onSuccess()

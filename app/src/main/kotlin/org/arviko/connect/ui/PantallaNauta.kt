@@ -132,6 +132,9 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
     val e = ConnectTheme.espaciado
     val contexto = LocalContext.current
 
+    val sesion = rememberSesionDirecta()
+    sesion.cuenta?.let { EstadoSesionDirecta(sesion, Modifier.aparecer(0)) }
+
     Bloque("Conectarte", Iconos.Wifi, Modifier.aparecer(0)) {
         Text("Inicia sesión en la ventana oficial de ETECSA. ARVIKO no ve tu contraseña allí.",
             style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
@@ -141,7 +144,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Gestionar en el Portal Nauta") }
     }
 
-    ContadorDeSesion(Modifier.aparecer(1))
+    if (sesion.cuenta == null) ContadorDeSesion(Modifier.aparecer(1))
     Autocompletado(Modifier.aparecer(2))
 
     Bloque("Tus cuentas", Iconos.Candado, Modifier.aparecer(2)) {
@@ -167,7 +170,8 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
                         if (!cuenta.tieneContrasena) Etiqueta("Sin contraseña", ConnectTheme.estado.avisoFondo, ConnectTheme.estado.aviso)
                     }
                 }
-                if (cuenta.tieneContrasena) Button(onClick = { conectando = cuenta }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Conectar") }
+                if (cuenta.tieneContrasena) Button(onClick = { conectando = cuenta }, enabled = sesion.cuenta == null,
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Autenticar") }
                 TextButton(onClick = { editar(Edicion(cuenta.id, cuenta.usuario, cuenta.alias, cuenta.tipo)) },
                     modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
                 TextButton(onClick = { borrando = cuenta }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Borrar", color = c.error) }
@@ -176,7 +180,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
         Button(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
             modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Añadir cuenta") }
         conectando?.let { cuenta ->
-            DialogoConectar(cuenta, { conectando = null }) {
+            DialogoAutenticar(cuenta, sesion, { conectando = null }) {
                 conectando = null
                 abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443"))
             }
@@ -371,20 +375,105 @@ private fun Autocompletado(modifier: Modifier = Modifier) {
     }
 }
 
+/** Estado de la sesión abierta con «Autenticar» (se recuerda aunque se cierre la app). */
+class SesionDirecta(private val c: Context) {
+    var cuenta by mutableStateOf(org.arviko.connect.nauta.SesionNauta.alias(c))
+    var inicio by mutableStateOf(org.arviko.connect.datos.ContadorSesion.inicio(c))
+    var trabajando by mutableStateOf(false)
+    var mensaje by mutableStateOf<String?>(null)
+    fun refrescar() { cuenta = org.arviko.connect.nauta.SesionNauta.alias(c); inicio = org.arviko.connect.datos.ContadorSesion.inicio(c) }
+}
+
 @Composable
-private fun DialogoConectar(cuenta: CuentaNauta, alCerrar: () -> Unit, abrir: () -> Unit) {
+private fun rememberSesionDirecta(): SesionDirecta {
+    val c = LocalContext.current
+    val s = remember { SesionDirecta(c) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { s.refrescar(); onPauseOrDispose { } }
+    return s
+}
+
+@Composable
+private fun EstadoSesionDirecta(s: SesionDirecta, modifier: Modifier = Modifier) {
     val contexto = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(s.inicio) { while (s.inicio != null) { ahora = System.currentTimeMillis(); delay(1000) } }
+    Bloque("Conectado", Iconos.Wifi, modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Mascota(EstadoMascota.EXITO, tamano = 56.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(s.cuenta.orEmpty(), style = MaterialTheme.typography.titleMedium)
+                s.inicio?.let { desde ->
+                    val seg = ((ahora - desde) / 1000).coerceAtLeast(0)
+                    Text("Tiempo usado %d:%02d:%02d".format(seg / 3600, (seg / 60) % 60, seg % 60),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = CIFRAS))
+                }
+            }
+        }
+        Text("Función en pruebas. Cierra la sesión al terminar para no gastar tiempo.",
+            style = MaterialTheme.typography.bodySmall, color = ConnectTheme.estado.aviso, modifier = Modifier.padding(top = 6.dp))
+        s.mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp)) }
+        Button(onClick = {
+            s.trabajando = true
+            alcance.launch {
+                val ok = org.arviko.connect.nauta.NautaDirecto.cerrar(contexto)
+                s.mensaje = if (ok) "Sesión cerrada en ETECSA." else
+                    "No pude confirmar el cierre con ETECSA. Si sigues conectado, ciérrala en la ventana oficial."
+                s.trabajando = false; s.refrescar()
+                if (!ok) abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443"))
+            }
+        }, enabled = !s.trabajando, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 48.dp)) {
+            Text(if (s.trabajando) "Cerrando…" else "Cerrar sesión")
+        }
+    }
+}
+
+/** «Autenticar»: intenta entrar directo; si el certificado no valida, explica y abre la ventana oficial con autocompletado. */
+@Composable
+private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: () -> Unit, abrirOficial: () -> Unit) {
+    val contexto = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var estado by remember { mutableStateOf<org.arviko.connect.nauta.ResultadoLogin?>(null) }
+    var trabajando by remember { mutableStateOf(false) }
     val activo = remember { autocompletadoActivo(contexto) }
-    AlertDialog(onDismissRequest = alCerrar,
-        icon = { Mascota(EstadoMascota.CARGANDO, tamano = 56.dp) },
-        title = { Text("Conectar con «${cuenta.alias}»") },
-        text = {
-            Text(if (activo) "Se abrirá la ventana oficial de ETECSA. Toca el campo de usuario y elige «ARVIKO · ${cuenta.alias}»: ARVIKO te rellenará usuario y contraseña."
-                else "Se abrirá la ventana oficial de ETECSA. Para que ARVIKO te rellene usuario y contraseña, activa antes el autocompletado.")
+    val r = estado
+    AlertDialog(onDismissRequest = { if (!trabajando) alCerrar() },
+        icon = { Mascota(when { trabajando -> EstadoMascota.CARGANDO; r == null -> EstadoMascota.VACIO; r is org.arviko.connect.nauta.ResultadoLogin.Conectado -> EstadoMascota.EXITO; else -> EstadoMascota.ERROR }, tamano = 56.dp) },
+        title = { Text(when (r) {
+            null -> "Entrar con «${cuenta.alias}»"
+            is org.arviko.connect.nauta.ResultadoLogin.Conectado -> "¡Conectado!"
+            is org.arviko.connect.nauta.ResultadoLogin.SinCertificado -> "Usa la ventana oficial"
+            else -> "No se pudo entrar"
+        }) },
+        text = { Column {
+            when (r) {
+                null -> Text(if (trabajando) "Hablando con ETECSA…" else "ARVIKO iniciará sesión por ti en el portal oficial de ETECSA. Función en pruebas.")
+                is org.arviko.connect.nauta.ResultadoLogin.Conectado -> Text("Ya tienes internet con ${cuenta.alias}. Cuando termines, toca «Cerrar sesión».")
+                is org.arviko.connect.nauta.ResultadoLogin.SinCertificado -> Text("ETECSA usa un certificado que Android no reconoce; por tu seguridad, ARVIKO no envía tu contraseña directamente. " +
+                    if (activo) "Te la rellenamos en la ventana oficial: toca el usuario y elige «ARVIKO · ${cuenta.alias}»."
+                    else "Activa el autocompletado de ARVIKO y te la rellenamos en la ventana oficial.")
+                is org.arviko.connect.nauta.ResultadoLogin.Rechazado -> Text("ETECSA respondió: «${r.mensaje}»")
+                is org.arviko.connect.nauta.ResultadoLogin.SinPortal -> Text(r.motivo)
+            }
+        } },
+        confirmButton = {
+            when (r) {
+                null -> Button(enabled = !trabajando, onClick = {
+                    trabajando = true
+                    alcance.launch {
+                        estado = org.arviko.connect.nauta.NautaDirecto.autenticar(contexto, cuenta)
+                        trabajando = false; s.refrescar(); s.mensaje = null
+                    }
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (trabajando) "Entrando…" else "Autenticar") }
+                is org.arviko.connect.nauta.ResultadoLogin.Conectado -> Button(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
+                else -> Button(onClick = abrirOficial, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ventana oficial") }
+            }
         },
-        confirmButton = { Button(onClick = abrir, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ventana oficial") } },
         dismissButton = {
-            if (!activo) TextButton(onClick = { pedirAutocompletado(contexto) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Activar autocompletado") }
-            else TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
+            if (r is org.arviko.connect.nauta.ResultadoLogin.SinCertificado && !activo)
+                TextButton(onClick = { pedirAutocompletado(contexto) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Activar autocompletado") }
+            else if (r !is org.arviko.connect.nauta.ResultadoLogin.Conectado)
+                TextButton(onClick = alCerrar, enabled = !trabajando, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
         })
 }
