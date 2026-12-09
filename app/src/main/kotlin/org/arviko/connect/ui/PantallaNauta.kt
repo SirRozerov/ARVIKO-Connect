@@ -142,6 +142,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
     }
 
     ContadorDeSesion(Modifier.aparecer(1))
+    Autocompletado(Modifier.aparecer(2))
 
     Bloque("Tus cuentas", Iconos.Candado, Modifier.aparecer(2)) {
         if (cuentas.isEmpty()) {
@@ -153,6 +154,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
             }
         }
         var borrando by remember { mutableStateOf<CuentaNauta?>(null) }
+        var conectando by remember { mutableStateOf<CuentaNauta?>(null) }
         val alcance = rememberCoroutineScope()
         cuentas.forEach { cuenta ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,6 +167,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
                         if (!cuenta.tieneContrasena) Etiqueta("Sin contraseña", ConnectTheme.estado.avisoFondo, ConnectTheme.estado.aviso)
                     }
                 }
+                if (cuenta.tieneContrasena) Button(onClick = { conectando = cuenta }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Conectar") }
                 TextButton(onClick = { editar(Edicion(cuenta.id, cuenta.usuario, cuenta.alias, cuenta.tipo)) },
                     modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
                 TextButton(onClick = { borrando = cuenta }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Borrar", color = c.error) }
@@ -172,6 +175,12 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
         }
         Button(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
             modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Añadir cuenta") }
+        conectando?.let { cuenta ->
+            DialogoConectar(cuenta, { conectando = null }) {
+                conectando = null
+                abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443"))
+            }
+        }
         borrando?.let { cuenta ->
             AlertDialog(onDismissRequest = { borrando = null },
                 title = { Text("¿Borrar «${cuenta.alias}»?") },
@@ -328,4 +337,54 @@ private fun NautaHogar(hogar: MiNautaHogar?, repo: RepositorioNauta?) {
         OutlinedButton(onClick = { abrirWeb(contexto, url("etecsa_hogar", "https://www.etecsa.cu")) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Ver planes de Nauta Hogar") }
     }
+}
+
+/** ¿Está ARVIKO elegido como autocompletado de Android? */
+private fun autocompletadoActivo(c: Context): Boolean = runCatching {
+    c.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true
+}.getOrDefault(false)
+
+private fun pedirAutocompletado(c: Context) = runCatching {
+    c.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, android.net.Uri.parse("package:" + c.packageName))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** Guía corta para activar el autocompletado de ARVIKO (rellena usuario y contraseña en la ventana oficial). */
+@Composable
+private fun Autocompletado(modifier: Modifier = Modifier) {
+    val contexto = LocalContext.current
+    var activo by remember { mutableStateOf(autocompletadoActivo(contexto)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { activo = autocompletadoActivo(contexto); onPauseOrDispose { } }
+    Bloque("Rellenar la contraseña sola", Iconos.Candado, modifier) {
+        if (activo) {
+            Text("Activado. En la ventana oficial de ETECSA toca el campo de usuario y elige tu cuenta de ARVIKO.",
+                style = MaterialTheme.typography.bodyMedium, color = ConnectTheme.estado.bien)
+        } else {
+            Text("Activa el autocompletado de ARVIKO y no tendrás que escribir la contraseña. Solo funciona en la ventana oficial de ETECSA.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Android: Ajustes → Contraseñas y autocompletado → Servicio de autocompletado → ARVIKO Connect.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp))
+            OutlinedButton(onClick = { pedirAutocompletado(contexto) },
+                modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 48.dp)) { Text("Activar autocompletado") }
+        }
+    }
+}
+
+@Composable
+private fun DialogoConectar(cuenta: CuentaNauta, alCerrar: () -> Unit, abrir: () -> Unit) {
+    val contexto = LocalContext.current
+    val activo = remember { autocompletadoActivo(contexto) }
+    AlertDialog(onDismissRequest = alCerrar,
+        icon = { Mascota(EstadoMascota.CARGANDO, tamano = 56.dp) },
+        title = { Text("Conectar con «${cuenta.alias}»") },
+        text = {
+            Text(if (activo) "Se abrirá la ventana oficial de ETECSA. Toca el campo de usuario y elige «ARVIKO · ${cuenta.alias}»: ARVIKO te rellenará usuario y contraseña."
+                else "Se abrirá la ventana oficial de ETECSA. Para que ARVIKO te rellene usuario y contraseña, activa antes el autocompletado.")
+        },
+        confirmButton = { Button(onClick = abrir, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ventana oficial") } },
+        dismissButton = {
+            if (!activo) TextButton(onClick = { pedirAutocompletado(contexto) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Activar autocompletado") }
+            else TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
+        })
 }

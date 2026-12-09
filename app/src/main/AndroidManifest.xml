@@ -35,6 +35,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Autocompletado solo para el portal oficial de Nauta (no guarda lo que se escribe). -->
+        <service
+            android:name=".nauta.AutofillArviko"
+            android:exported="true"
+            android:label="ARVIKO Connect (Nauta)"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data android:name="android.autofill" android:resource="@xml/autofill" />
+        </service>
+
         <receiver android:name=".widget.WidgetSaldo" android:exported="false" android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
