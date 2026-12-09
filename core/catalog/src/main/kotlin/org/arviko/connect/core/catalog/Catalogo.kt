@@ -19,6 +19,8 @@ data class Catalogo(
     @SerialName("apps_oficiales") val appsOficiales: List<AppOficial>,
     @SerialName("urls_oficiales") val urlsOficiales: List<UrlOficial>,
     @SerialName("portal_wifi") val portalWifi: PortalWifi,
+    /** Servicios de la línea que se activan o desactivan por *133# (Plan Amigo, tarifa por consumo). */
+    val servicios: List<Servicio> = emptyList(),
 )
 
 enum class TipoCodigo { CONSULTA, MENU, OPERACION, MARCADOR }
@@ -70,6 +72,43 @@ data class Plan(
     val canales: List<Canal>,
     @SerialName("fuente_url") val fuenteUrl: String,
     @SerialName("fuente_fecha") val fuenteFecha: String,
+    /** false: el precio viene de una fuente secundaria y falta confirmarlo con ETECSA («precio por confirmar»). */
+    val verificado: Boolean = true,
+    @SerialName("nota_verificacion") val notaVerificacion: String? = null,
+    /** Código USSD directo para contratarlo. Solo se usa con verificado_campo = true (comprobado en un móvil). */
+    @SerialName("codigo_directo") val codigoDirecto: CodigoDirecto? = null,
+)
+
+/**
+ * Código que contrata un plan sin recorrer el menú *133#. Aun verificado, ARVIKO enseña antes un
+ * resumen y la confirmación final la hace la persona en el menú de ETECSA: nunca se compra sin confirmar.
+ */
+@Serializable
+data class CodigoDirecto(
+    val codigo: String,
+    @SerialName("verificado_campo") val verificadoCampo: Boolean = false,
+)
+
+enum class GrupoServicio { PLAN_AMIGO, TARIFA_CONSUMO }
+
+enum class AccionServicio { ACTIVAR, DESACTIVAR, CONSULTAR, ANADIR, QUITAR }
+
+@Serializable
+data class Servicio(
+    val id: String,
+    val grupo: GrupoServicio,
+    val accion: AccionServicio,
+    val nombre: String,
+    val descripcion: String? = null,
+    /** null: sin coste conocido. */
+    val precio: Double? = null,
+    val moneda: Moneda = Moneda.CUP,
+    val canales: List<Canal>,
+    @SerialName("fuente_url") val fuenteUrl: String,
+    @SerialName("fuente_fecha") val fuenteFecha: String,
+    val verificado: Boolean = true,
+    @SerialName("nota_verificacion") val notaVerificacion: String? = null,
+    @SerialName("codigo_directo") val codigoDirecto: CodigoDirecto? = null,
 )
 
 @Serializable

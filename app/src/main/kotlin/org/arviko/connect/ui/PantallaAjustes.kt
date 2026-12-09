@@ -20,6 +20,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,6 +88,10 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             Interruptor("Letra grande", "Más fácil de leer, además de la letra de Android.", apariencia.letraGrande) {
                 alCambiarApariencia(apariencia.copy(letraGrande = it))
             }
+        }
+
+        Bloque("Avanzado", Iconos.Asterisco) {
+            CodigosDeCompra()
         }
 
         Bloque("Tus datos", Iconos.Datos) {
@@ -160,3 +166,39 @@ private fun Interruptor(titulo: String, detalle: String, activo: Boolean, alCamb
         Switch(checked = activo, onCheckedChange = null)
     }
 }
+
+/**
+ * Ajustes → Avanzado → «Comprobar códigos de compra»: estado del código directo de cada plan.
+ * Hasta comprobarlo en un móvil, «Contratar» abre el menú *133# (decisión de Roz, 9 dic 2026).
+ */
+@Composable
+private fun CodigosDeCompra() {
+    val c = MaterialTheme.colorScheme
+    val catalogo = remember { org.arviko.connect.core.catalog.CargadorCatalogo.incluido() }
+    var abierto by rememberSaveable { mutableStateOf(false) }
+    val todo = remember {
+        catalogo.planes.filter { org.arviko.connect.core.catalog.Canal.USSD_133 in it.canales }.map { it.nombre to it.codigoDirecto } +
+            catalogo.servicios.map { it.nombre to it.codigoDirecto }
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(abierto, role = Role.Button) { abierto = it },
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Comprobar códigos de compra", style = MaterialTheme.typography.bodyLarge)
+            val listos = todo.count { it.second?.verificadoCampo == true }
+            Text("$listos de ${todo.size} comprobados. Los demás se contratan desde el menú *133#.",
+                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+        Icon(Iconos.Flecha, contentDescription = null, tint = c.onSurfaceVariant,
+            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = if (abierto) 90f else 0f })
+    }
+    if (abierto) Column {
+        todo.forEach { (nombre, directo) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(nombre, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                if (directo?.verificadoCampo == true) Etiqueta("Comprobado", ConnectTheme.estado.bienFondo, ConnectTheme.estado.bien)
+                else Etiqueta("Por menú *133#", c.surfaceContainerHighest, c.onSurfaceVariant)
+            }
+        }
+    }
+}
+

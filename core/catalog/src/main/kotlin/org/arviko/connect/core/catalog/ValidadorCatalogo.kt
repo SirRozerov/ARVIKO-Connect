@@ -41,6 +41,18 @@ object ValidadorCatalogo {
             if (p.vigenciaDias != null && p.vigenciaDias <= 0) add("Plan ${p.id}: vigencia no válida")
             if (!https(p.fuenteUrl)) add("Plan ${p.id}: fuente_url debe ser https")
             fecha(p.fuenteFecha, "Plan ${p.id}: fuente_fecha")?.let(::add)
+            if (!p.verificado && p.notaVerificacion.isNullOrBlank()) add("Plan ${p.id}: sin verificar y sin nota")
+            p.codigoDirecto?.let { directo(it, "Plan ${p.id}")?.let(::add) }
+        }
+
+        duplicados(c.servicios.map { it.id } + c.planes.map { it.id }, "plan o servicio")?.let(::add)
+        c.servicios.forEach { s ->
+            if (s.canales.isEmpty()) add("Servicio ${s.id}: sin canales")
+            if (s.precio != null && s.precio <= 0) add("Servicio ${s.id}: precio debe ser > 0")
+            if (!https(s.fuenteUrl)) add("Servicio ${s.id}: fuente_url debe ser https")
+            fecha(s.fuenteFecha, "Servicio ${s.id}: fuente_fecha")?.let(::add)
+            if (!s.verificado && s.notaVerificacion.isNullOrBlank()) add("Servicio ${s.id}: sin verificar y sin nota")
+            s.codigoDirecto?.let { directo(it, "Servicio ${s.id}")?.let(::add) }
         }
 
         // Regla RF-K2 (a): ningún código del catálogo puede ser una compra con la confirmación incluida.
@@ -59,6 +71,9 @@ object ValidadorCatalogo {
         c.portalWifi.dominiosAutofill.filterNot { it.endsWith(".etecsa.net") || it.endsWith(".etecsa.cu") }
             .forEach { add("Dominio Autofill fuera de ETECSA: $it") }
     }
+
+    private fun directo(d: CodigoDirecto, quien: String): String? =
+        if (!CODIGO_USSD.matches(d.codigo)) "$quien: codigo_directo con formato no válido «${d.codigo}»" else null
 
     private fun https(url: String) = url.startsWith("https://")
 

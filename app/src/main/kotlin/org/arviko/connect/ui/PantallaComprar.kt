@@ -1,5 +1,38 @@
 package org.arviko.connect.ui
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
+import org.arviko.connect.core.catalog.Contratable
+import org.arviko.connect.core.catalog.FlujoCompra
+import org.arviko.connect.core.catalog.GrupoServicio
+import org.arviko.connect.core.catalog.PasoCompra
+import org.arviko.connect.core.catalog.Servicio
+import org.arviko.connect.core.catalog.contratable
+import org.arviko.connect.core.designsystem.Iconos
+import org.arviko.connect.core.designsystem.sinAnimaciones
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +43,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -46,6 +80,7 @@ enum class FiltroPlan(val titulo: String, val categorias: Set<CategoriaPlan>) {
     COMBINADOS("Combinados", setOf(CategoriaPlan.COMBINADO)),
     EXTRA("Extra", setOf(CategoriaPlan.EXTRA)),
     HOGAR("Hogar", setOf(CategoriaPlan.HOGAR, CategoriaPlan.NAUTA_PLUS)),
+    SERVICIOS("Plan Amigo y más", emptySet()),
 }
 
 /** Nombre del canal oficial, solo en texto (sin logos). */
@@ -84,36 +119,136 @@ fun fechaCorta(iso: String): String = iso.split("-").reversed().joinToString("-"
 fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
     val catalogo = remember { CargadorCatalogo.incluido() }
     var filtro by rememberSaveable { mutableStateOf(FiltroPlan.TODOS) }
+    var elegido by rememberSaveable { mutableStateOf<String?>(null) }
+    var ranura by rememberSaveable { mutableIntStateOf(1) }
+    var abierto by remember { mutableStateOf<Contratable?>(null) }
     val planes = remember(filtro) { catalogo.planes.filter { it.categoria in filtro.categorias } }
+    val servicios = remember(filtro) { if (filtro == FiltroPlan.TODOS || filtro == FiltroPlan.SERVICIOS) catalogo.servicios else emptyList() }
+    val porId = remember { (catalogo.planes.map { it.contratable() } + catalogo.servicios.map { it.contratable() }).associateBy { it.id } }
+    val seleccion = elegido?.let(porId::get)
     val e = ConnectTheme.espaciado
-    LazyColumn(modifier, contentPadding = relleno, verticalArrangement = Arrangement.spacedBy(e.s)) {
-        item { Column {
-            Encabezado("Comprar planes", subtitulo = "Revisado el ${fechaCorta(catalogo.revisado)}")
-            Text("ARVIKO no vende nada: te lleva al canal oficial y allí compras tú.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
-                FiltroPlan.entries.forEach { f ->
-                    FilterChip(selected = f == filtro, onClick = { filtro = f }, label = { Text(f.titulo) },
-                        modifier = Modifier.heightIn(min = 40.dp))
+    val c = MaterialTheme.colorScheme
+
+    Box(modifier) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
+            start = relleno.calculateStartPadding(LayoutDirection.Ltr), end = relleno.calculateEndPadding(LayoutDirection.Ltr),
+            top = relleno.calculateTopPadding(), bottom = relleno.calculateBottomPadding() + if (seleccion != null) 88.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(e.s)) {
+            item { Column {
+                Encabezado("Comprar planes", subtitulo = "Revisado el ${fechaCorta(catalogo.revisado)}")
+                Text("Elige un plan y pulsa «Contratar»: ARVIKO te lleva al menú oficial y ETECSA te pide confirmar. ARVIKO nunca compra por ti.",
+                    style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
+                    DatosEjemplo.sims.forEach { sim ->
+                        FilterChip(selected = sim.ranura == ranura, onClick = { ranura = sim.ranura },
+                            label = { Text("SIM ${sim.ranura} · ${sim.nombre}") }, modifier = Modifier.heightIn(min = 40.dp))
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
+                    FiltroPlan.entries.forEach { f ->
+                        FilterChip(selected = f == filtro, onClick = { filtro = f }, label = { Text(f.titulo) },
+                            modifier = Modifier.heightIn(min = 40.dp))
+                    }
+                }
+            } }
+            if (planes.isEmpty() && servicios.isEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(e.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Mascota(EstadoMascota.VACIO, tamano = 96.dp)
+                    Text("No hay planes de este tipo en el catálogo.", style = MaterialTheme.typography.bodyLarge)
                 }
             }
-        } }
-        if (planes.isEmpty()) item {
-            Column(Modifier.fillMaxWidth().padding(e.xl), horizontalAlignment = Alignment.CenterHorizontally) {
-                Mascota(EstadoMascota.VACIO, tamano = 96.dp)
-                Text("No hay planes de este tipo en el catálogo.", style = MaterialTheme.typography.bodyLarge)
+            var indice = 0
+            planes.groupBy { it.categoria }.forEach { (categoria, lista) ->
+                item(key = "t-$categoria") { TituloSeccion(categoria.titulo()) }
+                val base = indice; indice += lista.size
+                itemsIndexed(lista, key = { _, p -> p.id }) { i, plan ->
+                    TarjetaPlan(plan, plan.id == elegido, { elegido = if (elegido == plan.id) null else plan.id }, Modifier.aparecer(base + i))
+                }
+            }
+            servicios.groupBy { it.grupo }.forEach { (grupo, lista) ->
+                item(key = "t-$grupo") { TituloSeccion(grupo.titulo(), grupo.explicacion()) }
+                items(lista, key = { it.id }) { s ->
+                    TarjetaServicio(s, s.id == elegido, { elegido = if (elegido == s.id) null else s.id })
+                }
+            }
+            item { AvisoEjemplo() }
+        }
+
+        // Barra de «Contratar»: aparece al elegir algo, encima de la barra de pestañas.
+        val quieta = sinAnimaciones()
+        AnimatedVisibility(seleccion != null, Modifier.align(Alignment.BottomCenter),
+            enter = if (quieta) EnterTransition.None else slideInVertically { it } + fadeIn(),
+            exit = if (quieta) ExitTransition.None else slideOutVertically { it } + fadeOut()) {
+            val actual = seleccion ?: return@AnimatedVisibility
+            Surface(color = c.surfaceContainerHighest, shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth().padding(start = e.l, end = e.l, bottom = relleno.calculateBottomPadding())) {
+                Row(Modifier.padding(horizontal = e.l, vertical = e.s), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(actual.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                        Text(actual.precio?.let { "${precioTexto(it)} CUP" + if (actual.precioPorConfirmar) " · por confirmar" else "" }
+                            ?: "SIM $ranura", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
+                    val toque = remember { MutableInteractionSource() }
+                    Button(onClick = { abierto = actual }, interactionSource = toque, modifier = Modifier.heightIn(min = 48.dp).rebote(toque)) {
+                        Text("Contratar")
+                    }
+                }
             }
         }
-        items(planes, key = { it.id }) { TarjetaPlan(it) }
-        item { AvisoEjemplo() }
+    }
+
+    abierto?.let { cosa ->
+        DialogoContratar(cosa, ranura, FlujoCompra.primerPaso(cosa)) { abierto = null }
+    }
+}
+
+fun CategoriaPlan.titulo(): String = when (this) {
+    CategoriaPlan.COMBINADO -> "Combinados"
+    CategoriaPlan.DATOS -> "Datos (todas las redes)"
+    CategoriaPlan.TODUS -> "Mensajería"
+    CategoriaPlan.VOZ -> "Minutos de voz"
+    CategoriaPlan.SMS -> "Mensajes SMS"
+    CategoriaPlan.EXTRA -> "Datos Extra (no con saldo)"
+    CategoriaPlan.HOGAR -> "Nauta Hogar"
+    CategoriaPlan.NAUTA_PLUS -> "Nauta Plus"
+}
+
+fun GrupoServicio.titulo(): String = when (this) {
+    GrupoServicio.PLAN_AMIGO -> "Plan Amigo"
+    GrupoServicio.TARIFA_CONSUMO -> "Tarifa por consumo"
+}
+
+private fun GrupoServicio.explicacion(): String? = when (this) {
+    GrupoServicio.PLAN_AMIGO -> "Llamadas y SMS más baratos a tus números amigos."
+    GrupoServicio.TARIFA_CONSUMO -> "Decide si internet puede gastar tu saldo principal cuando se acaban los datos."
+}
+
+@Composable
+private fun TituloSeccion(titulo: String, detalle: String? = null) {
+    Column(Modifier.padding(top = ConnectTheme.espaciado.m, bottom = 2.dp)) {
+        Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        if (detalle != null) Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Borde y fondo de una tarjeta elegible: resaltada con el acento cuando está elegida. */
+@Composable
+private fun TarjetaElegible(elegida: Boolean, alElegir: () -> Unit, modifier: Modifier, contenido: @Composable () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val toque = remember { MutableInteractionSource() }
+    Surface(shape = RoundedCornerShape(24.dp), color = if (elegida) c.primaryContainer.copy(alpha = 0.45f) else c.surfaceContainer,
+        border = if (elegida) BorderStroke(2.dp, c.primary) else null,
+        modifier = modifier.fillMaxWidth().rebote(toque)
+            .selectable(elegida, interactionSource = toque, indication = ripple(), role = Role.RadioButton, onClick = alElegir)) {
+        contenido()
     }
 }
 
 @Composable
-private fun TarjetaPlan(plan: Plan) {
+private fun TarjetaPlan(plan: Plan, elegida: Boolean, alElegir: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
-    Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    TarjetaElegible(elegida, alElegir, modifier) {
         Column(Modifier.padding(e.l), verticalArrangement = Arrangement.spacedBy(e.s)) {
             Row(verticalAlignment = Alignment.Top) {
                 Text(plan.nombre, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -125,16 +260,74 @@ private fun TarjetaPlan(plan: Plan) {
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 plan.contenido.resumen().forEach { Etiqueta(it, c.primaryContainer, c.onPrimaryContainer) }
-                Etiqueta(plan.vigenciaDias?.let { "$it días" } ?: "Vigencia: consulta ETECSA", c.surfaceContainerHighest, c.onSurfaceVariant)
+                Etiqueta(plan.vigenciaDias?.let { if (it == 1) "1 día" else "$it días" } ?: "Vigencia: consulta ETECSA",
+                    c.surfaceContainerHighest, c.onSurfaceVariant)
             }
+            if (!plan.verificado) PorConfirmar()
             plan.contenido.nota?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
-            val principal = plan.canales.first()
-            Button(onClick = {}, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(if (principal == Canal.USSD_133) "Comprar con *133#" else "Ir a ${principal.texto()}")
-            }
-            val otros = plan.canales.drop(1)
-            if (otros.isNotEmpty()) Text("También en: ${otros.joinToString(", ") { it.texto() }}",
+            if (Canal.USSD_133 !in plan.canales) Text("Se compra en: ${plan.canales.joinToString(", ") { it.texto() }}",
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         }
+    }
+}
+
+@Composable
+private fun TarjetaServicio(s: Servicio, elegida: Boolean, alElegir: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val e = ConnectTheme.espaciado
+    TarjetaElegible(elegida, alElegir, Modifier) {
+        Column(Modifier.padding(e.l), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(s.nombre, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                s.precio?.let {
+                    Text("${precioTexto(it)} ${s.moneda.name}", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = CIFRAS),
+                        fontWeight = FontWeight.Bold)
+                }
+            }
+            s.descripcion?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
+            if (!s.verificado && s.precio != null) PorConfirmar()
+        }
+    }
+}
+
+@Composable
+private fun PorConfirmar() {
+    Etiqueta("Por confirmar con ETECSA", ConnectTheme.estado.avisoFondo, ConnectTheme.estado.aviso, Iconos.Info)
+}
+
+/** Paso a paso de «Contratar». Ningún camino compra sin que la persona confirme en el menú de ETECSA. */
+@Composable
+private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, alCerrar: () -> Unit) {
+    val contexto = LocalContext.current
+    val precio = cosa.precio?.let { "${precioTexto(it)} CUP" + if (cosa.precioPorConfirmar) " (por confirmar)" else "" }
+    fun marcar(codigo: String) {
+        // ACTION_DIAL: abre el marcador con el código escrito; la persona pulsa llamar (y elige la SIM si se lo pide).
+        contexto.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(codigo))))
+        alCerrar()
+    }
+    when (paso) {
+        is PasoCompra.Menu133 -> AlertDialog(onDismissRequest = alCerrar,
+            title = { Text("Contratar ${cosa.nombre}") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ARVIKO abrirá el menú oficial ${paso.codigoMenu} para la SIM $ranura.")
+                Text("Busca «${paso.buscar}» en el menú. ETECSA te pedirá confirmar antes de cobrar.")
+                precio?.let { Text("Precio: $it", fontWeight = FontWeight.SemiBold) }
+            } },
+            confirmButton = { Button(onClick = { marcar(paso.codigoMenu) }) { Text("Abrir ${paso.codigoMenu}") } },
+            dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } })
+        is PasoCompra.Resumen -> AlertDialog(onDismissRequest = alCerrar,
+            title = { Text("Revisa antes de contratar") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(cosa.nombre, style = MaterialTheme.typography.titleMedium)
+                precio?.let { Text("Precio: $it") }
+                Text("SIM $ranura")
+                Text("Una compra no se puede deshacer. Después ETECSA te pedirá confirmar.", color = ConnectTheme.estado.aviso)
+            } },
+            confirmButton = { Button(onClick = { marcar(paso.codigo) }) { Text("Ir a confirmar") } },
+            dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } })
+        is PasoCompra.CanalExterno -> AlertDialog(onDismissRequest = alCerrar,
+            title = { Text(cosa.nombre) },
+            text = { Text("Este plan no se compra con saldo: se compra en ${paso.canal.texto()}.") },
+            confirmButton = { TextButton(onClick = alCerrar) { Text("Entendido") } })
     }
 }
