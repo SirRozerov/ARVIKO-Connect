@@ -115,9 +115,13 @@ object CopiaSeguridad {
     /** Borra todo lo de ARVIKO en este teléfono (no toca nada de ETECSA). */
     fun borrarTodo(c: Context) {
         BaseConnect.de(c).clearAllTables()
-        listOf("avisos", "favoritos", "sesion_nauta", "sesion_nauta_directa", "apariencia").forEach {
+        org.arviko.connect.nauta.AvisoNauta.cancelar(c)
+        listOf("avisos", "favoritos", "sesion_nauta", "sesion_nauta_directa", "apariencia", "nauta_ui", "inicio",
+            UltimosNumeros.ARCHIVO).forEach {
             c.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply()
         }
+        org.arviko.connect.telefonia.RegistroTecnico.iniciar(c)
+        org.arviko.connect.telefonia.RegistroTecnico.borrar()
         runCatching { androidx.core.content.pm.ShortcutManagerCompat.removeAllDynamicShortcuts(c) }
         ContadorSesion.terminar(c)
     }

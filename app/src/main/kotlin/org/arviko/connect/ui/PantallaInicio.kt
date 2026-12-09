@@ -1,5 +1,8 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.mutableIntStateOf
+import org.arviko.connect.datos.UltimosNumeros
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.selection.selectableGroup
@@ -752,11 +755,15 @@ private fun Seccion(titulo: String, icono: ImageVector, modifier: Modifier = Mod
 private fun Llamadas(llamar: (String) -> Unit) {
     val contexto = LocalContext.current
     var prefijo by remember { mutableStateOf("") }
+    // Se relee al anotar o quitar un número.
+    var version by remember { mutableIntStateOf(0) }
+    fun tipoDe(p: String) = if (p == "*99") UltimosNumeros.Tipo.COBRO_REVERTIDO else UltimosNumeros.Tipo.OCULTO
+    fun llamarA(p: String, n: String) { UltimosNumeros.anotar(contexto, tipoDe(p), n); version++; llamar(p + n) }
     val elegir = rememberElegirContacto { k ->
         if (k == null) return@rememberElegirContacto // cancelado: no se hace nada
         val n = numeroParaLlamar(k.numero)
         if (n == null) android.widget.Toast.makeText(contexto, "Ese contacto no tiene un número que se pueda usar.", android.widget.Toast.LENGTH_LONG).show()
-        else llamar(prefijo + n)
+        else llamarA(prefijo, n)
     }
     Column {
         FilaLlamada("Llamar", "Abre el teléfono para marcar", Iconos.Llamar) {
@@ -764,9 +771,40 @@ private fun Llamadas(llamar: (String) -> Unit) {
                 "Este teléfono no tiene marcador.")
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        FilaLlamada("Llamar a cobro revertido", "Paga quien recibe la llamada. Elige el contacto", Iconos.Asterisco) { prefijo = "*99"; elegir() }
+        FilaLlamada("Llamar a cobro revertido (*99)", "Paga quien recibe la llamada. Elige el contacto", Iconos.Asterisco) { prefijo = "*99"; elegir() }
+        UltimosChips(remember(version) { UltimosNumeros.lista(contexto, UltimosNumeros.Tipo.COBRO_REVERTIDO) }, "*99",
+            { llamarA("*99", it) }, { UltimosNumeros.quitar(contexto, UltimosNumeros.Tipo.COBRO_REVERTIDO, it); version++ })
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        FilaLlamada("Llamada con número oculto", "No ven tu número. Elige el contacto", Iconos.Oculto) { prefijo = "#31#"; elegir() }
+        FilaLlamada("Llamar con número oculto (#31#)", "No ven tu número. Elige el contacto", Iconos.Oculto) { prefijo = "#31#"; elegir() }
+        UltimosChips(remember(version) { UltimosNumeros.lista(contexto, UltimosNumeros.Tipo.OCULTO) }, "#31#",
+            { llamarA("#31#", it) }, { UltimosNumeros.quitar(contexto, UltimosNumeros.Tipo.OCULTO, it); version++ })
+    }
+}
+
+/** Últimos números usados: tocar llama otra vez; mantener pulsado lo quita de la lista. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun UltimosChips(numeros: List<String>, prefijo: String, usar: (String) -> Unit, quitar: (String) -> Unit) {
+    if (numeros.isEmpty()) return
+    var quitando by remember { mutableStateOf<String?>(null) }
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        numeros.forEach { n ->
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.heightIn(min = 48.dp).clip(CircleShape)
+                    .combinedClickable(onClickLabel = if (prefijo == "transferencia") "Usar este número" else "Llamar", onLongClickLabel = "Quitar de la lista", onLongClick = { quitando = n }) { usar(n) }) {
+                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                    Text(numeroOculto(n), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = CIFRAS),
+                        modifier = Modifier.semantics { contentDescription = (if (prefijo == "transferencia") "Número" else "Llamar con $prefijo al número") + " que termina en ${n.takeLast(2)}" })
+                }
+            }
+        }
+    }
+    quitando?.let { n ->
+        AlertDialog(onDismissRequest = { quitando = null }, title = { Text("¿Quitar ${numeroOculto(n)}?") },
+            text = { Text("Solo se quita de esta lista de ARVIKO.") },
+            confirmButton = { TextButton(onClick = { quitar(n); quitando = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Quitar") } },
+            dismissButton = { TextButton(onClick = { quitando = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
     }
 }
 
@@ -832,6 +870,16 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                 }
                 TextButton(onClick = { gestionando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
             }
+        }
+        // Últimos números a los que transferiste (además de los frecuentes con nombre).
+        var versionUltimos by remember { mutableIntStateOf(0) }
+        val ultimos = remember(versionUltimos, frecuentes) {
+            UltimosNumeros.lista(contexto, UltimosNumeros.Tipo.TRANSFERENCIA).filter { n -> frecuentes.none { it.numero == n } }
+        }
+        if (ultimos.isNotEmpty()) {
+            Text("Últimos", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+            UltimosChips(ultimos, "transferencia", { numero = it },
+                { UltimosNumeros.quitar(contexto, UltimosNumeros.Tipo.TRANSFERENCIA, it); versionUltimos++ })
         }
         // Compacto: destinatario en una fila; monto y PIN lado a lado; un solo botón.
         OutlinedTextField(numero, { numero = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' }.take(16) },
@@ -923,6 +971,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
             if (guardarFrecuente) alcance.launch { agenda.anotar(destino, alias) }
             val clave = pin.toCharArray(); pin = ""; resumen = null
             val no = telefonia?.transferir(destino, cup, clave) ?: "La línea no está lista. Prueba otra vez."
+            if (no == null) UltimosNumeros.anotar(contexto, UltimosNumeros.Tipo.TRANSFERENCIA, destino)
             if (no != null) android.widget.Toast.makeText(contexto, no, android.widget.Toast.LENGTH_LONG).show()
         }
         "recargar" -> HojaResumen(
