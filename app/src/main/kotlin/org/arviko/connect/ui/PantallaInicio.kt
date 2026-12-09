@@ -159,7 +159,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     androidx.lifecycle.compose.LifecycleResumeEffect(t) {
         t?.alVolver(codigos[idDe(TipoConsulta.SALDO)]?.codigo,
             contextoInicio.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-        onPauseOrDispose { }
+        onPauseOrDispose { t?.alSalir() }
     }
     // Un atajo del icono: se atiende una vez.
     LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }

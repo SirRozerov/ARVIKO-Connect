@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class DobleEnvioTest {
     private val app get() = RuntimeEnvironment.getApplication()
-    @org.junit.Before fun limpio() { org.arviko.connect.telefonia.RegistroTecnico.olvidarUssd() }
+    @org.junit.Before fun limpio() { org.arviko.connect.telefonia.RegistroTecnico.olvidarUssd(); org.arviko.connect.telefonia.compraAbiertaHasta = 0L }
 
     private fun nueva() = Telefonia(app, org.arviko.connect.datos.RepositorioConsultas.de(app), CoroutineScope(Dispatchers.Unconfined))
 
@@ -55,9 +55,20 @@ class DobleEnvioTest {
         assertNull(nueva().comprar("voz-40", "Voz 40 min", 4000, "*133*2*1#", t0))
         // La hora del teléfono salta 2 horas, pero en tiempo real no han pasado 30 s.
         assertEquals("Espera 30 segundos entre una compra y otra.", nueva().comprar("voz-40", "Voz 40 min", 4000, "*133*2*1#", t0 + 7_200_000))
-        // Pasados 30 s reales sí deja.
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(31))
+        // Pasado el minuto de la ventana de ETECSA (tiempo real) sí deja.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(61))
         org.arviko.connect.telefonia.compraAbiertaHasta = 0L
         assertNull(nueva().comprar("voz-40", "Voz 40 min", 4000, "*133*2*1#", t0 + 7_200_000))
+    }
+
+    @Test fun ningunaOperacionMientrasLaVentanaDeEtecsaSigueAbierta() {
+        val t0 = 1_000_000_000_000L
+        assertNull(nueva().comprar("voz-40", "Voz 40 min", 4000, "*133*2*1#", t0))
+        // Android cierra ARVIKO (lo de memoria se pierde) y se intenta otra operación de otro tipo.
+        org.arviko.connect.telefonia.compraAbiertaHasta = 0L
+        val otra = nueva()
+        assertNotNull(otra.adelantarSaldo(25, t0 + 35_000))
+        assertNotNull(otra.transferir("51234567", 25, "4821".toCharArray(), t0 + 35_000))
+        assertEquals(true, otra.ventanaAbierta(t0 + 35_000))
     }
 }

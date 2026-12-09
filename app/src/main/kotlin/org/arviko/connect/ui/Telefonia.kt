@@ -180,14 +180,25 @@ class Telefonia internal constructor(
     }.getOrDefault(-1)
 
     /** ¿Hubo una operación [clave] hace menos de 30 s? Por el reloj o, en el mismo encendido, por el tiempo real. */
-    private fun bloqueado(clave: String, ahora: Long): Boolean {
+    private fun bloqueado(clave: String, ahora: Long, duracion: Long = 30_000): Boolean {
         val antes = bloqueos.getLong(clave, 0L)
         if (antes == 0L) return false
-        if (reciente(ahora, antes)) return true
+        if (antes != 0L && ahora - antes in -600_000 until duracion) return true
         val mismoEncendido = bloqueos.getInt("${clave}_encendido", -2) == encendido()
         val desde = android.os.SystemClock.elapsedRealtime() - bloqueos.getLong("${clave}_arranque", Long.MIN_VALUE / 2)
-        return mismoEncendido && desde in 0 until 30_000
+        return mismoEncendido && desde in 0 until duracion
     }
+
+    /**
+     * Ventana de ETECSA abierta: tras CUALQUIER operación de dinero (compra, transferencia, recarga o
+     * adelanto) ETECSA puede seguir esperando respuesta durante 60 s. Mientras tanto no se abre otra
+     * operación ni se consulta nada. Se guarda en disco: sobrevive si Android cierra ARVIKO.
+     */
+    private fun abrirVentana(ahora: Long) = marcarBloqueo("ventana", ahora)
+    fun ventanaAbierta(ahora: Long = System.currentTimeMillis()): Boolean =
+        bloqueado("ventana", ahora, VENTANA_ETECSA_MS) || org.arviko.connect.telefonia.compraAbierta()
+    private val VENTANA_ETECSA_MS = 60_000L
+    private val textoVentana = "ETECSA puede tener abierta la ventana de la operación anterior. Ciérrala y espera un minuto antes de hacer otra."
 
     /**
      * Envía la transferencia por la SIM elegida. El PIN solo vive en [pin] y se borra al terminar:
@@ -203,12 +214,14 @@ class Telefonia internal constructor(
             transfiriendo -> "Ya hay una transferencia en marcha."
             enCurso != null -> "Espera a que termine la consulta en curso y vuelve a tocar «Transferir»."
             bloqueado("transferencia", ahora) -> "Espera 30 segundos entre una transferencia y otra."
+            ventanaAbierta(ahora) -> textoVentana
             org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
             else -> null
         }
         if (motivo != null || codigo == null) return motivo
         ultimaTransferenciaMs = ahora
         refrescarDesde = ahora
+        abrirVentana(ahora)
         val subId = sim?.subId ?: -1
         val oculto = numeroOculto(numero)
         // Por la ventana del sistema (como las compras): tel:*234*1*NUMERO*PIN*MONTO# con la SIM elegida;
@@ -253,9 +266,10 @@ class Telefonia internal constructor(
     fun recargar(codigo: CharArray, ahora: Long = System.currentTimeMillis()): Boolean {
         val ussd = codigoRecarga(codigo)
         codigo.fill('0')
-        if (ussd == null || transfiriendo || bloqueado("transferencia", ahora)) return false
+        if (ussd == null || transfiriendo || bloqueado("transferencia", ahora) || ventanaAbierta(ahora)) return false
         ultimaTransferenciaMs = ahora
         refrescarDesde = ahora
+        abrirVentana(ahora)
         transfiriendo = true; mascota = EstadoMascota.CARGANDO
         val subId = sim?.subId ?: -1
         alcance.launch {
@@ -297,12 +311,14 @@ class Telefonia internal constructor(
             enCurso != null -> "Espera a que termine la consulta en curso y vuelve a tocar «Comprar»."
             transfiriendo -> "Hay una transferencia en marcha. Termínala primero."
             bloqueado("compra", ahora) -> "Espera 30 segundos entre una compra y otra."
+            ventanaAbierta(ahora) -> textoVentana
             org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
             else -> null
         }
         if (motivo != null) return motivo
         ultimaCompraMs = ahora
         refrescarDesde = ahora
+        abrirVentana(ahora)
         val subId = sim?.subId
         org.arviko.connect.telefonia.marcarCompra(contexto, codigo, subId)
         alcance.launch {
@@ -327,15 +343,30 @@ class Telefonia internal constructor(
      * hay permiso y no toca esperar. Nunca reintenta una operación: solo consulta.
      */
     fun alVolver(codigoSaldo: String?, permiso: Boolean, ahora: Long = System.currentTimeMillis()): Boolean {
+        enPrimerPlano = true
         val desde = refrescarDesde
         if (desde == 0L || codigoSaldo == null) return false
-        if (ahora - desde > 30 * 60_000L || ahora < desde) { refrescarDesde = 0L; return false }
-        if (!permiso || ahora - desde < 20_000 || enCurso != null || transfiriendo ||
-            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 || org.arviko.connect.telefonia.compraAbierta()) return false
+        if (ahora - desde > 30 * 60_000L || ahora < desde - 600_000) { refrescarDesde = 0L; return false }
+        if (!permiso) return false
+        if (ahora - desde < 20_000 || enCurso != null || transfiriendo || ventanaAbierta(ahora) ||
+            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0) {
+            // Aún no: se vuelve a mirar en 10 s mientras ARVIKO siga a la vista (una sola espera a la vez).
+            if (reintentoVolver?.isActive != true) reintentoVolver = alcance.launch {
+                kotlinx.coroutines.delay(10_000)
+                if (enPrimerPlano) alVolver(codigoSaldo, permiso)
+            }
+            return false
+        }
         refrescarDesde = 0L
         consultar(TipoConsulta.SALDO, codigoSaldo)
         return true
     }
+
+    private var enPrimerPlano = false
+    private var reintentoVolver: kotlinx.coroutines.Job? = null
+
+    /** ARVIKO deja de estar a la vista: no se consulta nada en segundo plano. */
+    fun alSalir() { enPrimerPlano = false; reintentoVolver?.cancel(); reintentoVolver = null }
 
     /* ---------- Adelanta Saldo (mejora 11) ---------- */
 
@@ -354,12 +385,14 @@ class Telefonia internal constructor(
             enCurso != null -> "Espera a que termine la consulta en curso."
             transfiriendo -> "Hay una transferencia en marcha. Termínala primero."
             bloqueado("adelanto", ahora) -> "Espera 30 segundos antes de pedir otro adelanto."
+            ventanaAbierta(ahora) -> textoVentana
             org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
             else -> null
         }
         if (motivo != null) return motivo
         ultimoAdelantoMs = ahora
         refrescarDesde = ahora
+        abrirVentana(ahora)
         org.arviko.connect.telefonia.marcarCompra(contexto, codigo, sim?.subId, "adelanto")
         return null
     }
