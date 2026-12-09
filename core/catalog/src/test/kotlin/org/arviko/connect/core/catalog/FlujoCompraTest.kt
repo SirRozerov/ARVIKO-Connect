@@ -9,8 +9,8 @@ class FlujoCompraTest {
     private val todo = catalogo.planes.map { it.contratable() } + catalogo.servicios.map { it.contratable() }
 
     @Test
-    fun `sin codigos comprobados todo lo de saldo va al menu 133`() {
-        todo.filter { Canal.USSD_133 in it.canales }.forEach {
+    fun `sin codigo encadenado lo de saldo va al menu 133 con guia`() {
+        todo.filter { Canal.USSD_133 in it.canales && it.codigoDirecto == null }.forEach {
             val paso = FlujoCompra.primerPaso(it) as PasoCompra.Menu133
             assertEquals("*133#", paso.codigoMenu, it.id)
             assertEquals(it.ruta133, paso.ruta, it.id)
@@ -18,20 +18,32 @@ class FlujoCompraTest {
     }
 
     @Test
-    fun `ningun codigo directo viene inventado`() {
-        assertTrue(todo.all { it.codigoDirecto == null }, "los códigos directos se añaden solo tras comprobarlos en un móvil")
+    fun `los codigos encadenados son el camino del menu sin la confirmacion`() {
+        todo.mapNotNull { c -> c.codigoDirecto?.let { c to it } }.forEach { (c, d) ->
+            assertEquals("*133*" + c.ruta133!!.joinToString("*") + "#", d.codigo, c.id)
+        }
+        assertEquals("*133*1*4*4#", todo.first { it.id == "comb-360" }.codigoDirecto!!.codigo)
+        assertTrue(catalogo.servicios.all { it.codigoDirecto == null }, "Plan Amigo y tarifa por consumo: solo guía")
+        assertTrue(ValidadorCatalogo.validar(catalogo).isEmpty(), ValidadorCatalogo.validar(catalogo).toString())
     }
 
     @Test
-    fun `un codigo sin comprobar no se usa`() {
+    fun `un codigo con la confirmacion pegada no pasa el validador`() {
+        val p = catalogo.planes.first { it.id == "comb-360" }
+        val malo = catalogo.copy(planes = listOf(p.copy(codigoDirecto = CodigoDirecto("*133*1*4*4*1#"))))
+        assertTrue(ValidadorCatalogo.validar(malo).any { "sin confirmar" in it })
+    }
+
+    @Test
+    fun `un codigo sin comprobar va al resumen con aviso`() {
         val plan = todo.first { Canal.USSD_133 in it.canales }.copy(codigoDirecto = CodigoDirecto("*133*1#", verificadoCampo = false))
-        assertTrue(FlujoCompra.primerPaso(plan) is PasoCompra.Menu133)
+        assertEquals(PasoCompra.Resumen("*133*1#", comprobado = false, guia = (FlujoCompra.primerPaso(plan) as PasoCompra.Resumen).guia), FlujoCompra.primerPaso(plan))
     }
 
     @Test
     fun `un codigo comprobado pasa siempre por el resumen`() {
         val plan = todo.first { Canal.USSD_133 in it.canales }.copy(codigoDirecto = CodigoDirecto("*133*1#", verificadoCampo = true))
-        assertEquals(PasoCompra.Resumen("*133*1#"), FlujoCompra.primerPaso(plan))
+        assertEquals("*133*1#", (FlujoCompra.primerPaso(plan) as PasoCompra.Resumen).codigo)
     }
 
     @Test
@@ -59,13 +71,18 @@ class FlujoCompraTest {
     @Test
     fun `rutas vistas en el menu 133 del 9 de diciembre`() {
         val p = todo.associateBy { it.id }
-        fun ruta(id: String) = (FlujoCompra.primerPaso(p.getValue(id)) as PasoCompra.Menu133)
+        fun ruta(id: String) = when (val paso = FlujoCompra.primerPaso(p.getValue(id))) {
+            is PasoCompra.Resumen -> paso.guia!!
+            else -> paso as PasoCompra.Menu133
+        }
         assertEquals("Pulsa 1 → 4 → 2 y luego 1 para confirmar", ruta("comb-120").pasos)
         assertEquals(listOf(1, 3), ruta("datos-diaria-25").ruta)
         assertEquals("¿Desea comprar un Plan Diario de 200 MB x 25.00? Marque 1 para confirmar.", ruta("datos-diaria-25").confirmacion)
         assertEquals(listOf(3, 5), ruta("voz-40").ruta)
         assertEquals(listOf(2, 4), ruta("sms-120").ruta)
-        assertEquals(listOf(4, 3), ruta("amigo-consultar").ruta)
+        assertEquals("Pulsa 4 → 3", ruta("amigo-consultar").pasos)
+        // Probado en un móvil (9 dic): lleva directo a «Marque 1 para confirmar».
+        assertEquals(PasoCompra.Resumen("*133*1*3#", comprobado = true, guia = ruta("datos-diaria-25")), FlujoCompra.primerPaso(p.getValue("datos-diaria-25")))
         assertEquals(250.0, p.getValue("voz-40").precio)
         // Lo que no sale en el menú no se manda al *133#.
         listOf("voz-80", "voz-120", "sms-200").forEach { assertTrue(Canal.USSD_133 !in p.getValue(it).canales, it) }

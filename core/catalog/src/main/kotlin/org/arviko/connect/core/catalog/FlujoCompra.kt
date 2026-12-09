@@ -1,7 +1,10 @@
 package org.arviko.connect.core.catalog
 
 /**
- * Cómo se contrata un plan o servicio (decisión de Roz, 9 dic 2026: «directo, con doble confirmación»).
+ * Cómo se contrata un plan o servicio (decisión de Roz, 9 dic 2026: «toco comprar y ETECSA me pide marcar 1»).
+ *
+ * - Con código encadenado (el camino del menú, p. ej. *133*1*4*4#, SIN la tecla de confirmar): resumen de
+ *   ARVIKO → la persona toca «Comprar» → se marca el código y ETECSA pregunta «Marque 1 para confirmar».
  *
  * - Sin código directo comprobado en un móvil: primero el resumen de ARVIKO; al aceptarlo se abre el menú
  *   oficial *133# y ARVIKO dice qué teclas pulsar («1 → 4 → 2, luego 1 para confirmar»).
@@ -14,13 +17,14 @@ package org.arviko.connect.core.catalog
 sealed interface PasoCompra {
     /** [ruta]: teclas en el menú (null si no se conoce: entonces se busca por [buscar]). */
     data class Menu133(val codigoMenu: String, val buscar: String, val ruta: List<Int>? = null,
-        val rutaDeducida: Boolean = false, val confirmacion: String? = null) : PasoCompra {
+        val rutaDeducida: Boolean = false, val confirmacion: String? = null, val esCompra: Boolean = true) : PasoCompra {
         /** «Pulsa 1 → 4 → 2 y luego 1 para confirmar». */
         val pasos: String? get() = ruta?.let { r ->
-            "Pulsa " + r.joinToString(" → ") + if (confirmacion != null || r.size > 1) " y luego 1 para confirmar" else ""
+            "Pulsa " + r.joinToString(" → ") + if (esCompra) " y luego 1 para confirmar" else ""
         }
     }
-    data class Resumen(val codigo: String) : PasoCompra
+    /** [comprobado] false: el código aún no se ha probado en un móvil; se avisa de comprobar que ETECSA pide confirmar. */
+    data class Resumen(val codigo: String, val comprobado: Boolean = true, val guia: Menu133? = null) : PasoCompra
     data class CanalExterno(val canal: Canal) : PasoCompra
 }
 
@@ -46,9 +50,11 @@ object FlujoCompra {
 
     fun primerPaso(c: Contratable): PasoCompra {
         val directo = c.codigoDirecto
+        val menu = PasoCompra.Menu133(MENU_133, c.textoEtecsa ?: c.nombre, c.ruta133, c.rutaDeducida, c.confirmacion,
+            esCompra = c.precio != null && !c.id.endsWith("-consultar"))
         return when {
-            Canal.USSD_133 in c.canales && directo != null && directo.verificadoCampo -> PasoCompra.Resumen(directo.codigo)
-            Canal.USSD_133 in c.canales -> PasoCompra.Menu133(MENU_133, c.textoEtecsa ?: c.nombre, c.ruta133, c.rutaDeducida, c.confirmacion)
+            Canal.USSD_133 in c.canales && directo != null -> PasoCompra.Resumen(directo.codigo, directo.verificadoCampo, menu)
+            Canal.USSD_133 in c.canales -> menu
             else -> PasoCompra.CanalExterno(c.canales.first())
         }
     }

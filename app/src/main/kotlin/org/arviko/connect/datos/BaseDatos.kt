@@ -5,6 +5,7 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -127,22 +128,42 @@ interface DestinatariosDao {
     suspend fun borrar(numero: String)
 }
 
+/** Compra lanzada desde ARVIKO (para el registro de gastos). Se apunta al enviarla: ETECSA confirma en su menú. */
+@Entity(tableName = "compras")
+data class CompraApuntada(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val subId: Int,
+    val productoId: String,
+    val nombre: String,
+    val centimos: Long,
+    val fechaMs: Long,
+)
+
+@Dao
+interface ComprasDao {
+    @Insert suspend fun apuntar(c: CompraApuntada): Long
+
+    @Query("SELECT * FROM compras WHERE subId = :subId ORDER BY fechaMs DESC")
+    fun todas(subId: Int): Flow<List<CompraApuntada>>
+}
+
 class Conversores {
     @TypeConverter fun deTipo(t: TipoCuenta) = t.name
     @TypeConverter fun aTipo(s: String) = TipoCuenta.valueOf(s)
 }
 
 @Database(
-    entities = [CuentaNauta::class, MiNautaHogar::class, ConsultaGuardada::class, RecargaApuntada::class, Destinatario::class],
-    version = 3,
+    entities = [CuentaNauta::class, MiNautaHogar::class, ConsultaGuardada::class, RecargaApuntada::class, Destinatario::class, CompraApuntada::class],
+    version = 4,
     exportSchema = true,
-    autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2), androidx.room.AutoMigration(from = 2, to = 3)],
+    autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2), androidx.room.AutoMigration(from = 2, to = 3), androidx.room.AutoMigration(from = 3, to = 4)],
 )
 @TypeConverters(Conversores::class)
 abstract class BaseConnect : RoomDatabase() {
     abstract fun cuentas(): CuentasDao
     abstract fun consultas(): ConsultasDao
     abstract fun destinatarios(): DestinatariosDao
+    abstract fun compras(): ComprasDao
 
     companion object {
         @Volatile private var unica: BaseConnect? = null

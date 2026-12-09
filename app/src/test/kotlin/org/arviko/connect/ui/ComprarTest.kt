@@ -20,6 +20,15 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "es-w400dp-h880dp-xhdpi")
 class ComprarTest {
+    @Test fun planAmigoSoloGuiaPorElMenu() {
+        regla.setContent { ConnectApp(Pestana.COMPRAR, AjustesApariencia(reducirAnimaciones = true)) }
+        regla.onNodeWithText("Plan Amigo y más").performScrollTo().performClick()
+        regla.onNodeWithText("Consultar Plan Amigo").performClick()
+        regla.onNodeWithText("Contratar").performClick()
+        regla.onNodeWithText("Pulsa 4 → 3").assertIsDisplayed()
+        regla.onNodeWithText("Abrir *133#").assertIsDisplayed()
+    }
+
     @get:Rule val regla = createComposeRule()
 
     @Test fun elegirYContratarAbreElMenuOficialConConfirmacion() {
@@ -27,17 +36,16 @@ class ComprarTest {
         regla.onNodeWithText("Contratar").assertDoesNotExist()
         regla.onNodeWithText("Combinado 2 GB").performClick()
         regla.onNodeWithText("Contratar").assertIsDisplayed().performClick()
-        regla.onNodeWithText("Abrir *133#").assertIsDisplayed()
-        regla.onNodeWithText("Revisa la compra").assertIsDisplayed()
-        regla.onNodeWithText("Pulsa 1 → 4 → 2 y luego 1 para confirmar").assertIsDisplayed()
-        regla.onNodeWithText("ETECSA te pedirá confirmar", substring = true).assertIsDisplayed()
+        regla.onNodeWithText("¿Comprar Combinado 2 GB?").assertIsDisplayed()
+        regla.onNodeWithText("Marque 1 para confirmar", substring = true).assertIsDisplayed()
+        regla.onNodeWithText("Primera vez", substring = true).assertIsDisplayed()
         val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
-        java.io.File(dir, "comprar-resumen-ruta.png").outputStream().use {
+        java.io.File(dir, "comprar-un-toque.png").outputStream().use {
             regla.onNode(androidx.compose.ui.test.isDialog()).captureToImage().asAndroidBitmap()
                 .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         regla.onNodeWithText("Cancelar").performClick()
-        regla.onNodeWithText("Abrir *133#").assertDoesNotExist()
+        regla.onNodeWithText("¿Comprar Combinado 2 GB?").assertDoesNotExist()
     }
 
     @Test fun losDatosExtraIndicanSuCanal() {

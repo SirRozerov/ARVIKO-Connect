@@ -43,6 +43,11 @@ object ValidadorCatalogo {
             fecha(p.fuenteFecha, "Plan ${p.id}: fuente_fecha")?.let(::add)
             if (!p.verificado && p.notaVerificacion.isNullOrBlank()) add("Plan ${p.id}: sin verificar y sin nota")
             p.codigoDirecto?.let { directo(it, "Plan ${p.id}")?.let(::add) }
+            // Un código encadenado de compra es EXACTAMENTE el camino del menú: nunca la tecla de confirmar.
+            p.codigoDirecto?.takeIf { it.codigo.startsWith("*133") }?.let { d ->
+                val esperado = p.ruta133?.let { "*133*" + it.joinToString("*") + "#" }
+                if (d.codigo != esperado) add("Plan ${p.id}: codigo_directo debe ser el camino del menú sin confirmar ($esperado)")
+            }
         }
 
         duplicados(c.servicios.map { it.id } + c.planes.map { it.id }, "plan o servicio")?.let(::add)
@@ -53,6 +58,7 @@ object ValidadorCatalogo {
             fecha(s.fuenteFecha, "Servicio ${s.id}: fuente_fecha")?.let(::add)
             if (!s.verificado && s.notaVerificacion.isNullOrBlank()) add("Servicio ${s.id}: sin verificar y sin nota")
             s.codigoDirecto?.let { directo(it, "Servicio ${s.id}")?.let(::add) }
+            if (s.codigoDirecto != null) add("Servicio ${s.id}: los servicios solo se guían por el menú, sin código directo")
         }
 
         (c.planes.map { Triple("Plan ${it.id}", it.ruta133, it.canales) } + c.servicios.map { Triple("Servicio ${it.id}", it.ruta133, it.canales) })

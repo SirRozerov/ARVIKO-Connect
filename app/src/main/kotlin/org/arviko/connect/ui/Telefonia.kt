@@ -139,6 +139,27 @@ class Telefonia internal constructor(
 
     fun marcar(codigo: String) = abrirMarcador(contexto, codigo)
 
+    /** Momento de la última compra enviada: evita el doble toque (una compra cada 30 s). */
+    var ultimaCompraMs by mutableStateOf(0L); private set
+
+    /**
+     * Un toque = una compra: marca el código (ETECSA pedirá «Marque 1»), la apunta en el registro y,
+     * a los 20 s, consulta el saldo para enseñar cómo quedó. Sin reintentos.
+     */
+    fun comprar(productoId: String, nombre: String, centimos: Long, codigo: String, ahora: Long = System.currentTimeMillis()): Boolean {
+        if (ahora - ultimaCompraMs < 30_000) return false
+        ultimaCompraMs = ahora
+        val subId = sim?.subId
+        val directo = org.arviko.connect.telefonia.marcarCompra(contexto, codigo, subId)
+        alcance.launch {
+            org.arviko.connect.datos.BaseConnect.de(contexto).compras().apuntar(
+                org.arviko.connect.datos.CompraApuntada(subId = subId ?: -1, productoId = productoId, nombre = nombre, centimos = centimos, fechaMs = ahora))
+            val saldo = org.arviko.connect.core.catalog.CargadorCatalogo.incluido().codigos.firstOrNull { it.id == "saldo" }?.codigo
+            if (directo && saldo != null) { delay(20_000); consultar(TipoConsulta.SALDO, saldo) }
+        }
+        return true
+    }
+
     fun cerrarAviso() { resultado = null }
 
     @Composable fun ultimas(): State<List<ConsultaGuardada>> =

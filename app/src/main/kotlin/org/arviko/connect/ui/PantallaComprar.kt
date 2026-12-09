@@ -332,16 +332,45 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                 marcar(paso.codigoMenu)
             }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ${paso.codigoMenu}") } },
             dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
-        is PasoCompra.Resumen -> AlertDialog(onDismissRequest = alCerrar,
-            title = { Text("Revisa antes de contratar") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(cosa.nombre, style = MaterialTheme.typography.titleMedium)
-                precio?.let { Text("Precio: $it") }
-                Text("SIM $ranura")
-                Text("Una compra no se puede deshacer. Después ETECSA te pedirá confirmar.", color = ConnectTheme.estado.aviso)
-            } },
-            confirmButton = { Button(onClick = { marcar(paso.codigo) }) { Text("Ir a confirmar") } },
-            dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } })
+        is PasoCompra.Resumen -> {
+            val t = LocalTelefonia.current
+            var enviado by remember { mutableStateOf(false) }
+            AlertDialog(onDismissRequest = alCerrar,
+                icon = { Mascota(if (enviado) EstadoMascota.EXITO else EstadoMascota.CARGANDO, tamano = 56.dp) },
+                title = { Text(if (enviado) "Confirma en la ventana de ETECSA" else "¿Comprar ${cosa.nombre}?") },
+                text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!enviado) {
+                        Text(cosa.nombre, style = MaterialTheme.typography.titleMedium)
+                        precio?.let { Text("Precio: $it", fontWeight = FontWeight.SemiBold) }
+                        Text("Se cobra del saldo de la SIM $ranura.")
+                        Text("Al tocar «Comprar», ETECSA te preguntará «¿Desea comprar…? Marque 1 para confirmar». Escribe 1 y pulsa Enviar.")
+                        if (!paso.comprobado) Surface(color = ConnectTheme.estado.avisoFondo, shape = RoundedCornerShape(12.dp)) {
+                            Text("Primera vez: comprueba que ETECSA te pide confirmar. Si no aparece esa pregunta, cancela y avísanos.",
+                                color = ConnectTheme.estado.aviso, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+                        }
+                        Text("La compra no se puede deshacer.", color = ConnectTheme.estado.aviso, style = MaterialTheme.typography.bodySmall)
+                        if (info.isNotEmpty()) {
+                            Text("Bueno saber", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            info.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                        }
+                    } else {
+                        Text("Escribe 1 y pulsa Enviar en la ventana de ETECSA. Si cancelas allí, no se cobra nada.")
+                        Text("En unos segundos ARVIKO consulta tu saldo para que veas cómo quedó.", style = MaterialTheme.typography.bodySmall)
+                        paso.guia?.pasos?.let { Text("Si no se abrió la pregunta: marca *133# y $it.".replace("y Pulsa", "pulsa"),
+                            style = MaterialTheme.typography.bodySmall) }
+                    }
+                } },
+                confirmButton = {
+                    if (!enviado) Button(onClick = {
+                        val ok = t?.comprar(cosa.id, cosa.nombre, ((cosa.precio ?: 0.0) * 100).toLong(), paso.codigo)
+                            ?: run { marcar(paso.codigo); false }
+                        if (ok) enviado = true
+                        else android.widget.Toast.makeText(contexto, "Espera un momento antes de otra compra.", android.widget.Toast.LENGTH_SHORT).show()
+                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
+                    else Button(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
+                },
+                dismissButton = { if (!enviado) TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+        }
         is PasoCompra.CanalExterno -> AlertDialog(onDismissRequest = alCerrar,
             title = { Text(cosa.nombre) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -80,3 +80,31 @@ class MotorUssd(private val contexto: Context) {
 fun abrirMarcador(c: Context, codigo: String) {
     c.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(codigo))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
+
+/**
+ * Marca un código de compra (camino del menú *133#, sin la tecla de confirmar) con la SIM elegida.
+ * ETECSA responde con su «Marque 1 para confirmar» en la ventana del sistema: la persona confirma allí.
+ * Sin permiso de llamadas o si falla, abre el marcador con el código escrito. Devuelve true si se marcó directo.
+ */
+fun marcarCompra(c: Context, codigo: String, subId: Int?): Boolean {
+    val uri = Uri.fromParts("tel", codigo, null)
+    if (c.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        val ok = runCatching {
+            val tm = c.getSystemService(android.telecom.TelecomManager::class.java)
+            val extras = android.os.Bundle()
+            cuentaDeSim(c, subId)?.let { extras.putParcelable(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+            tm.placeCall(uri, extras)
+        }.isSuccess
+        if (ok) return true
+    }
+    abrirMarcador(c, codigo)
+    return false
+}
+
+private fun cuentaDeSim(c: Context, subId: Int?): android.telecom.PhoneAccountHandle? = runCatching {
+    if (subId == null || subId < 0 || android.os.Build.VERSION.SDK_INT < 30) return null
+    val tm = c.getSystemService(android.telecom.TelecomManager::class.java)
+    val tel = c.getSystemService(android.telephony.TelephonyManager::class.java)
+    @Suppress("MissingPermission")
+    tm.callCapablePhoneAccounts.firstOrNull { tel.getSubscriptionId(it) == subId }
+}.getOrNull()
