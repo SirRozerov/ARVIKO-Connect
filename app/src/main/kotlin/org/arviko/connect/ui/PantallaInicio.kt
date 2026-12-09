@@ -642,7 +642,7 @@ private fun TituloHoja(titulo: String, icono: ImageVector) {
 }
 
 
-private fun venceDe(tipo: TipoConsulta, c: ConsultaGuardada?): LocalDate? = principalDe(tipo, c?.respuesta)?.vence
+private fun venceDe(tipo: TipoConsulta, c: ConsultaGuardada?): LocalDate? = principalDe(tipo, c?.respuesta, c?.fechaMs)?.vence
 
 @Composable
 private fun Indicador(titulo: String, valor: Cantidad?, consulta: ConsultaGuardada?, ahora: Long, vence: LocalDate?, modifier: Modifier,

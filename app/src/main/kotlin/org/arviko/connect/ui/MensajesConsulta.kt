@@ -56,12 +56,20 @@ internal fun Cantidad.texto(): String = when (this) {
 }
 
 /** Lo que ARVIKO entiende de una respuesta (lista vacía si nada). */
-internal fun saldosDe(tipo: TipoConsulta, respuesta: String?): List<Saldo> =
-    respuesta?.let { (ParserUssd.parsear(tipo, it) as? ResultadoParseo.Interpretado)?.saldos }.orEmpty()
+/**
+ * [fechaMs]: cuándo respondió ETECSA. «Válidos 23 días» cuenta desde ESE día, no desde hoy: si no, al
+ * releer una respuesta guardada la fecha de vencimiento se correría un día cada día (mejora 3).
+ */
+internal fun saldosDe(tipo: TipoConsulta, respuesta: String?, fechaMs: Long? = null): List<Saldo> =
+    respuesta?.let {
+        val dia = fechaMs?.let { ms -> java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
+            ?: java.time.LocalDate.now()
+        (ParserUssd.parsear(tipo, it, dia) as? ResultadoParseo.Interpretado)?.saldos
+    }.orEmpty()
 
 /** El valor principal de una consulta (el saldo principal en *222#, lo primero en las demás). */
-internal fun principalDe(tipo: TipoConsulta, respuesta: String?): Saldo? {
-    val s = saldosDe(tipo, respuesta)
+internal fun principalDe(tipo: TipoConsulta, respuesta: String?, fechaMs: Long? = null): Saldo? {
+    val s = saldosDe(tipo, respuesta, fechaMs)
     return if (tipo == TipoConsulta.SALDO) s.firstOrNull { it.tipo == TipoSaldo.PRINCIPAL } ?: s.firstOrNull() else s.firstOrNull()
 }
 
@@ -74,10 +82,10 @@ internal fun recursoDe(tipo: TipoConsulta, saldo222: ConsultaGuardada?, detalle:
         TipoConsulta.DATOS -> TipoSaldo.DATOS
         TipoConsulta.VOZ -> TipoSaldo.VOZ
         TipoConsulta.SMS -> TipoSaldo.SMS
-        else -> return principalDe(tipo, detalle?.respuesta) to detalle
+        else -> return principalDe(tipo, detalle?.respuesta, detalle?.fechaMs) to detalle
     }
     val de222 = saldosDe(TipoConsulta.SALDO, saldo222?.respuesta).firstOrNull { it.tipo == tipoSaldo }?.copy(vence = null)
-    val delDetalle = principalDe(tipo, detalle?.respuesta)
+    val delDetalle = principalDe(tipo, detalle?.respuesta, detalle?.fechaMs)
     return when {
         de222 != null && (detalle == null || delDetalle == null || saldo222!!.fechaMs >= detalle.fechaMs) -> de222 to saldo222
         delDetalle != null -> delDetalle to detalle

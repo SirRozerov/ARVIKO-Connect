@@ -53,13 +53,13 @@ class WidgetSaldo : AppWidgetProvider() {
         }
 
         /** «Datos: 2 GB · vence 13 nov» (vacío si nunca se consultó). */
-        fun lineaDatos(datos: String?): String {
-            val p = principalDe(TipoConsulta.DATOS, datos) ?: return if (datos != null) "Datos: sin plan" else ""
+        fun lineaDatos(datos: String?, fechaMs: Long? = null): String {
+            val p = principalDe(TipoConsulta.DATOS, datos, fechaMs) ?: return if (datos != null) "Datos: sin plan" else ""
             return "Datos: " + p.cantidad.texto() + (p.vence?.let { " · vence ${FECHA_CORTA.format(it)}" } ?: "")
         }
 
         fun datos(saldo: String?, bono: String?, estado: EstadoRecarga?, ultimaMs: Long?, zona: ZoneId = ZoneId.systemDefault(),
-            datosPlan: String? = null) = DatosWidget(
+            datosPlan: String? = null, datosPlanMs: Long? = null) = DatosWidget(
             saldo = principalDe(TipoConsulta.SALDO, saldo)?.cantidad?.texto() ?: "—",
             bono = principalDe(TipoConsulta.BONO, bono)?.cantidad?.texto() ?: "—",
             recarga = when (estado) {
@@ -69,7 +69,7 @@ class WidgetSaldo : AppWidgetProvider() {
                 null -> "Abre ARVIKO para consultar"
             },
             actualizado = ultimaMs?.let { "Consultado el " + HORA.format(Instant.ofEpochMilli(it).atZone(zona)) } ?: "Sin consultas todavía",
-            datos = lineaDatos(datosPlan),
+            datos = lineaDatos(datosPlan, datosPlanMs),
         )
 
         private suspend fun pintar(c: Context, am: AppWidgetManager, ids: IntArray) {
@@ -78,7 +78,8 @@ class WidgetSaldo : AppWidgetProvider() {
             val saldo = ultimas[TipoConsulta.SALDO.name]
             val bono = ultimas[TipoConsulta.BONO.name]
             val d = datos(saldo?.respuesta, bono?.respuesta, AvisoRecarga.estadoActual(c),
-                listOfNotNull(saldo?.fechaMs, bono?.fechaMs).maxOrNull(), datosPlan = ultimas[TipoConsulta.DATOS.name]?.respuesta)
+                listOfNotNull(saldo?.fechaMs, bono?.fechaMs).maxOrNull(), datosPlan = ultimas[TipoConsulta.DATOS.name]?.respuesta,
+                datosPlanMs = ultimas[TipoConsulta.DATOS.name]?.fechaMs)
             val abrir = c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
                 PendingIntent.getActivity(c, 2, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
             }
