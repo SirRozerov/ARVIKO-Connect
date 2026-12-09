@@ -6,6 +6,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import org.arviko.connect.core.designsystem.AjustesApariencia
 import org.arviko.connect.core.designsystem.ModoTema
 import org.junit.Rule
@@ -51,9 +52,22 @@ class CapturasTest {
         capturar("2-comprar", Pestana.COMPRAR, ModoTema.CLARO, "Revisado el", letraGrande = true)
     @Test @Config(qualifiers = "+h3600dp") fun ajustesNegroPuro() {
         regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true, negroPuro = true)) }
+        regla.onNodeWithText("Apariencia").performClick()
         regla.waitForIdle()
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         File(dir, "3-ajustes-negro-puro.png").outputStream().use {
+            regla.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    @Test @Config(qualifiers = "+h3600dp") fun ajustesSeguridad() {
+        regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.onNodeWithText("Seguridad y privacidad").performClick()
+        regla.onNodeWithText("Bloquear con PIN").assertExists()
+        regla.onNodeWithText("Buscar actualización").assertExists()
+        regla.onNodeWithText("Síguenos").assertExists()
+        val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
+        File(dir, "3-ajustes-seguridad.png").outputStream().use {
             regla.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }

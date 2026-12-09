@@ -83,6 +83,8 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.core.ktx)
     implementation(libs.room.runtime)
+    implementation(libs.biometric)
+    implementation(libs.work.runtime)
     ksp(libs.room.compiler)
 
     // Pruebas de pantallas y capturas en la computadora con Robolectric (sin teléfono ni emulador).

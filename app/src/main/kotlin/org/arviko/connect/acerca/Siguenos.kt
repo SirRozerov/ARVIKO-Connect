@@ -15,6 +15,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,14 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
             Text(if (buscando) "Buscando…" else "Buscar actualización")
         }
+        var aviso by remember { mutableStateOf(AvisoVersion.activo(c)) }
+        var soloWifi by remember { mutableStateOf(AvisoVersion.soloWifi(c)) }
+        FilaInterruptor("Avisarme de versiones nuevas", "Consulta la web de ARVIKO cada 6 h; no envía datos tuyos.", aviso) {
+            aviso = it; AvisoVersion.guardar(c, it, soloWifi)
+        }
+        if (aviso) FilaInterruptor("Solo con Wi-Fi", "Para no gastar datos móviles.", soloWifi) {
+            soloWifi = it; AvisoVersion.guardar(c, aviso, it)
+        }
         when (val r = resultado) {
             EstadoActualizacion.AlDia -> Text("Tienes la última versión.", color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 6.dp))
@@ -83,5 +92,63 @@ fun BloqueSiguenos(modifier: Modifier = Modifier) {
             FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WEB) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Web") }
             FilledTonalButton(onClick = { abrirWeb(c, Enlaces.GITHUB) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("GitHub") }
         }
+    }
+}
+
+@Composable
+private fun FilaInterruptor(titulo: String, detalle: String, valor: Boolean, cambiar: (Boolean) -> Unit) {
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 4.dp)
+        .toggleable(valor, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = cambiar), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.bodyLarge)
+            Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Switch(valor, onCheckedChange = null)
+    }
+}
+
+
+/** Correo del proyecto para fallos e ideas (el mismo que ARVIKO Shop). */
+const val CORREO = "arviko.app@gmail.com"
+/** Incidencias en GitHub: null mientras el repositorio de Connect sea privado (el botón no sale). */
+val GITHUB_INCIDENCIAS: String? = null
+
+/** Texto del correo: solo versión de la app y de Android; la persona lo ve y lo cambia antes de enviar. */
+fun cuerpoCorreo(versionApp: String, android: Int) =
+    "Cuéntanos qué pasó o qué te gustaría:\n\n\n---\nARVIKO Connect $versionApp · Android $android\n(No pongas contraseñas ni tu PIN.)"
+
+/** Reportar un fallo o sugerir: abre la app de correo con el texto a la vista; no se adjunta nada solo. */
+@Composable
+fun BloqueReportar(modifier: Modifier = Modifier) {
+    val c = LocalContext.current
+    Bloque("Reportar un fallo o sugerir", Iconos.Info, modifier) {
+        Text("Se abre tu app de correo con el mensaje a la vista: tú decides qué envías. No se adjunta nada.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = {
+            val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).putExtra(Intent.EXTRA_EMAIL, arrayOf(CORREO))
+                .putExtra(Intent.EXTRA_SUBJECT, "ARVIKO Connect ${BuildConfig.VERSION_NAME}: fallo o sugerencia")
+                .putExtra(Intent.EXTRA_TEXT, cuerpoCorreo(BuildConfig.VERSION_NAME, android.os.Build.VERSION.SDK_INT))
+            runCatching { c.startActivity(i) }.onFailure { Toast.makeText(c, "No hay app de correo. Escribe a $CORREO", Toast.LENGTH_LONG).show() }
+        }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Escribir por correo") }
+        Text(CORREO, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        GITHUB_INCIDENCIAS?.let { url ->
+            androidx.compose.material3.OutlinedButton(onClick = { abrirWeb(c, url) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp)) {
+                Text("Reportar en GitHub (con cuenta)")
+            }
+        }
+    }
+}
+
+/** Qué guarda ARVIKO Connect, dónde y a qué se conecta. */
+@Composable
+fun BloquePrivacidad(modifier: Modifier = Modifier) {
+    Bloque("Privacidad", Iconos.Candado, modifier) {
+        listOf(
+            "Todo se guarda solo en este teléfono: consultas, historial, favoritos y cuentas Nauta (las contraseñas, cifradas).",
+            "Tu PIN de transferencia y el código de recarga nunca se guardan.",
+            "ARVIKO solo se conecta a: ETECSA por USSD (las consultas y compras que tú pides), al portal Nauta secure.etecsa.net (al autenticar) y a la web de ARVIKO para ver si hay versión nueva, sin datos tuyos.",
+            "Sin anuncios, sin rastreadores, sin cuentas. Los SMS solo se leen si tú lo pides, y solo los de ETECSA.",
+            "Con bloqueo activo, la app no sale en capturas ni en las apps recientes.",
+        ).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
     }
 }

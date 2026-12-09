@@ -1,6 +1,9 @@
 package org.arviko.connect.ui
 
 import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.clickable
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,38 +43,37 @@ import org.arviko.connect.core.designsystem.Iconos
 import org.arviko.connect.core.designsystem.Mascota
 import org.arviko.connect.core.designsystem.ModoTema
 
-/** Ajustes (pestaña «Más»). Solo la apariencia funciona de verdad; lo demás es de muestra. */
+/** Ajustes (pestaña «Más»): secciones plegables con buscador, como en ARVIKO Shop. */
 @Composable
 fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (AjustesApariencia) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
 
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    var filtro by rememberSaveable { mutableStateOf("") }
+    var abierta by rememberSaveable { mutableStateOf<String?>(null) }
+    val bloqueo = remember { org.arviko.connect.datos.Bloqueo.de(contexto) }
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         Encabezado("Ajustes")
+        androidx.compose.material3.OutlinedTextField(filtro, { filtro = it.take(30) }, singleLine = true,
+            placeholder = { Text("Buscar un ajuste (PIN, tema, copia…)") },
+            leadingIcon = { Icon(Iconos.Info, null) }, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth())
 
-        LocalTelefonia.current?.let { t ->
-            Bloque("SIM", Iconos.Movil) {
-                Text("Con cuál consulta ARVIKO.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = e.s))
-                ElegirSim(t)
+        SeccionAjustes("Tu línea", Iconos.Movil, "sim historial compras recargas red señal 4g mensajes sms etecsa", filtro, abierta, { abierta = it }) {
+            LocalTelefonia.current?.let { t ->
+                Bloque("SIM", Iconos.Movil) {
+                    Text("Con cuál consulta ARVIKO.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = e.s))
+                    ElegirSim(t)
+                }
             }
+            Historial()
+            TuRed()
+            MensajesEtecsa()
         }
 
-        // Lo que antes estaba en «Móvil».
-        Historial()
-        TuRed()
-        MensajesEtecsa()
-
-        Bloque("Permisos", Iconos.Candado) {
-            EstadoPermisos()
-        }
-
-        Bloque("Alertas", Iconos.Info) {
-            InterruptorDiaRecarga()
-            AlertasDeSaldo()
-        }
-
-        // Mismo orden y nombres que en ARVIKO Shop.
+        SeccionAjustes("Apariencia", Iconos.Ajustes, "tema oscuro claro negro puro bateria letra tamaño grande animaciones lento", filtro, abierta, { abierta = it }) {
         Bloque("Tema y letra", Iconos.Ajustes) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = e.s)) {
                 ModoTema.entries.forEachIndexed { i, modo ->
@@ -95,21 +97,37 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
             }
         }
-
-        Bloque("Avanzado", Iconos.Asterisco) {
-            CodigosDeCompra()
         }
 
-        InformacionUtil()
-        EnlacesOficiales()
-        TusDatos()
+        SeccionAjustes("Seguridad y privacidad", Iconos.Candado, "pin huella bloqueo seguridad privacidad capturas contraseña datos conexion", filtro, abierta, { abierta = it }) {
+            BloqueSeguridad(bloqueo)
+            org.arviko.connect.acerca.BloquePrivacidad()
+        }
 
-        Bloque("Acerca de", Iconos.Info) {
-            Surface(color = ConnectTheme.estado.avisoFondo, contentColor = ConnectTheme.estado.aviso, shape = RoundedCornerShape(14.dp)) {
-                Text("ARVIKO no es una app oficial de ETECSA. Solo te ayuda a usar los códigos y canales oficiales.",
-                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(12.dp))
+        SeccionAjustes("Alertas y permisos", Iconos.Reloj, "alerta aviso recarga saldo paquetes vencen permisos notificaciones telefono", filtro, abierta, { abierta = it }) {
+            Bloque("Alertas", Iconos.Info) {
+                InterruptorDiaRecarga()
+                AlertasDeSaldo()
             }
-            Fila("Licencia", "GPL-3.0 (código abierto)")
+            Bloque("Permisos", Iconos.Candado) { EstadoPermisos() }
+        }
+
+        SeccionAjustes("Tus datos", Iconos.Datos, "copia guardar recuperar restaurar borrar todo", filtro, abierta, { abierta = it }) {
+            TusDatos()
+        }
+
+        SeccionAjustes("Información y códigos", Iconos.Asterisco, "informacion util webs oficiales codigos avanzado ussd", filtro, abierta, { abierta = it }) {
+            InformacionUtil()
+            EnlacesOficiales()
+            Bloque("Avanzado", Iconos.Asterisco) { CodigosDeCompra() }
+        }
+
+        SeccionAjustes("Acerca de", Iconos.Info, "version actualizacion licencias fallo sugerir correo mascota", filtro, abierta, { abierta = it }) {
+            var verLicencias by remember { mutableStateOf(false) }
+            if (verLicencias) org.arviko.connect.acerca.PantallaLicencias { verLicencias = false }
+            Bloque("Acerca de", Iconos.Info) {
+                Fila("Licencia", "GPL-3.0 (código abierto)")
+                TextButton(onClick = { verLicencias = true }) { Text("Ver licencias") }
             Text("Mascota", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
                 modifier = Modifier.padding(top = e.s))
             Row(Modifier.fillMaxWidth().padding(top = e.xs), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -121,9 +139,77 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 }
             }
         }
+            org.arviko.connect.acerca.BloqueReportar()
+        }
+
+        // Siempre a la vista, como en Shop.
         org.arviko.connect.acerca.BloqueActualizacion()
         org.arviko.connect.acerca.BloqueSiguenos()
+        Surface(color = ConnectTheme.estado.avisoFondo, contentColor = ConnectTheme.estado.aviso, shape = RoundedCornerShape(14.dp)) {
+            Text("ARVIKO no es una app oficial de ETECSA. Solo te ayuda a usar los códigos y canales oficiales.",
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(12.dp))
+        }
     }
+}
+
+/** Sección plegable de Ajustes. Con búsqueda, solo salen las que coinciden, ya abiertas. */
+@Composable
+private fun SeccionAjustes(titulo: String, icono: androidx.compose.ui.graphics.vector.ImageVector, palabras: String, filtro: String,
+    abierta: String?, abrir: (String?) -> Unit, contenido: @Composable () -> Unit) {
+    val buscando = filtro.isNotBlank()
+    if (buscando && !coincideAjuste(filtro, titulo, palabras)) return
+    val abiertaAhora = buscando || abierta == titulo
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .androidx_clic(enabled = !buscando, etiqueta = if (abiertaAhora) "Cerrar" else "Abrir") { abrir(if (abiertaAhora) null else titulo) }
+            .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(40.dp)) {
+                Icon(icono, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(10.dp))
+            }
+            Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 14.dp)
+                .androidx_encabezado())
+            if (!buscando) Icon(Iconos.Flecha, null, modifier = Modifier.graphicsLayer { rotationZ = if (abiertaAhora) 90f else 0f })
+        }
+    }
+    if (abiertaAhora) Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.m)) { contenido() }
+}
+
+/** La búsqueda ignora mayúsculas y tildes. */
+fun coincideAjuste(filtro: String, titulo: String, palabras: String): Boolean {
+    fun n(x: String) = java.text.Normalizer.normalize(x, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
+    val f = n(filtro.trim())
+    return f.isEmpty() || f in n(titulo) || n(palabras).split(' ').any { it.startsWith(f) || f in it }
+}
+
+private fun Modifier.androidx_clic(enabled: Boolean, etiqueta: String, alTocar: () -> Unit) =
+    this.clickable(enabled = enabled, onClickLabel = etiqueta, role = Role.Button, onClick = alTocar)
+
+private fun Modifier.androidx_encabezado() = this.semantics { heading() }
+
+/** Bloqueo con PIN y huella. */
+@Composable
+private fun BloqueSeguridad(bloqueo: org.arviko.connect.datos.Bloqueo) {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    var conPin by remember { mutableStateOf(bloqueo.activo) }
+    var conHuella by remember { mutableStateOf(bloqueo.conHuella) }
+    var dialogo by remember { mutableStateOf<String?>(null) }
+    var olvido by remember { mutableStateOf(false) }
+    val actividad = contexto as? org.arviko.connect.MainActivity
+    Bloque("Seguridad", Iconos.Candado) {
+        Interruptor("Bloquear con PIN", "Al abrir ARVIKO y al volver tras 1 minuto fuera. También se pide para cambiar tus cuentas Nauta.", conPin) {
+            dialogo = if (it) "poner" else "quitar"
+        }
+        if (conPin && (actividad?.huellaFuerte() == true)) Interruptor("Desbloquear también con la huella", "Solo con huella segura del teléfono.", conHuella) {
+            conHuella = it; bloqueo.conHuella = it
+        }
+        if (conPin) TextButton(onClick = { olvido = true }) { Text("¿Olvidaste el PIN?") }
+    }
+    dialogo?.let { d ->
+        DialogoPin(quitar = d == "quitar", bloqueo = bloqueo) {
+            dialogo = null; conPin = bloqueo.activo; conHuella = bloqueo.conHuella; actividad?.protegerPantalla()
+        }
+    }
+    if (olvido) AvisoOlvidoPin { olvido = false }
 }
 
 private fun EstadoMascota.nombreCorto() = when (this) {

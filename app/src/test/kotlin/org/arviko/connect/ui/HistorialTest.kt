@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.room.Room
 import kotlinx.coroutines.runBlocking
 import org.arviko.connect.core.designsystem.AjustesApariencia
@@ -91,6 +92,7 @@ class HistorialTest {
         RepositorioConsultas.ponerParaPruebas(RepositorioConsultas(base.consultas(), { _, _ -> RespuestaUssd.Correcta("") },
             comprasDao = base.compras()))
         regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.onNodeWithText("Tu línea").performClick()
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Compra: Combinado 6 GB").fetchSemanticsNodes().isNotEmpty() }
         regla.onNodeWithText("Compras 360 CUP").assertExists()
         regla.onNodeWithText("+360 CUP").assertExists()

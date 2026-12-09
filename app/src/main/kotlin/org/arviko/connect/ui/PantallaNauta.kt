@@ -154,6 +154,9 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
     var conectando by remember { mutableStateOf<CuentaNauta?>(null) }
     var menuDe by remember { mutableStateOf<String?>(null) }
     var mas by rememberSaveable { mutableStateOf(false) }
+    // Con bloqueo activo, editar o borrar una cuenta pide el PIN antes.
+    var trasPin by remember { mutableStateOf<(() -> Unit)?>(null) }
+    trasPin?.let { accion -> ConfirmarPin("Para cambiar tus cuentas Nauta", { trasPin = null }) { trasPin = null; accion() } }
     val alcance = rememberCoroutineScope()
 
     if (sesion.cuenta != null) {
@@ -186,9 +189,9 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
                     }
                     androidx.compose.material3.DropdownMenu(expanded = menuDe == cuenta.id, onDismissRequest = { menuDe = null }) {
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Editar") }, onClick = {
-                            menuDe = null; editar(Edicion(cuenta.id, cuenta.usuario, cuenta.alias, cuenta.tipo)) })
+                            menuDe = null; trasPin = { editar(Edicion(cuenta.id, cuenta.usuario, cuenta.alias, cuenta.tipo)) } })
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Borrar", color = c.error) }, onClick = {
-                            menuDe = null; borrando = cuenta })
+                            menuDe = null; trasPin = { borrando = cuenta } })
                     }
                 }
             }
