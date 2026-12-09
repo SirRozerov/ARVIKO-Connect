@@ -145,8 +145,8 @@ fun EstadoPermisos() {
                         color = if (si) estado.bien else estado.aviso)
                 }
                 if (!si) TextButton(onClick = {
-                    c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.packageName, null))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    org.arviko.connect.telefonia.abrirSeguro(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", c.packageName, null)), "Abre Ajustes → Aplicaciones → ARVIKO Connect → Permisos.")
                 }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ajustes") }
             }
         }

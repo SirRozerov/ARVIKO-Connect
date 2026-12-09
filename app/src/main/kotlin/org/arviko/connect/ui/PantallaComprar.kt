@@ -344,7 +344,7 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
     val precio = cosa.precio?.let { "${precioTexto(it)} CUP" + if (cosa.precioPorConfirmar) " (por confirmar)" else "" }
     fun marcar(codigo: String) {
         // ACTION_DIAL: abre el marcador con el código escrito; la persona pulsa llamar (y elige la SIM si se lo pide).
-        contexto.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(codigo))))
+        org.arviko.connect.telefonia.abrirMarcador(contexto, codigo)
         alCerrar()
     }
     when (paso) {

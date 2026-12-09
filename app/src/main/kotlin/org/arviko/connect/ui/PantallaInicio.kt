@@ -298,7 +298,7 @@ private fun SalidaError(r: ResultadoConsulta, color: Color, cerrar: () -> Unit) 
             if (codigo != null) TextButton(onClick = { cerrar(); t?.marcar(codigo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Usar el marcador", color = color) }
         }
         org.arviko.connect.telefonia.Salida.AJUSTES_RED -> TextButton(onClick = {
-            runCatching { contexto.startActivity(android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)) }
+            org.arviko.connect.telefonia.abrirSeguro(contexto, android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS), "Abre Ajustes → Redes móviles en tu teléfono.")
         }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ajustes de red", color = color) }
         else -> Unit
     }

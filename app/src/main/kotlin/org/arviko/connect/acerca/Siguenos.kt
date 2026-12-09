@@ -31,8 +31,7 @@ import org.arviko.connect.ui.Bloque
 import org.arviko.connect.core.designsystem.Iconos
 
 private fun abrirWeb(c: Context, url: String) {
-    runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        .onFailure { Toast.makeText(c, "No hay navegador para abrir el enlace.", Toast.LENGTH_LONG).show() }
+    org.arviko.connect.telefonia.abrirSeguro(c, Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Instala un navegador para abrir este enlace.")
 }
 
 /** Versión instalada y «Buscar actualización» (solo al tocar). */

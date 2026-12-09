@@ -32,7 +32,7 @@ import org.arviko.connect.telefonia.abrirMarcador
 fun abrirOficial(c: Context, url: String) {
     val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         .putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
-    runCatching { c.startActivity(i) }
+    org.arviko.connect.telefonia.abrirSeguro(c, i, "Instala un navegador para abrir esta página.")
 }
 
 /** Enlaces oficiales: Portal Nauta, web de ETECSA y planes. */

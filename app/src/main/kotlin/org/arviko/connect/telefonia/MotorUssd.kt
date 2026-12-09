@@ -149,7 +149,14 @@ class MotorUssd(private val contexto: Context) {
 
 /** Abre el marcador con el código escrito (no necesita permisos: la persona pulsa llamar). */
 fun abrirMarcador(c: Context, codigo: String) {
-    c.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(codigo))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    abrirSeguro(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(codigo))), "Este teléfono no tiene marcador para enviar el código.")
+}
+
+/** Abre otra app; si no hay ninguna que pueda, lo dice en vez de cerrarse o no hacer nada. */
+fun abrirSeguro(c: Context, i: Intent, siNoHay: String) {
+    try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    catch (_: android.content.ActivityNotFoundException) { android.widget.Toast.makeText(c, siNoHay, android.widget.Toast.LENGTH_LONG).show() }
+    catch (_: SecurityException) { android.widget.Toast.makeText(c, siNoHay, android.widget.Toast.LENGTH_LONG).show() }
 }
 
 /**

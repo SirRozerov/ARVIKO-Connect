@@ -133,13 +133,8 @@ fun PantallaNauta(modifier: Modifier = Modifier) {
 private val catalogo by lazy { CargadorCatalogo.incluido() }
 private fun url(id: String, otra: String) = catalogo.urlsOficiales.firstOrNull { it.id == id }?.url ?: otra
 
-fun abrirWeb(c: Context, url: String) {
-    try {
-        c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        // Sin navegador: no hay nada que abrir.
-    }
-}
+fun abrirWeb(c: Context, url: String) =
+    org.arviko.connect.telefonia.abrirSeguro(c, Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Instala un navegador para abrir esta página.")
 
 /** La última cuenta con la que se autenticó: queda elegida la próxima vez. */
 private fun ultimaCuenta(c: Context): String? = c.getSharedPreferences("nauta_ui", Context.MODE_PRIVATE).getString("ultima", null)
@@ -428,8 +423,8 @@ private fun autocompletadoActivo(c: Context): Boolean = runCatching {
 }.getOrDefault(false)
 
 private fun pedirAutocompletado(c: Context) = runCatching {
-    c.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, android.net.Uri.parse("package:" + c.packageName))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    org.arviko.connect.telefonia.abrirSeguro(c, Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, android.net.Uri.parse("package:" + c.packageName)),
+        "Este teléfono no deja elegir el autocompletado.")
 }
 
 /** Guía corta para activar el autocompletado de ARVIKO (rellena usuario y contraseña en la ventana oficial). */
