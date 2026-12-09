@@ -63,10 +63,11 @@ enum class Pestana(val titulo: String, val icono: ImageVector) {
  * aparta con sus márgenes.
  */
 @Composable
-fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: AjustesApariencia = AjustesApariencia()) {
+fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: AjustesApariencia = AjustesApariencia(), primerArranque: Boolean = false) {
     var pestana by rememberSaveable { mutableStateOf(pestanaInicial) }
     var apariencia by rememberSaveable(stateSaver = GuardadoApariencia) { mutableStateOf(aparienciaInicial) }
-    ConnectTheme(apariencia) { ConTelefonia {
+    var verPermisos by rememberSaveable { mutableStateOf(primerArranque) }
+    ConnectTheme(apariencia) { if (verPermisos) PantallaPermisos { verPermisos = false } else ConTelefonia {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),

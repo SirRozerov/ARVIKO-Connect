@@ -43,36 +43,24 @@ import org.arviko.connect.core.designsystem.ModoTema
 fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (AjustesApariencia) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
-    var autoActualizar by rememberSaveable { mutableStateOf(false) }
-    var alertaSaldo by rememberSaveable { mutableStateOf(true) }
-    var alertaBono by rememberSaveable { mutableStateOf(true) }
-    var bloqueo by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         Encabezado("Ajustes")
 
-        Bloque("SIM", Iconos.Movil) {
-            Fila("SIM principal", "SIM 1 · Personal")
-            Fila("Nombres de las SIM", "Personal y Trabajo")
+        LocalTelefonia.current?.let { t ->
+            Bloque("SIM", Iconos.Movil) {
+                Text("Con cuál consulta ARVIKO.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = e.s))
+                ElegirSim(t)
+            }
         }
 
         Bloque("Permisos", Iconos.Candado) {
-            FilaPermiso("Teléfono", "Para hacer las consultas de saldo (USSD).")
-            FilaPermiso("Notificaciones", "Para avisarte del saldo y del bono.")
-        }
-
-        Bloque("Actualización automática", Iconos.Recargar) {
-            Interruptor("Consultar el saldo sola", "Apagada: ARVIKO solo consulta cuando tú lo pides.", autoActualizar) { autoActualizar = it }
+            EstadoPermisos()
         }
 
         Bloque("Alertas", Iconos.Info) {
             InterruptorDiaRecarga()
-            Interruptor("Saldo bajo", "Avisar si baja de 50 CUP.", alertaSaldo) { alertaSaldo = it }
-            Interruptor("Bono a punto de vencer", "Avisar 2 días antes.", alertaBono) { alertaBono = it }
-        }
-
-        Bloque("Seguridad", Iconos.Candado) {
-            Interruptor("Bloquear la app", "Pide huella o PIN al abrirla.", bloqueo) { bloqueo = it }
         }
 
         Bloque("Apariencia", Iconos.Ajustes) {
@@ -139,18 +127,6 @@ private fun Fila(titulo: String, valor: String) {
             Text(valor, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Iconos.Flecha, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun FilaPermiso(titulo: String, para: String) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(titulo, style = MaterialTheme.typography.bodyLarge)
-            Text(para, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Sin conceder", style = MaterialTheme.typography.labelMedium, color = ConnectTheme.estado.aviso)
-        }
-        TextButton(onClick = {}, modifier = Modifier.heightIn(min = 48.dp)) { Text("Conceder") }
     }
 }
 
