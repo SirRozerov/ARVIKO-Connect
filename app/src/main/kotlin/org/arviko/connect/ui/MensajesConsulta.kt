@@ -93,3 +93,11 @@ internal fun numeroCubacel(texto: String): String? {
 
 /** «51234523» → «5*****23», para el resumen. */
 internal fun numeroOculto(n: String): String = if (n.length < 4) n else n.first() + "*".repeat(n.length - 3) + n.takeLast(2)
+
+/** ¿El saldo nuevo es mayor que el anterior? (para celebrar una recarga). Sin uno de los dos, no. */
+internal fun saldoSubio(antes: String?, ahora: String): Boolean {
+    val a = (principalDe(TipoConsulta.SALDO, antes)?.cantidad as? Cantidad.Dinero)?.centimos ?: return false
+    val b = (principalDe(TipoConsulta.SALDO, ahora)?.cantidad as? Cantidad.Dinero)?.centimos ?: return false
+    return b > a
+}
+

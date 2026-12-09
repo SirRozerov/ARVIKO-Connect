@@ -3,7 +3,7 @@
   Permisos (cada uno se pide al usarlo por primera vez, con una explicación antes):
   - CALL_PHONE: enviar las consultas USSD (*222#…). Sin él, ARVIKO abre el marcador.
   - READ_PHONE_STATE: solo con dos SIM, para saber cuáles hay y elegir una.
-  - POST_NOTIFICATIONS: contador de la sesión Nauta y aviso del día de recarga (si se activa).
+  - POST_NOTIFICATIONS: contador de la sesión Nauta y aviso del día de recarga y alertas de saldo y paquetes (si se activan).
   - RECEIVE_BOOT_COMPLETED: volver a poner el aviso del día de recarga al encender el teléfono. allowBackup=false: los datos del usuario no viajan a copias de seguridad.
   Sin tráfico de red sin cifrar.
 -->
@@ -43,6 +43,7 @@
         </receiver>
 
         <receiver android:name=".datos.AvisoRecargaReceptor" android:exported="false" />
+        <receiver android:name=".datos.AlertaPaqueteReceptor" android:exported="false" />
 
         <receiver android:name=".datos.ArranqueReceptor" android:exported="true">
             <intent-filter>

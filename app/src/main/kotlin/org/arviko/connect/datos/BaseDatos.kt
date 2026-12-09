@@ -69,6 +69,10 @@ interface ConsultasDao {
     @Query("SELECT * FROM consultas WHERE subId = :subId AND id IN (SELECT MAX(id) FROM consultas WHERE subId = :subId GROUP BY tipo)")
     fun ultimas(subId: Int): Flow<List<ConsultaGuardada>>
 
+    /** La última respuesta guardada de un tipo (antes de la consulta nueva, para comparar). */
+    @Query("SELECT * FROM consultas WHERE subId = :subId AND tipo = :tipo ORDER BY id DESC LIMIT 1")
+    suspend fun ultima(subId: Int, tipo: String): ConsultaGuardada?
+
     @Query("SELECT * FROM consultas WHERE subId = :subId ORDER BY fechaMs DESC LIMIT :n")
     fun historial(subId: Int, n: Int = 50): Flow<List<ConsultaGuardada>>
 

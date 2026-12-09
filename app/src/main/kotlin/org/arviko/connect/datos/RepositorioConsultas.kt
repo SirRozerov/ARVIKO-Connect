@@ -21,6 +21,8 @@ class RepositorioConsultas(
         return r
     }
 
+    suspend fun ultima(subId: Int, tipo: TipoConsulta): ConsultaGuardada? = dao.ultima(subId, tipo.name)
+
     suspend fun anotarRecarga(subId: Int, dia: java.time.LocalDate, importeCup: Long) {
         require(importeCup > 0)
         dao.anotar(RecargaApuntada(subId = subId, diaEpoca = dia.toEpochDay(), importeCup = importeCup))

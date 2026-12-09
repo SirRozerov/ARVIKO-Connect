@@ -37,6 +37,7 @@ import org.arviko.connect.core.designsystem.EstadoMascota
 import org.arviko.connect.datos.ConsultaGuardada
 import org.arviko.connect.datos.RecargaApuntada
 import org.arviko.connect.datos.RepositorioConsultas
+import org.arviko.connect.datos.Alertas
 import org.arviko.connect.datos.AvisoRecarga
 import org.arviko.connect.telefonia.RespuestaUssd
 import org.arviko.connect.widget.WidgetSaldo
@@ -83,6 +84,13 @@ class Telefonia internal constructor(
     fun refrescarSims() { sims = Sims.lista(contexto); sim = Sims.elegida(contexto, sims) }
     fun elegir(s: Sim) { Sims.elegir(contexto, s); sim = s; alCambiarDatos() }
 
+    private fun revisarAlertas(tipo: TipoConsulta, texto: String) {
+        val p = principalDe(tipo, texto) ?: return
+        val dinero = p.cantidad as? org.arviko.connect.core.model.Cantidad.Dinero
+        if (tipo == TipoConsulta.SALDO && dinero != null) Alertas.revisarSaldo(contexto, dinero.centimos)
+        if (tipo != TipoConsulta.SALDO) p.vence?.let { Alertas.programarVencimiento(contexto, tipo, it) }
+    }
+
     /** Widget y aviso de recarga siguen a los datos guardados. */
     private fun alCambiarDatos() {
         WidgetSaldo.actualizar(contexto)
@@ -105,12 +113,16 @@ class Telefonia internal constructor(
     private suspend fun ejecutar(tipo: TipoConsulta, codigo: String): Boolean {
         val subId = sim?.subId ?: -1
         enCurso = tipo; mascota = EstadoMascota.CARGANDO
+        val antes = if (tipo == TipoConsulta.SALDO) repo.ultima(subId, tipo) else null
         val r = repo.consultar(subId, tipo, codigo)
         enCurso = null
         when (r) {
             is RespuestaUssd.Correcta -> {
                 mascota = EstadoMascota.EXITO
-                resultado = ResultadoConsulta(tipo, true, mensajeConsulta(tipo, r.texto), r.texto)
+                val subio = tipo == TipoConsulta.SALDO && saldoSubio(antes?.respuesta, r.texto)
+                resultado = ResultadoConsulta(tipo, true,
+                    if (subio) "¡Recargaste! " + mensajeConsulta(tipo, r.texto) else mensajeConsulta(tipo, r.texto), r.texto, celebrar = subio)
+                revisarAlertas(tipo, r.texto)
                 alCambiarDatos()
             }
             is RespuestaUssd.Fallida -> {
@@ -141,7 +153,7 @@ class Telefonia internal constructor(
 
 /** Aviso tras una consulta: [mensaje] arriba; [respuesta] (de ETECSA, o el motivo del error) con un toque. */
 data class ResultadoConsulta(val tipo: TipoConsulta, val correcto: Boolean, val mensaje: String, val respuesta: String,
-    val cuando: Long = System.nanoTime())
+    val celebrar: Boolean = false, val cuando: Long = System.nanoTime())
 
 val LocalTelefonia = staticCompositionLocalOf<Telefonia?> { null }
 

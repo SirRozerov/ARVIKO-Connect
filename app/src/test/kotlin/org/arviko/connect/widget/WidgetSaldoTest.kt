@@ -63,3 +63,19 @@ class WidgetSaldoTest {
         File(dir, "widget.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
+
+class AlertasTest {
+    @Test fun umbralYMomento() {
+        org.junit.Assert.assertTrue(org.arviko.connect.datos.Alertas.esBajo(4999, 50))
+        org.junit.Assert.assertFalse(org.arviko.connect.datos.Alertas.esBajo(5000, 50))
+        val z = ZoneId.of("America/Havana")
+        assertEquals(LocalDate.of(2027, 1, 13).atTime(9, 0).atZone(z).toInstant().toEpochMilli(),
+            org.arviko.connect.datos.Alertas.momentoAviso(LocalDate.of(2027, 1, 15), z))
+    }
+
+    @Test fun celebraSoloSiSube() {
+        org.junit.Assert.assertTrue(org.arviko.connect.ui.saldoSubio("Saldo: 10.00 CUP.", "Saldo: 370.00 CUP."))
+        org.junit.Assert.assertFalse(org.arviko.connect.ui.saldoSubio("Saldo: 370.00 CUP.", "Saldo: 365.00 CUP."))
+        org.junit.Assert.assertFalse(org.arviko.connect.ui.saldoSubio(null, "Saldo: 365.00 CUP."))
+    }
+}

@@ -61,6 +61,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
 
         Bloque("Alertas", Iconos.Info) {
             InterruptorDiaRecarga()
+            AlertasDeSaldo()
         }
 
         Bloque("Apariencia", Iconos.Ajustes) {
@@ -196,5 +197,36 @@ private fun InterruptorDiaRecarga() {
             activo = si
             org.arviko.connect.datos.AvisoRecarga.activar(contexto, si)
         }
+    }
+}
+
+/** Saldo bajo (con umbral) y paquetes por vencer: de verdad, tras las consultas que hagas tú. */
+@Composable
+private fun AlertasDeSaldo() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var saldo by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.Alertas.saldoBajoActivo(c)) }
+    var umbral by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.Alertas.umbralCup(c)) }
+    var paquetes by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.Alertas.paquetesActivo(c)) }
+    var pendiente by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+    val aplicar = { cual: String, si: Boolean ->
+        if (cual == "saldo") { saldo = si; org.arviko.connect.datos.Alertas.activarSaldoBajo(c, si) }
+        else { paquetes = si; org.arviko.connect.datos.Alertas.activarPaquetes(c, si) }
+    }
+    val permiso = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> pendiente?.let { aplicar(it, ok) }; pendiente = null }
+    val pedirOActivar = { cual: String, si: Boolean ->
+        if (si && android.os.Build.VERSION.SDK_INT >= 33 && !concedido(c, android.Manifest.permission.POST_NOTIFICATIONS)) {
+            pendiente = cual; permiso.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else aplicar(cual, si)
+    }
+    Interruptor("Saldo bajo", "Al consultar, si tu saldo baja de $umbral CUP te aviso.", saldo) { pedirOActivar("saldo", it) }
+    if (saldo) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        org.arviko.connect.datos.Alertas.UMBRALES.forEach { u ->
+            androidx.compose.material3.FilterChip(selected = umbral == u, onClick = { umbral = u; org.arviko.connect.datos.Alertas.ponerUmbral(c, u) },
+                label = { Text("$u CUP") }, modifier = Modifier.heightIn(min = 40.dp))
+        }
+    }
+    Interruptor("Paquetes por vencer", "Te aviso ${org.arviko.connect.datos.Alertas.DIAS_ANTES} días antes de que venzan tus datos, bono, minutos o SMS.", paquetes) {
+        pedirOActivar("paquetes", it)
     }
 }
