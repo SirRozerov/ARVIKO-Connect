@@ -104,6 +104,26 @@ fun eventos(consultas: List<ConsultaGuardada>, compras: List<CompraApuntada>, re
     }
 }.sortedByDescending { it.ms }.take(max)
 
+/**
+ * Mejora 10: consejo del mes. Solo con planes de datos pedidos este mes y precios comprobados del catálogo:
+ * si con lo pedido alcanzaba para un plan de 30 días o más con más datos, se dice. Si no, nada.
+ */
+fun consejoDelMes(compras: List<CompraApuntada>, planes: List<org.arviko.connect.core.catalog.Plan>, hoy: LocalDate,
+    zona: ZoneId = ZoneId.systemDefault()): String? {
+    val verificados = planes.filter { it.verificado && it.moneda == org.arviko.connect.core.model.Moneda.CUP && it.contenido.datosMb != null }
+    val porId = verificados.associateBy { it.id }
+    val mes = YearMonth.from(hoy)
+    val delMes = compras.filter { YearMonth.from(java.time.Instant.ofEpochMilli(it.fechaMs).atZone(zona)) == mes }
+        .mapNotNull { c -> porId[c.productoId]?.let { c to it } }
+    if (delMes.size < 2) return null
+    val total = delMes.sumOf { it.first.centimos }
+    val mb = delMes.sumOf { it.second.contenido.datosMb ?: 0 }
+    val mejor = verificados.filter { (it.vigenciaDias ?: 0) >= 30 && (it.contenido.datosMb ?: 0) > mb && Math.round(it.precio * 100) <= total }
+        .minByOrNull { it.precio } ?: return null
+    return "Este mes pediste ${delMes.size} planes de datos por ${cup(total)} CUP. «${mejor.nombre}» cuesta " +
+        "${precioTexto(mejor.precio)} CUP, trae más datos y dura ${mejor.vigenciaDias} días."
+}
+
 internal fun cup(centimos: Long): String =
     if (centimos % 100 == 0L) (centimos / 100).toString() else "%d,%02d".format(centimos / 100, centimos % 100)
 
@@ -175,6 +195,16 @@ fun Historial(modifier: Modifier = Modifier) {
         }
         val gastado = totales.filter { it.first != "Recargas" }.sumOf { it.second }
         if (gastado > 0) Text("Total pedido: ${cup(gastado)} CUP", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+        val planesCatalogo = androidx.compose.runtime.remember { org.arviko.connect.core.catalog.CargadorCatalogo.incluido().planes }
+        consejoDelMes(compras, planesCatalogo, LocalDate.now())?.let { consejo ->
+            androidx.compose.material3.Surface(color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Consejo", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text(consejo, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
         Text("Compras y transferencias se apuntan al enviarlas a ETECSA. Si no confirmaste allí o ETECSA no lo aceptó, no se cobró: mira el SMS de ETECSA.",
             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.outlineVariant)
