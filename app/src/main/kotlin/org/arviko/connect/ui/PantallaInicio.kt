@@ -194,8 +194,8 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
                 else -> RecargaYTransferencia(
                     parte = cual,
                     simTexto = t?.sim?.let { if ((t.sims.size) > 1) "SIM ${it.ranura} · ${it.nombre}" else it.nombre } ?: "tu SIM",
-                    abrirMenuTransferir = { codigos["menu_transferencias"]?.let { t?.marcar(it.codigo) } },
-                    abrirMenuRecarga = { codigos["menu_recarga"]?.let { t?.marcar(it.codigo) } },
+                    abrirMenuTransferir = { codigos["menu_transferencias"]?.let { avisarSiHay(contextoInicio, t?.marcarMenuDinero(it.codigo)) } },
+                    abrirMenuRecarga = { codigos["menu_recarga"]?.let { avisarSiHay(contextoInicio, t?.marcarMenuDinero(it.codigo)) } },
                     alAnotar = { dia, importe -> t?.anotarRecarga(dia, importe) },
                 )
             }
@@ -514,7 +514,7 @@ private fun CIAN_ACCESO(c: androidx.compose.material3.ColorScheme) = if (c.backg
 private fun AccesoCompacto(a: Acceso, modifier: Modifier) {
     val toque = remember { MutableInteractionSource() }
     Column(modifier.clip(RoundedCornerShape(14.dp)).clickable(interactionSource = toque, indication = androidx.compose.material3.ripple(),
-        role = androidx.compose.ui.semantics.Role.Button, onClick = a.accion).padding(vertical = 8.dp).heightIn(min = 56.dp),
+        role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir", onClick = a.accion).padding(vertical = 8.dp).heightIn(min = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(a.icono, null, tint = a.tono, modifier = Modifier.size(24.dp))
         Text(a.titulo, style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -808,6 +808,10 @@ private fun UltimosChips(numeros: List<String>, prefijo: String, usar: (String) 
     }
 }
 
+private fun avisarSiHay(c: android.content.Context, aviso: String?) {
+    if (aviso != null) android.widget.Toast.makeText(c, aviso, android.widget.Toast.LENGTH_LONG).show()
+}
+
 /** «+53 5 123-4567» → «51234567»: solo cifras, sin el 53 delante; los 8 últimos. Null si no hay bastantes. */
 internal fun numeroParaLlamar(texto: String): String? {
     var d = texto.filter(Char::isDigit)
@@ -920,7 +924,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
         if (cambiandoClave) DialogoCambiarClave({ cambiandoClave = false }) { vieja, nueva ->
             cambiandoClave = false
             if (telefonia?.cambiarClave(vieja, nueva) != true)
-                android.widget.Toast.makeText(contexto, "Revisa las claves (4 a 8 cifras) o espera a que termine la consulta.", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(contexto, "Revisa las claves (4 a 8 cifras), o espera un minuto si acabas de hacer otra operación.", android.widget.Toast.LENGTH_LONG).show()
         }
 
       } else {

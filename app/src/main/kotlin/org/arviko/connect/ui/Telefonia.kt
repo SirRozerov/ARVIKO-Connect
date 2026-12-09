@@ -158,7 +158,19 @@ class Telefonia internal constructor(
     /** Sin permiso: el marcador con el código (la respuesta de ETECSA la verá la persona en pantalla). */
     internal fun alMarcador(codigo: String) = abrirMarcador(contexto, codigo)
 
+    /** Código de consulta en el marcador (sin dinero de por medio). */
     fun marcar(codigo: String) = abrirMarcador(contexto, codigo)
+
+    /**
+     * Menús de ETECSA donde se mueve dinero (*234#, recarga): no se abren con otra ventana abierta, y
+     * abrirlos cuenta como operación (abren la ventana). Devuelve el aviso, o null si se abrió.
+     */
+    fun marcarMenuDinero(codigo: String, ahora: Long = System.currentTimeMillis()): String? {
+        if (ventanaAbierta(ahora)) return textoVentana
+        abrirVentana(ahora)
+        abrirMarcador(contexto, codigo)
+        return null
+    }
 
     /** *99 o #31# con el número: llamada con la SIM elegida (no usa la cola de códigos). */
     fun llamar(codigo: String) = org.arviko.connect.telefonia.marcarDirecto(contexto, codigo, sim?.subId)
@@ -254,8 +266,8 @@ class Telefonia internal constructor(
     fun cambiarClave(vieja: CharArray, nueva: CharArray): Boolean {
         val codigo = codigoCambioClave(vieja, nueva)
         vieja.fill('0'); nueva.fill('0')
-        if (codigo == null || enCurso != null || transfiriendo) return false
-        org.arviko.connect.telefonia.marcarCompra(contexto, codigo, sim?.subId)
+        if (codigo == null || enCurso != null || transfiriendo || ventanaAbierta()) return false
+        org.arviko.connect.telefonia.marcarCompra(contexto, codigo, sim?.subId, "cambio de clave")
         return true
     }
 

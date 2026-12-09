@@ -86,4 +86,19 @@ class DobleEnvioTest {
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(61))
         org.junit.Assert.assertFalse(org.arviko.connect.telefonia.VentanaEtecsa.abierta(app, System.currentTimeMillis() + 61_000))
     }
+
+    @Test fun losMenusDeDineroYElCambioDeClaveRespetanLaVentana() {
+        val t = nueva()
+        assertNull(t.marcarMenuDinero("*234#"))          // abre el menú y la ventana
+        assertNotNull(t.marcarMenuDinero("*234#"))       // el segundo, no
+        org.junit.Assert.assertFalse(t.cambiarClave("1234".toCharArray(), "5678".toCharArray()))
+        assertNotNull(t.comprar("voz-40", "Voz 40 min", 4000, "*133*2*1#"))
+    }
+
+    @Test fun marcarCompraDejaLaVentanaEnDisco() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.arviko.connect.telefonia.marcarCompra(app, "*133*2*1#", null)
+        org.arviko.connect.telefonia.compraAbiertaHasta = 0L // Android cerró ARVIKO
+        org.junit.Assert.assertTrue(org.arviko.connect.telefonia.VentanaEtecsa.abierta(app))
+    }
 }

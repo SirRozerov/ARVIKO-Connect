@@ -181,6 +181,8 @@ const val VENTANA_COMPRA_MS = 60_000L
 
 fun marcarCompra(c: Context, codigo: String, subId: Int?, accion: String = "compra"): Boolean {
     compraAbiertaHasta = android.os.SystemClock.elapsedRealtime() + VENTANA_COMPRA_MS
+    // También en disco: vale aunque Android cierre ARVIKO (lo comprueba cada ruta antes de llegar aquí).
+    VentanaEtecsa.abrir(c)
     return marcarDirecto(c, codigo, subId, accion)
 }
 
