@@ -21,6 +21,16 @@ data class Catalogo(
     @SerialName("portal_wifi") val portalWifi: PortalWifi,
     /** Servicios de la línea que se activan o desactivan por *133# (Plan Amigo, tarifa por consumo). */
     val servicios: List<Servicio> = emptyList(),
+    /** Datos oficiales para la ficha de cada plan (vigencia, acumulación, orden de consumo…). */
+    @SerialName("info_planes") val infoPlanes: List<InfoPlan> = emptyList(),
+)
+
+@Serializable
+data class InfoPlan(
+    val texto: String,
+    val categorias: List<CategoriaPlan>,
+    @SerialName("fuente_url") val fuenteUrl: String,
+    @SerialName("fuente_fecha") val fuenteFecha: String,
 )
 
 enum class TipoCodigo { CONSULTA, MENU, OPERACION, MARCADOR }
@@ -77,6 +87,16 @@ data class Plan(
     @SerialName("nota_verificacion") val notaVerificacion: String? = null,
     /** Código USSD directo para contratarlo. Solo se usa con verificado_campo = true (comprobado en un móvil). */
     @SerialName("codigo_directo") val codigoDirecto: CodigoDirecto? = null,
+    /** Teclas a pulsar en el menú *133# hasta el producto (sin la confirmación final). */
+    @SerialName("ruta_133") val ruta133: List<Int>? = null,
+    /** true: la ruta se deduce por el orden del menú, no se vio la tecla pulsada. */
+    @SerialName("ruta_deducida") val rutaDeducida: Boolean = false,
+    /** Texto exacto de la opción en el menú de ETECSA. */
+    @SerialName("texto_etecsa") val textoEtecsa: String? = null,
+    /** Pregunta de confirmación que muestra ETECSA, si se ha visto. */
+    @SerialName("confirmacion_etecsa") val confirmacionEtecsa: String? = null,
+    /** De dónde sale la ruta (p. ej. «captura *133# 2026-12-09»). */
+    val fuente: String? = null,
 )
 
 /**
@@ -109,6 +129,16 @@ data class Servicio(
     val verificado: Boolean = true,
     @SerialName("nota_verificacion") val notaVerificacion: String? = null,
     @SerialName("codigo_directo") val codigoDirecto: CodigoDirecto? = null,
+    /** Teclas a pulsar en el menú *133# hasta el producto (sin la confirmación final). */
+    @SerialName("ruta_133") val ruta133: List<Int>? = null,
+    /** true: la ruta se deduce por el orden del menú, no se vio la tecla pulsada. */
+    @SerialName("ruta_deducida") val rutaDeducida: Boolean = false,
+    /** Texto exacto de la opción en el menú de ETECSA. */
+    @SerialName("texto_etecsa") val textoEtecsa: String? = null,
+    /** Pregunta de confirmación que muestra ETECSA, si se ha visto. */
+    @SerialName("confirmacion_etecsa") val confirmacionEtecsa: String? = null,
+    /** De dónde sale la ruta (p. ej. «captura *133# 2026-12-09»). */
+    val fuente: String? = null,
 )
 
 @Serializable

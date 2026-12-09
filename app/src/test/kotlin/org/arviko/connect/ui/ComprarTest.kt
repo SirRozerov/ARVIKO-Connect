@@ -1,6 +1,8 @@
 package org.arviko.connect.ui
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,7 +28,14 @@ class ComprarTest {
         regla.onNodeWithText("Combinado 2 GB").performClick()
         regla.onNodeWithText("Contratar").assertIsDisplayed().performClick()
         regla.onNodeWithText("Abrir *133#").assertIsDisplayed()
+        regla.onNodeWithText("Revisa la compra").assertIsDisplayed()
+        regla.onNodeWithText("Pulsa 1 → 4 → 2 y luego 1 para confirmar").assertIsDisplayed()
         regla.onNodeWithText("ETECSA te pedirá confirmar", substring = true).assertIsDisplayed()
+        val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
+        java.io.File(dir, "comprar-resumen-ruta.png").outputStream().use {
+            regla.onNode(androidx.compose.ui.test.isDialog()).captureToImage().asAndroidBitmap()
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
         regla.onNodeWithText("Cancelar").performClick()
         regla.onNodeWithText("Abrir *133#").assertDoesNotExist()
     }

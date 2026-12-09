@@ -55,6 +55,16 @@ object ValidadorCatalogo {
             s.codigoDirecto?.let { directo(it, "Servicio ${s.id}")?.let(::add) }
         }
 
+        (c.planes.map { Triple("Plan ${it.id}", it.ruta133, it.canales) } + c.servicios.map { Triple("Servicio ${it.id}", it.ruta133, it.canales) })
+            .forEach { (quien, ruta, canales) ->
+                if (ruta != null && (ruta.isEmpty() || ruta.any { it !in 0..9 })) add("$quien: ruta_133 no válida")
+                if (ruta != null && Canal.USSD_133 !in canales) add("$quien: ruta_133 sin el canal *133#")
+            }
+        c.infoPlanes.forEach { i ->
+            if (!https(i.fuenteUrl)) add("Info «${i.texto.take(20)}»: fuente_url debe ser https")
+            fecha(i.fuenteFecha, "Info: fuente_fecha")?.let(::add)
+        }
+
         // Regla RF-K2 (a): ningún código del catálogo puede ser una compra con la confirmación incluida.
         // Hoy solo se permite el menú *133# tal cual.
         c.codigos.filter { it.codigo.startsWith("*133") && it.codigo != "*133#" }

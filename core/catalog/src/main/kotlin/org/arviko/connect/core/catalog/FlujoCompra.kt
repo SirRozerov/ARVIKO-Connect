@@ -3,7 +3,8 @@ package org.arviko.connect.core.catalog
 /**
  * Cómo se contrata un plan o servicio (decisión de Roz, 9 dic 2026: «directo, con doble confirmación»).
  *
- * - Sin código directo comprobado en un móvil: se abre el menú oficial *133# y ARVIKO dice qué buscar.
+ * - Sin código directo comprobado en un móvil: primero el resumen de ARVIKO; al aceptarlo se abre el menú
+ *   oficial *133# y ARVIKO dice qué teclas pulsar («1 → 4 → 2, luego 1 para confirmar»).
  * - Con código comprobado: primero el RESUMEN de ARVIKO (plan, precio, SIM, «no se puede deshacer») y,
  *   solo si la persona lo acepta, se manda el código; ETECSA vuelve a pedir confirmación en su menú.
  * - Si no se vende por *133#, se indica el canal oficial (Transfermóvil, oficina…).
@@ -11,7 +12,14 @@ package org.arviko.connect.core.catalog
  * No existe ningún paso que compre sin el resumen y sin la confirmación de ETECSA.
  */
 sealed interface PasoCompra {
-    data class Menu133(val codigoMenu: String, val buscar: String) : PasoCompra
+    /** [ruta]: teclas en el menú (null si no se conoce: entonces se busca por [buscar]). */
+    data class Menu133(val codigoMenu: String, val buscar: String, val ruta: List<Int>? = null,
+        val rutaDeducida: Boolean = false, val confirmacion: String? = null) : PasoCompra {
+        /** «Pulsa 1 → 4 → 2 y luego 1 para confirmar». */
+        val pasos: String? get() = ruta?.let { r ->
+            "Pulsa " + r.joinToString(" → ") + if (confirmacion != null || r.size > 1) " y luego 1 para confirmar" else ""
+        }
+    }
     data class Resumen(val codigo: String) : PasoCompra
     data class CanalExterno(val canal: Canal) : PasoCompra
 }
@@ -24,10 +32,14 @@ data class Contratable(
     val canales: List<Canal>,
     val codigoDirecto: CodigoDirecto?,
     val precioPorConfirmar: Boolean,
+    val ruta133: List<Int>? = null,
+    val rutaDeducida: Boolean = false,
+    val textoEtecsa: String? = null,
+    val confirmacion: String? = null,
 )
 
-fun Plan.contratable() = Contratable(id, nombre, precio, canales, codigoDirecto, !verificado)
-fun Servicio.contratable() = Contratable(id, nombre, precio, canales, codigoDirecto, !verificado)
+fun Plan.contratable() = Contratable(id, nombre, precio, canales, codigoDirecto, !verificado, ruta133, rutaDeducida, textoEtecsa, confirmacionEtecsa)
+fun Servicio.contratable() = Contratable(id, nombre, precio, canales, codigoDirecto, !verificado, ruta133, rutaDeducida, textoEtecsa, confirmacionEtecsa)
 
 object FlujoCompra {
     const val MENU_133 = "*133#"
@@ -36,7 +48,7 @@ object FlujoCompra {
         val directo = c.codigoDirecto
         return when {
             Canal.USSD_133 in c.canales && directo != null && directo.verificadoCampo -> PasoCompra.Resumen(directo.codigo)
-            Canal.USSD_133 in c.canales -> PasoCompra.Menu133(MENU_133, c.nombre)
+            Canal.USSD_133 in c.canales -> PasoCompra.Menu133(MENU_133, c.textoEtecsa ?: c.nombre, c.ruta133, c.rutaDeducida, c.confirmacion)
             else -> PasoCompra.CanalExterno(c.canales.first())
         }
     }

@@ -11,7 +11,9 @@ class FlujoCompraTest {
     @Test
     fun `sin codigos comprobados todo lo de saldo va al menu 133`() {
         todo.filter { Canal.USSD_133 in it.canales }.forEach {
-            assertEquals(PasoCompra.Menu133("*133#", it.nombre), FlujoCompra.primerPaso(it), it.id)
+            val paso = FlujoCompra.primerPaso(it) as PasoCompra.Menu133
+            assertEquals("*133#", paso.codigoMenu, it.id)
+            assertEquals(it.ruta133, paso.ruta, it.id)
         }
     }
 
@@ -52,5 +54,26 @@ class FlujoCompraTest {
             "sms-20", "sms-50", "sms-90", "sms-120", "todus-600", "amigo-activar", "amigo-desactivar", "amigo-consultar",
             "amigo-anadir", "amigo-quitar", "consumo-habilitar", "consumo-deshabilitar")
             .forEach { assertTrue(it in ids, "falta $it") }
+    }
+
+    @Test
+    fun `rutas vistas en el menu 133 del 9 de diciembre`() {
+        val p = todo.associateBy { it.id }
+        fun ruta(id: String) = (FlujoCompra.primerPaso(p.getValue(id)) as PasoCompra.Menu133)
+        assertEquals("Pulsa 1 → 4 → 2 y luego 1 para confirmar", ruta("comb-120").pasos)
+        assertEquals(listOf(1, 3), ruta("datos-diaria-25").ruta)
+        assertEquals("¿Desea comprar un Plan Diario de 200 MB x 25.00? Marque 1 para confirmar.", ruta("datos-diaria-25").confirmacion)
+        assertEquals(listOf(3, 5), ruta("voz-40").ruta)
+        assertEquals(listOf(2, 4), ruta("sms-120").ruta)
+        assertEquals(listOf(4, 3), ruta("amigo-consultar").ruta)
+        assertEquals(250.0, p.getValue("voz-40").precio)
+        // Lo que no sale en el menú no se manda al *133#.
+        listOf("voz-80", "voz-120", "sms-200").forEach { assertTrue(Canal.USSD_133 !in p.getValue(it).canales, it) }
+    }
+
+    @Test
+    fun `la ficha trae informacion oficial con fuente`() {
+        assertTrue(catalogo.infoPlanes.any { CategoriaPlan.COMBINADO in it.categorias && "35 días" in it.texto })
+        assertTrue(catalogo.infoPlanes.any { CategoriaPlan.EXTRA in it.categorias && "no se compran con saldo" in it.texto })
     }
 }

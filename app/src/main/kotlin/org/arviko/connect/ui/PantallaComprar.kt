@@ -45,6 +45,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -193,7 +194,9 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
     }
 
     abierto?.let { cosa ->
-        DialogoContratar(cosa, ranura, FlujoCompra.primerPaso(cosa)) { abierto = null }
+        val categoria = catalogo.planes.firstOrNull { it.id == cosa.id }?.categoria
+        val info = catalogo.infoPlanes.filter { categoria != null && categoria in it.categorias }.map { it.texto }
+        DialogoContratar(cosa, ranura, FlujoCompra.primerPaso(cosa), info) { abierto = null }
     }
 }
 
@@ -292,7 +295,7 @@ private fun PorConfirmar() {
 
 /** Paso a paso de «Contratar». Ningún camino compra sin que la persona confirme en el menú de ETECSA. */
 @Composable
-private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, alCerrar: () -> Unit) {
+private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, info: List<String>, alCerrar: () -> Unit) {
     val contexto = LocalContext.current
     val precio = cosa.precio?.let { "${precioTexto(it)} CUP" + if (cosa.precioPorConfirmar) " (por confirmar)" else "" }
     fun marcar(codigo: String) {
@@ -302,14 +305,33 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, a
     }
     when (paso) {
         is PasoCompra.Menu133 -> AlertDialog(onDismissRequest = alCerrar,
-            title = { Text("Contratar ${cosa.nombre}") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ARVIKO abrirá el menú oficial ${paso.codigoMenu} para la SIM $ranura.")
-                Text("Busca «${paso.buscar}» en el menú. ETECSA te pedirá confirmar antes de cobrar.")
+            title = { Text("Revisa la compra") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(cosa.nombre, style = MaterialTheme.typography.titleMedium)
                 precio?.let { Text("Precio: $it", fontWeight = FontWeight.SemiBold) }
+                Text("Se cobra del saldo de la SIM $ranura.")
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Cómo comprarlo", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Se abrirá el marcador con ${paso.codigoMenu}. Pulsa llamar y sigue estos pasos:")
+                        Text(paso.pasos ?: "Busca «${paso.buscar}» en el menú.", fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium)
+                        if (paso.ruta != null) Text(if (paso.rutaDeducida) "Si el menú no coincide, busca «${paso.buscar}»."
+                            else "En el menú verás «${paso.buscar}».", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text("La compra no se puede deshacer. ETECSA te pedirá confirmar antes de cobrar.", color = ConnectTheme.estado.aviso,
+                    style = MaterialTheme.typography.bodySmall)
+                if (info.isNotEmpty()) {
+                    Text("Bueno saber", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    info.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                }
             } },
-            confirmButton = { Button(onClick = { marcar(paso.codigoMenu) }) { Text("Abrir ${paso.codigoMenu}") } },
-            dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } })
+            confirmButton = { Button(onClick = {
+                paso.pasos?.let { android.widget.Toast.makeText(contexto, "*133#: $it", android.widget.Toast.LENGTH_LONG).show() }
+                marcar(paso.codigoMenu)
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ${paso.codigoMenu}") } },
+            dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
         is PasoCompra.Resumen -> AlertDialog(onDismissRequest = alCerrar,
             title = { Text("Revisa antes de contratar") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -322,7 +344,10 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, a
             dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } })
         is PasoCompra.CanalExterno -> AlertDialog(onDismissRequest = alCerrar,
             title = { Text(cosa.nombre) },
-            text = { Text("Este plan no se compra con saldo: se compra en ${paso.canal.texto()}.") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Este plan no se compra con saldo: se compra en ${paso.canal.texto()}.")
+                info.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            } },
             confirmButton = { TextButton(onClick = alCerrar) { Text("Entendido") } })
     }
 }
