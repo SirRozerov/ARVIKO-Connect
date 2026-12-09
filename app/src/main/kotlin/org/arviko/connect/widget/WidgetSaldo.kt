@@ -48,8 +48,9 @@ class WidgetSaldo : AppWidgetProvider() {
             val app = c.applicationContext
             val am = AppWidgetManager.getInstance(app) ?: return
             val ids = am.getAppWidgetIds(ComponentName(app, WidgetSaldo::class.java))
-            if (ids.isEmpty()) return
-            CoroutineScope(Dispatchers.IO).launch { runCatching { pintar(app, am, ids) } }
+            val mini = am.getAppWidgetIds(ComponentName(app, WidgetMini::class.java))
+            if (ids.isEmpty() && mini.isEmpty()) return
+            CoroutineScope(Dispatchers.IO).launch { runCatching { pintar(app, am, ids, mini) } }
         }
 
         /** «Datos: 2 GB · vence 13 nov» (vacío si nunca se consultó). */
@@ -72,7 +73,10 @@ class WidgetSaldo : AppWidgetProvider() {
             datos = lineaDatos(datosPlan, datosPlanMs),
         )
 
-        private suspend fun pintar(c: Context, am: AppWidgetManager, ids: IntArray) {
+        /** Línea del widget pequeño: los datos si se consultaron; si no, la recarga. */
+        fun lineaMini(d: DatosWidget): String = d.datos.ifEmpty { d.recarga }
+
+        internal suspend fun pintar(c: Context, am: AppWidgetManager, ids: IntArray, mini: IntArray = IntArray(0)) {
             val subId = Sims.elegida(c, Sims.lista(c))?.subId ?: -1
             val ultimas = BaseConnect.de(c).consultas().ultimas(subId).first().associateBy { it.tipo }
             val saldo = ultimas[TipoConsulta.SALDO.name]
@@ -104,6 +108,25 @@ class WidgetSaldo : AppWidgetProvider() {
                 abrir?.let { setOnClickPendingIntent(R.id.widget_raiz, it) }
             }
             ids.forEach { am.updateAppWidget(it, v) }
+            if (mini.isNotEmpty()) {
+                val m = RemoteViews(c.packageName, R.layout.widget_mini).apply {
+                    setTextViewText(R.id.mini_saldo, d.saldo)
+                    setTextViewText(R.id.mini_linea, lineaMini(d))
+                    setContentDescription(R.id.mini_raiz, "Saldo ${d.saldo}. ${lineaMini(d)}. ${d.actualizado}. Toca para abrir ARVIKO.")
+                    abrir?.let { setOnClickPendingIntent(R.id.mini_raiz, it) }
+                }
+                mini.forEach { am.updateAppWidget(it, m) }
+            }
+        }
+    }
+}
+
+/** Widget pequeño (2×1): saldo y datos (o recarga). Igual que el grande, nunca consulta solo. */
+class WidgetMini : AppWidgetProvider() {
+    override fun onUpdate(c: Context, am: AppWidgetManager, ids: IntArray) {
+        val fin = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try { WidgetSaldo.pintar(c.applicationContext, am, IntArray(0), ids) } finally { fin.finish() }
         }
     }
 }

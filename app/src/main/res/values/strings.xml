@@ -4,5 +4,7 @@
     <string name="app_name" translatable="false">ARVIKO Connect</string>
     <string name="autocompletado_nombre" translatable="false">ARVIKO Connect (Nauta)</string>
     <string name="widget_descripcion">Tu saldo, tu bono y cuándo puedes recargar</string>
+    <string name="widget_mini_descripcion">Tu saldo y tus datos, en pequeño</string>
+    <string name="widget_mini_nombre">ARVIKO saldo</string>
     <string name="widget_sin_datos">Abre ARVIKO Connect para consultar</string>
 </resources>

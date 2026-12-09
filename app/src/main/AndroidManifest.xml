@@ -55,6 +55,12 @@
             <meta-data android:name="android.autofill" android:resource="@xml/autofill" />
         </service>
 
+        <receiver android:name=".widget.WidgetMini" android:exported="false" android:label="@string/widget_mini_nombre">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mini_info" />
+        </receiver>
         <receiver android:name=".widget.WidgetSaldo" android:exported="false" android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

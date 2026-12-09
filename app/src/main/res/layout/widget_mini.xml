@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget pequeño (2×1): saldo y, debajo, datos o la fecha de recarga. Solo lo último consultado. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mini_raiz"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_fondo"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="8dp">
+
+    <TextView android:id="@+id/mini_saldo" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:maxLines="1" android:text="—" android:textColor="#F2F3FF" android:textSize="20sp" android:textStyle="bold" />
+
+    <TextView android:id="@+id/mini_linea" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:maxLines="1" android:text="@string/widget_sin_datos" android:textColor="#A9AFD6" android:textSize="12sp" />
+</LinearLayout>

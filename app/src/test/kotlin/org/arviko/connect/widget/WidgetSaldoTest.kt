@@ -101,4 +101,11 @@ class RedTest {
         assertEquals("Sin señal", org.arviko.connect.ui.textoNivel(0))
         assertEquals("Señal: no disponible", org.arviko.connect.ui.textoNivel(null))
     }
+
+    @Test fun elPequenoEnsenaDatosOLaRecarga() {
+        val sinDatos = WidgetSaldo.datos("Saldo: 250.00 CUP.", null, EstadoRecarga.Disponible(estimado = false), null, ZoneId.of("America/Havana"))
+        assertEquals("Ya puedes recargar", WidgetSaldo.lineaMini(sinDatos))
+        val conDatos = sinDatos.copy(datos = "Datos: 2 GB")
+        assertEquals("Datos: 2 GB", WidgetSaldo.lineaMini(conDatos))
+    }
 }
