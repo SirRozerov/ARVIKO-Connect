@@ -15,7 +15,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -34,19 +36,19 @@ fun PantallaInicio(modifier: Modifier = Modifier) {
     val e = ConnectTheme.espaciado
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         Encabezado("Tus líneas", subtitulo = "ARVIKO Connect", mascota = EstadoMascota.EXITO)
-        DatosEjemplo.sims.forEach { TarjetaSim(it) }
-        Text("Accesos rápidos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = e.s))
-        AccesosRapidos()
-        TarjetaNauta(DatosEjemplo.nauta)
+        DatosEjemplo.sims.forEachIndexed { i, sim -> TarjetaSim(sim, Modifier.aparecer(i)) }
+        Text("Accesos rápidos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = e.s).aparecer(2))
+        AccesosRapidos(Modifier.aparecer(3))
+        TarjetaNauta(DatosEjemplo.nauta, Modifier.aparecer(4))
         AvisoEjemplo()
     }
 }
 
 @Composable
-private fun TarjetaSim(sim: SimEjemplo) {
+private fun TarjetaSim(sim: SimEjemplo, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val estado = ConnectTheme.estado
-    Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(ConnectTheme.espaciado.l), verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Etiqueta("SIM ${sim.ranura} · ${sim.nombre}", c.primaryContainer, c.onPrimaryContainer)
@@ -59,7 +61,7 @@ private fun TarjetaSim(sim: SimEjemplo) {
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Text("Saldo", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(sim.saldoCup, style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
+                    CifraAnimada(sim.saldoCup, MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = CIFRAS), FontWeight.Bold)
                     Text(" CUP", style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                 }
             }
@@ -105,15 +107,16 @@ private val ACCESOS = listOf(
 )
 
 @Composable
-private fun AccesosRapidos() {
+private fun AccesosRapidos(modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
         ACCESOS.chunked(3).forEach { fila ->
             Row(horizontalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
                 fila.forEach { a ->
                     // De momento no hace nada: la lógica USSD llega en la etapa siguiente.
-                    Surface(onClick = {}, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
-                        modifier = Modifier.weight(1f).heightIn(min = 96.dp)) {
+                    val toque = remember { MutableInteractionSource() }
+                    Surface(onClick = {}, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer, interactionSource = toque,
+                        modifier = Modifier.weight(1f).heightIn(min = 96.dp).rebote(toque)) {
                         Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             IconoEnCaja(a.icono, c.primaryContainer, c.onPrimaryContainer, 40.dp)
@@ -129,9 +132,9 @@ private fun AccesosRapidos() {
 }
 
 @Composable
-private fun TarjetaNauta(s: SesionNautaEjemplo) {
+private fun TarjetaNauta(s: SesionNautaEjemplo, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    Bloque("Sesión Nauta abierta", Iconos.Wifi) {
+    Bloque("Sesión Nauta abierta", Iconos.Wifi, modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
             Text(s.cuenta, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             Row {

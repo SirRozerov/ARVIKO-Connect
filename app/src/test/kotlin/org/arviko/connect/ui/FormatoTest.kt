@@ -26,4 +26,12 @@ class FormatoTest {
         assertEquals(2f, escalaLetra(1.9f, true), 0.001f)
         assertEquals(2.5f, escalaLetra(2.5f, true), 0.001f)
     }
+
+    @Test fun cantidadesDelSaldo() {
+        assertEquals(245.5, cantidad("245,50")!!, 0.0001)
+        assertEquals(1200.0, cantidad("1.200,00")!!, 0.0001)
+        assertEquals(null, cantidad("Sin bono"))
+        assertEquals("245,50", cantidadTexto(245.5))
+        assertEquals("0,00", cantidadTexto(0.0))
+    }
 }

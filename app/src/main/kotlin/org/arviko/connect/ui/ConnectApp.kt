@@ -1,5 +1,13 @@
 package org.arviko.connect.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,13 +75,18 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
             val e = ConnectTheme.espaciado
             val margen = Modifier.fillMaxSize().statusBarsPadding()
             val interior = PaddingValues(start = e.l, end = e.l, top = e.l, bottom = relleno.calculateBottomPadding() + e.l)
-            when (pestana) {
+            // Cambio de pestaña: fundido corto (nada si las animaciones están quitadas).
+            val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+            AnimatedContent(pestana, label = "pestaña", transitionSpec = {
+                if (quieta) EnterTransition.None togetherWith ExitTransition.None
+                else (fadeIn(tween(200, delayMillis = 60)) + slideInVertically(tween(260)) { it / 40 }) togetherWith fadeOut(tween(90))
+            }) { pestana -> when (pestana) {
                 Pestana.INICIO -> PantallaInicio(margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.COMPRAR -> PantallaComprar(interior, margen)
                 Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.MOVIL -> PantallaMovil(margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.NAUTA -> PantallaPronto(pestana, margen.padding(interior))
-            }
+            } }
         }
     }
 }

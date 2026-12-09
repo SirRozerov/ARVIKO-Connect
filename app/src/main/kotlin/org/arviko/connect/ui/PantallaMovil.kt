@@ -14,7 +14,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +35,9 @@ import org.arviko.connect.core.catalog.CargadorCatalogo
 import org.arviko.connect.core.catalog.CodigoUssd
 import org.arviko.connect.core.catalog.TipoCodigo
 import org.arviko.connect.core.designsystem.ConnectTheme
+import org.arviko.connect.core.designsystem.EstadoMascota
 import org.arviko.connect.core.designsystem.Iconos
+import kotlinx.coroutines.delay
 
 /** Nombre corto y claro de cada código del catálogo («saldo» → «Saldo principal»). */
 fun CodigoUssd.nombre(): String = when (id) {
@@ -65,10 +69,17 @@ fun PantallaMovil(modifier: Modifier = Modifier) {
     var aviso by rememberSaveable { mutableStateOf<String?>(null) }
     val e = ConnectTheme.espaciado
     val c = MaterialTheme.colorScheme
-    val pronto = { que: String -> aviso = "«$que» funcionará cuando llegue la conexión con el teléfono." }
+    // ARVIKO reacciona: busca señal un momento y luego avisa de que esto llegará con la telefonía.
+    var mascota by remember { mutableStateOf<EstadoMascota?>(null) }
+    var pulsado by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pulsado) {
+        if (pulsado == 0) return@LaunchedEffect
+        mascota = EstadoMascota.CARGANDO; delay(1200); mascota = EstadoMascota.VACIO
+    }
+    val pronto = { que: String -> aviso = "«$que» funcionará cuando llegue la conexión con el teléfono."; pulsado++ }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
-        Encabezado("Tu móvil", subtitulo = "Consultas, transferencias y recargas")
+        Encabezado("Tu móvil", subtitulo = "Consultas, transferencias y recargas", mascota = mascota)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(e.s)) {
             DatosEjemplo.sims.forEach { sim ->
                 FilterChip(selected = sim.ranura == ranura, onClick = { ranura = sim.ranura },
@@ -80,7 +91,7 @@ fun PantallaMovil(modifier: Modifier = Modifier) {
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
 
-        Bloque("Consultar", Iconos.Saldo) {
+        Bloque("Consultar", Iconos.Saldo, Modifier.aparecer(1)) {
             val consultas = catalogo.codigos.filter { it.tipo == TipoCodigo.CONSULTA }
             consultas.forEachIndexed { i, cod ->
                 if (i > 0) HorizontalDivider(color = c.outlineVariant)
@@ -88,7 +99,7 @@ fun PantallaMovil(modifier: Modifier = Modifier) {
             }
         }
 
-        Bloque("Transferir saldo", Iconos.Transferir) {
+        Bloque("Transferir saldo", Iconos.Transferir, Modifier.aparecer(2)) {
             Text("Envía saldo a otro número Cubacel con el menú oficial de ETECSA.", style = MaterialTheme.typography.bodyMedium)
             Text("Tu PIN de transferencia no se guarda nunca: lo escribes tú cada vez.", style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant, modifier = Modifier.padding(top = e.xs))
@@ -98,14 +109,14 @@ fun PantallaMovil(modifier: Modifier = Modifier) {
             codigos["menu_transferencias"]?.let { Codigo("Menú oficial: ${it.codigo}") }
         }
 
-        Bloque("Recargar", Iconos.Recargar) {
+        Bloque("Recargar", Iconos.Recargar, Modifier.aparecer(3)) {
             Text("Recarga con el código de tu tarjeta. ARVIKO solo lo marca por ti.", style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(onClick = { pronto("Recargar con código") }, modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
                 Text("Recargar con código")
             }
         }
 
-        Bloque("Llamadas especiales", Iconos.Llamar) {
+        Bloque("Llamadas especiales", Iconos.Llamar, Modifier.aparecer(4)) {
             listOfNotNull(codigos["cobro_revertido"], codigos["numero_privado"]).forEachIndexed { i, cod ->
                 if (i > 0) HorizontalDivider(color = c.outlineVariant)
                 FilaCodigo(cod, accion = "Usar") { pronto(cod.nombre()) }
@@ -122,7 +133,8 @@ private fun FilaCodigo(cod: CodigoUssd, accion: String = "Consultar", alPulsar: 
             Text(cod.nombre(), style = MaterialTheme.typography.bodyLarge)
             Codigo(cod.codigo)
         }
-        OutlinedButton(onClick = alPulsar, modifier = Modifier.heightIn(min = 48.dp)) { Text(accion) }
+        val toque = remember { MutableInteractionSource() }
+        OutlinedButton(onClick = alPulsar, interactionSource = toque, modifier = Modifier.heightIn(min = 48.dp).rebote(toque)) { Text(accion) }
     }
 }
 
