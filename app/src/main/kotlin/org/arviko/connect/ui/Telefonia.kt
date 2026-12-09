@@ -150,7 +150,7 @@ class Telefonia internal constructor(
             }
             RespuestaUssd.SinPermiso -> { mascota = null; pendiente = tipo to codigo }
         }
-        return r is RespuestaUssd.Correcta
+        return seguirCola(r)
     }
 
     /** Sin permiso: el marcador con el código (la respuesta de ETECSA la verá la persona en pantalla). */
@@ -170,27 +170,19 @@ class Telefonia internal constructor(
     fun transferir(numero: String, montoCup: Long, pin: CharArray, ahora: Long = System.currentTimeMillis()): Boolean {
         val codigo = codigoTransferencia(numero, pin, montoCup)
         pin.fill('0')
-        if (codigo == null || transfiriendo || ahora - ultimaTransferenciaMs < 30_000) return false
+        if (codigo == null || transfiriendo || enCurso != null || ahora - ultimaTransferenciaMs < 30_000) return false
         ultimaTransferenciaMs = ahora
-        transfiriendo = true; mascota = EstadoMascota.CARGANDO
         val subId = sim?.subId ?: -1
         val oculto = numeroOculto(numero)
+        // Por la ventana del sistema (como las compras): en algunos móviles Android rechaza la
+        // transferencia en segundo plano («ETECSA no pudo responder»). El código vive solo aquí, en memoria.
+        val directo = org.arviko.connect.telefonia.marcarCompra(contexto, codigo, sim?.subId)
+        resultadoTransferencia = ResultadoTransferencia(true, "Mira la ventana de ETECSA",
+            if (directo) "ETECSA te dirá si la transferencia de $montoCup CUP a $oculto se hizo. Si te pide confirmar, escribe 1 y pulsa Enviar."
+            else "Se abrió el marcador: pulsa llamar para enviar la transferencia de $montoCup CUP a $oculto.", "")
         alcance.launch {
-            val r = repo.transferir(subId, codigo)
-            transfiriendo = false
-            resultadoTransferencia = when (r) {
-                is RespuestaUssd.Correcta -> interpretarTransferencia(r.texto, montoCup, oculto)
-                is RespuestaUssd.Fallida -> ResultadoTransferencia(false, "No se pudo enviar", r.motivo, "")
-                RespuestaUssd.SinPermiso -> ResultadoTransferencia(false, "Falta el permiso «Teléfono»",
-                    "Dalo en Ajustes → Permisos para transferir desde ARVIKO.", "")
-            }
-            val ok = resultadoTransferencia?.exito == true
-            mascota = if (ok) EstadoMascota.EXITO else EstadoMascota.ERROR
-            if (ok) {
-                repo.apuntarCompra(org.arviko.connect.datos.CompraApuntada(subId = subId, productoId = TRANSFERENCIA,
-                    nombre = "Transferencia a $oculto", centimos = montoCup * 100, fechaMs = ahora))
-            }
-            delay(3500); if (enCurso == null) mascota = null
+            repo.apuntarCompra(org.arviko.connect.datos.CompraApuntada(subId = subId, productoId = TRANSFERENCIA,
+                nombre = "Transferencia a $oculto", centimos = montoCup * 100, fechaMs = ahora))
         }
         return true
     }
@@ -234,6 +226,9 @@ class Telefonia internal constructor(
      * Sin reintentos ni consultas automáticas detrás.
      */
     fun comprar(productoId: String, nombre: String, centimos: Long, codigo: String, ahora: Long = System.currentTimeMillis()): Boolean {
+        // Con una consulta en marcha, su código llegaría a la ventana de ETECSA que espera el «1»
+        // y ETECSA contestaría «Opción no válida». Primero termina la consulta.
+        if (enCurso != null || transfiriendo) return false
         if (ahora - ultimaCompraMs < 30_000) return false
         ultimaCompraMs = ahora
         val subId = sim?.subId
@@ -328,4 +323,12 @@ fun ElegirSim(t: Telefonia) {
             }
         }
     }
+}
+
+/** La cola de «Actualizar todo» sigue tras un fallo suelto; se para si no tiene sentido seguir. */
+internal fun seguirCola(r: RespuestaUssd): Boolean = when (r) {
+    is RespuestaUssd.Correcta -> true
+    RespuestaUssd.SinPermiso -> false
+    is RespuestaUssd.Fallida -> r.motivo != org.arviko.connect.telefonia.SIN_COBERTURA &&
+        r.salida != org.arviko.connect.telefonia.Salida.NINGUNA && r.salida != org.arviko.connect.telefonia.Salida.AJUSTES_RED
 }

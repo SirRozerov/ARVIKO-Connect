@@ -409,7 +409,7 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                         val ok = t?.comprar(cosa.id, cosa.nombre, ((cosa.precio ?: 0.0) * 100).toLong(), paso.codigo)
                             ?: run { marcar(paso.codigo); false }
                         if (ok) enviado = true
-                        else android.widget.Toast.makeText(contexto, "Espera un momento antes de otra compra.", android.widget.Toast.LENGTH_SHORT).show()
+                        else android.widget.Toast.makeText(contexto, "Espera un momento: termina la consulta o la compra anterior.", android.widget.Toast.LENGTH_SHORT).show()
                     }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
                     else Button(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
                 },

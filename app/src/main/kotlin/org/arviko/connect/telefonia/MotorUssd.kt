@@ -86,6 +86,9 @@ class MotorUssd(private val contexto: Context) {
     }
 
     private suspend fun enviarUnaVez(subId: Int?, codigo: String, clave: Int): RespuestaUssd {
+        // Tras abrir una compra, la ventana de ETECSA espera el «1»: ningún código hasta que pase.
+        val compra = compraAbiertaHasta - android.os.SystemClock.elapsedRealtime()
+        if (compra > 0) kotlinx.coroutines.delay(compra)
         val espera = (ultimoEnvio[clave] ?: 0L) + SEPARACION_MS - android.os.SystemClock.elapsedRealtime()
         if (espera > 0) kotlinx.coroutines.delay(espera)
         try { return enviarAhora(subId, codigo) } finally { ultimoEnvio[clave] = android.os.SystemClock.elapsedRealtime() }
@@ -154,7 +157,12 @@ fun abrirMarcador(c: Context, codigo: String) {
  * ETECSA responde con su «Marque 1 para confirmar» en la ventana del sistema: la persona confirma allí.
  * Sin permiso de llamadas o si falla, abre el marcador con el código escrito. Devuelve true si se marcó directo.
  */
+/** Hasta cuándo (elapsedRealtime) puede seguir abierta la ventana «Marque 1» de una compra. */
+@Volatile var compraAbiertaHasta = 0L
+const val VENTANA_COMPRA_MS = 60_000L
+
 fun marcarCompra(c: Context, codigo: String, subId: Int?): Boolean {
+    compraAbiertaHasta = android.os.SystemClock.elapsedRealtime() + VENTANA_COMPRA_MS
     val uri = Uri.fromParts("tel", codigo, null)
     if (c.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
         val ok = runCatching {

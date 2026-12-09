@@ -164,18 +164,20 @@ class InicioTest {
         regla.waitForIdle()
         regla.mainClock.autoAdvance = false
         regla.onNodeWithText("Número Cubacel").performScrollTo().performTextInput("+53 5123 4523")
-        regla.onNodeWithText("Monto en CUP").performTextInput("100")
+        regla.onNodeWithText("Monto CUP").performTextInput("100")
+        regla.onNodeWithText("PIN").performScrollTo().performTextInput("1234")
+        regla.onNodeWithText("Guardar en frecuentes").performScrollTo().performClick()
+        repeat(3) { avanzar() }
         regla.onNodeWithText("Nombre (opcional)").performScrollTo().performTextInput("Mamá")
-        regla.onNodeWithText("PIN de transferencia").performScrollTo().performTextInput("1234")
-        regla.onNodeWithText("Revisar transferencia").performScrollTo().performClick()
+        guardar("panel-transferir")
+        regla.onNodeWithText("Transferir 100 CUP").performScrollTo().performClick()
         esperarTexto("Vas a transferir 100 CUP a 5*****23")
         regla.onNodeWithText("Transferir 100 CUP ahora", substring = false).assertExists()
         regla.onNodeWithText("Se guardará en frecuentes como «Mamá».").assertExists()
         guardar("resumen-transferencia", regla.onNode(isDialog()))
         regla.onNodeWithText("Transferir 100 CUP ahora", substring = false).performClick()
-        // ARVIKO la envía y traduce la respuesta de ETECSA.
-        esperarTexto("Transferiste 100 CUP a 5*****23")
-        regla.onNodeWithText("Tu saldo ahora: 150 CUP").assertExists()
+        // Se abre la ventana de ETECSA (como las compras): allí se ve si se hizo.
+        esperarTexto("Mira la ventana de ETECSA")
         guardar("transferencia-hecha", regla.onNode(isDialog()))
         regla.onNodeWithText("Entendido").performClick()
         repeat(20) { avanzar() }

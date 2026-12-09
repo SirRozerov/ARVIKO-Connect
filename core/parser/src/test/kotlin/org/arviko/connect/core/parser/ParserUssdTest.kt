@@ -63,4 +63,15 @@ class ParserUssdTest {
     fun `respuesta vacia`() {
         assertInstanceOf(ResultadoParseo.NoInterpretado::class.java, ParserUssd.parsear(TipoConsulta.SALDO, "  ", hoy))
     }
+
+    /** Respuesta REAL de ETECSA (9 dic 2026, *222*328#): toDus no debe tapar los datos. */
+    @Test
+    fun `datos reales con toDus no activo`() {
+        val r = ParserUssd.parsear(TipoConsulta.DATOS,
+            "Tarifa: No activa. toDus: 1024.00 MB no activos. Datos: 1.91 GB validos 23 dias.", hoy) as ResultadoParseo.Interpretado
+        val primero = r.saldos.first()
+        assertEquals((1.91 * 1024 * 1024 * 1024).toLong(), (primero.cantidad as Cantidad.Datos).bytes)
+        assertEquals(hoy.plusDays(23), primero.vence)
+        assertEquals(1024L * 1024 * 1024, (r.saldos[1].cantidad as Cantidad.Datos).bytes)
+    }
 }

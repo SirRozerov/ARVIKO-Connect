@@ -28,6 +28,10 @@ object ParserUssd {
     private val HMS = Regex("""\b(\d{1,4}):([0-5]\d):([0-5]\d)\b""")
     private val MINUTOS = Regex("""$NUM\s*min(?:utos?)?\b""", RegexOption.IGNORE_CASE)
     private val SMS = Regex("""(\d+)\s*SMS\b""", RegexOption.IGNORE_CASE)
+    /** Separa «… MB no activos. Datos: 1.91 GB …» sin partir decimales con punto («1.91»). */
+    private val TRAMO = Regex("""(?<!\d)\.(?!\d)|;|\n""")
+    private val SECUNDARIO = Regex("""todus|nacional|bono|no\s+activ""", RegexOption.IGNORE_CASE)
+    private val DIAS = Regex("""v[aá]lid[oa]s?\s+(?:por\s+)?(\d{1,3})\s+d[ií]as?""", RegexOption.IGNORE_CASE)
     private val FECHA = Regex("""\b(\d{1,2})[-/](\d{1,2})[-/](\d{2}|\d{4})\b""")
 
     fun parsear(tipo: TipoConsulta, respuesta: String, hoy: LocalDate = LocalDate.now()): ResultadoParseo {
@@ -38,8 +42,15 @@ object ParserUssd {
                 val moneda = Moneda.valueOf(m.groupValues[2].uppercase())
                 add(Saldo(tipoDinero(tipo), Cantidad.Dinero(aCentimos(m.groupValues[1]), moneda), vence))
             }
-            DATOS.findAll(respuesta).forEach { m ->
-                add(Saldo(TipoSaldo.DATOS, Cantidad.Datos(aBytes(m.groupValues[1], m.groupValues[2])), vence))
+            // Por tramos («Tarifa: … . toDus: 1024.00 MB no activos. Datos: 1.91 GB validos 23 dias.»):
+            // primero los datos de uso general; toDus, nacionales o «no activos» van detrás.
+            val tramos = TRAMO.split(respuesta).filter { it.isNotBlank() }
+            tramos.flatMap { t ->
+                val secundario = SECUNDARIO.containsMatchIn(t)
+                val venceTramo = DIAS.find(t)?.let { hoy.plusDays(it.groupValues[1].toLong()) } ?: vence
+                DATOS.findAll(t).map { m -> Triple(secundario, m, venceTramo) }.toList()
+            }.sortedBy { it.first }.forEach { (_, m, v) ->
+                add(Saldo(TipoSaldo.DATOS, Cantidad.Datos(aBytes(m.groupValues[1], m.groupValues[2])), v))
             }
             val tiempos = HMS.findAll(respuesta).map { m ->
                 val (h, mi, s) = m.destructured

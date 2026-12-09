@@ -560,7 +560,7 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
     var resumen by rememberSaveable { mutableStateOf<String?>(null) }
     var anotando by rememberSaveable { mutableStateOf(false) }
     var alias by rememberSaveable { mutableStateOf("") }
-    var guardarFrecuente by rememberSaveable { mutableStateOf(true) }
+    var guardarFrecuente by rememberSaveable { mutableStateOf(false) }
     var gestionando by rememberSaveable { mutableStateOf(false) }
     val agenda = remember { RepositorioDestinatarios.de(contexto) }
     val frecuentes by remember { agenda.frecuentes() }.collectAsState(emptyList())
@@ -583,14 +583,18 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
                 TextButton(onClick = { gestionando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(numero, { numero = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' }.take(16) },
-                label = { Text("Número Cubacel") }, singleLine = true, isError = numero.isNotBlank() && destino == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.weight(1f))
-            TextButton(onClick = elegir, modifier = Modifier.heightIn(min = 48.dp).padding(start = 6.dp)) { Text("Contactos") }
+        // Compacto: destinatario en una fila; monto y PIN lado a lado; un solo botón.
+        OutlinedTextField(numero, { numero = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' }.take(16) },
+            label = { Text("Número Cubacel") }, singleLine = true, isError = numero.isNotBlank() && destino == null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth(),
+            trailingIcon = { TextButton(onClick = elegir, modifier = Modifier.heightIn(min = 48.dp)) { Text("Contactos") } })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(monto, { monto = it.filter(Char::isDigit).take(6) }, label = { Text("Monto CUP") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8) }, label = { Text("PIN") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                modifier = Modifier.weight(1f).semantics { contentDescription = "PIN de transferencia. ARVIKO no lo guarda." })
         }
-        OutlinedTextField(monto, { monto = it.filter(Char::isDigit).take(6) }, label = { Text("Monto en CUP") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
         // Montos rápidos (en CUP): reparten el ancho y nunca se cortan.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("25", "50", "100", "200").forEach { m ->
@@ -601,32 +605,35 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(guardarFrecuente, role = Role.Checkbox) { guardarFrecuente = it }) {
-            Checkbox(guardarFrecuente, onCheckedChange = null)
-            Text("Guardar en frecuentes", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(guardarFrecuente, role = Role.Switch) { guardarFrecuente = it }) {
+            Text("Guardar en frecuentes", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(guardarFrecuente, onCheckedChange = null)
         }
         if (guardarFrecuente) OutlinedTextField(alias, { alias = it.take(30) }, label = { Text("Nombre (opcional)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8) }, label = { Text("PIN de transferencia") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            supportingText = { Text("ARVIKO no lo guarda: se borra al terminar.") }, modifier = Modifier.fillMaxWidth())
         val toque = remember { MutableInteractionSource() }
         val enviando = telefonia?.transfiriendo == true
         Button(onClick = { resumen = "transferir" }, enabled = destino != null && cup != null && pin.length in 4..8 && !enviando,
             interactionSource = toque, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque)) {
-            Text(if (enviando) "Transfiriendo…" else "Revisar transferencia")
+            Text(if (enviando) "Transfiriendo…" else cup?.let { "Transferir $it CUP" } ?: "Transferir")
         }
-        TextButton(onClick = abrirMenuTransferir, modifier = Modifier.heightIn(min = 48.dp)) { Text("¿No tienes PIN? Créalo en el menú de ETECSA") }
+        TextButton(onClick = abrirMenuTransferir, modifier = Modifier.heightIn(min = 48.dp)) { Text("¿No tienes PIN? Créalo en ETECSA") }
 
-        HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 6.dp))
-        Text("Recargar con tarjeta", style = MaterialTheme.typography.titleSmall)
-        OutlinedTextField(codigo, { codigo = it.filter(Char::isDigit).take(20) }, label = { Text("Código de la tarjeta") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            modifier = Modifier.fillMaxWidth())
-        val toque2 = remember { MutableInteractionSource() }
-        OutlinedButton(onClick = { resumen = "recargar" }, enabled = codigo.length >= 10, interactionSource = toque2,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque2)) { Text("Revisar recarga") }
-        TextButton(onClick = { anotando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Anotar una recarga que ya hice") }
+        // Recarga con tarjeta: su propia tarjeta pequeña.
+        Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Recargar con tarjeta", style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(codigo, { codigo = it.filter(Char::isDigit).take(20) }, label = { Text("Código") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.weight(1f).semantics { contentDescription = "Código de la tarjeta" })
+                    val toque2 = remember { MutableInteractionSource() }
+                    Button(onClick = { resumen = "recargar" }, enabled = codigo.length >= 10, interactionSource = toque2,
+                        modifier = Modifier.heightIn(min = 56.dp).rebote(toque2)) { Text("Recargar") }
+                }
+                TextButton(onClick = { anotando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Anotar una recarga que ya hice") }
+            }
+        }
     }
 
     telefonia?.resultadoTransferencia?.let { r ->
@@ -642,7 +649,7 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
         "transferir" -> if (destino != null && cup != null) HojaResumen(
             titulo = "Revisa la transferencia",
             lineas = listOf("Vas a transferir $cup CUP a ${numeroOculto(destino)}", "Desde $simTexto"),
-            nota = "ARVIKO envía la transferencia a ETECSA con tu PIN y te enseña la respuesta. El PIN no se guarda." +
+            nota = "Se abre la ventana de ETECSA con la transferencia; allí ves si se hizo. El PIN no se guarda." +
                 if (!TRANSFERENCIA_VERIFICADA) " Es una función nueva: si ETECSA contesta algo raro, cuéntanoslo." else "",
             confirmar = "Transferir $cup CUP ahora",
             alCerrar = { resumen = null },
