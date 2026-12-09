@@ -158,6 +158,9 @@ class Telefonia internal constructor(
 
     fun marcar(codigo: String) = abrirMarcador(contexto, codigo)
 
+    /** *99 o #31# con el número: llamada con la SIM elegida (no usa la cola de códigos). */
+    fun llamar(codigo: String) = org.arviko.connect.telefonia.marcarDirecto(contexto, codigo, sim?.subId)
+
     var transfiriendo by mutableStateOf(false); private set
     var resultadoTransferencia by mutableStateOf<ResultadoTransferencia?>(null)
     private var ultimaTransferenciaMs = 0L

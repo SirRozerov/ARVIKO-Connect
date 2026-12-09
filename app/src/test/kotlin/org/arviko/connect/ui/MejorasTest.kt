@@ -46,4 +46,11 @@ class MejorasTest {
         val e = eventos(emptyList(), listOf(compra("comb-120", 5)), emptyList()).single()
         assertEquals("comb-120", e.planId)
     }
+
+    @Test fun numeroParaLlamarLimpio() {
+        assertEquals("51234567", numeroParaLlamar("+53 5 123-4567"))
+        assertEquals("51234567", numeroParaLlamar("0053 51234567"))
+        assertEquals("51234567", numeroParaLlamar("51234567"))
+        assertNull(numeroParaLlamar("123"))
+    }
 }

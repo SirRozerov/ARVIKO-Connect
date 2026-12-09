@@ -170,6 +170,14 @@ const val VENTANA_COMPRA_MS = 60_000L
 
 fun marcarCompra(c: Context, codigo: String, subId: Int?): Boolean {
     compraAbiertaHasta = android.os.SystemClock.elapsedRealtime() + VENTANA_COMPRA_MS
+    return marcarDirecto(c, codigo, subId)
+}
+
+/**
+ * Llama (o marca un código) con la SIM elegida: con permiso de llamadas, directo; sin él o si falla,
+ * el marcador con el número escrito. No pasa por la cola USSD. Devuelve true si se llamó directo.
+ */
+fun marcarDirecto(c: Context, codigo: String, subId: Int?): Boolean {
     val uri = Uri.fromParts("tel", codigo, null)
     if (c.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
         val ok = runCatching {

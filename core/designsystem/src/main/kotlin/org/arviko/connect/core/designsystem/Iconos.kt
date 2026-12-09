@@ -140,4 +140,38 @@ object Iconos {
         puntas.drop(1).forEach { (x, y) -> lineTo(x, y) }
         close()
     }
+    // Copiados de ARVIKO Shop (misma familia de iconos).
+    val Importar = icono("importar") {
+        moveTo(12f, 3.5f); lineTo(12f, 15f)
+        moveTo(7f, 10.5f); lineTo(12f, 15.5f); lineTo(17f, 10.5f)
+        moveTo(4.5f, 15.5f); lineTo(4.5f, 19.5f); lineTo(19.5f, 19.5f); lineTo(19.5f, 15.5f)
+    }
+
+    /** Cámara de fotos redondeada (Instagram), dibujada en trazo, en el color del tema. */
+    val Instagram = icono("instagram", relleno = { circulo(16.8f, 7.2f, 0.9f) }) {
+        moveTo(7f, 3.5f); lineTo(17f, 3.5f); quadTo(20.5f, 3.5f, 20.5f, 7f); lineTo(20.5f, 17f); quadTo(20.5f, 20.5f, 17f, 20.5f)
+        lineTo(7f, 20.5f); quadTo(3.5f, 20.5f, 3.5f, 17f); lineTo(3.5f, 7f); quadTo(3.5f, 3.5f, 7f, 3.5f); close()
+        circulo(12f, 12f, 4f)
+    }
+
+    /** Globo de conversación redondo con teléfono (canal de WhatsApp). */
+    val Whatsapp = icono("whatsapp") {
+        moveTo(4.5f, 20f); lineTo(5.6f, 16.2f)
+        arcTo(8.5f, 8.5f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 8.2f, y1 = 19.4f); close()
+        moveTo(9f, 8.5f); quadTo(9f, 12.5f, 13f, 15f); quadTo(14.5f, 15.6f, 15.3f, 14.3f)
+    }
+
+    /** Gato-pulpo estilizado (GitHub): solo un contorno simple. */
+    val Github = icono("github") {
+        circulo(12f, 12f, 8.5f)
+        moveTo(9.5f, 20f); lineTo(9.5f, 16.5f); moveTo(14.5f, 20f); lineTo(14.5f, 16.5f)
+    }
+
+    /** Globo terráqueo: la web del proyecto. */
+    val Web = icono("web") {
+        circulo(12f, 12f, 8.5f)
+        moveTo(3.5f, 12f); lineTo(20.5f, 12f)
+        moveTo(12f, 3.5f); quadTo(7.5f, 12f, 12f, 20.5f)
+        moveTo(12f, 3.5f); quadTo(16.5f, 12f, 12f, 20.5f)
+    }
 }

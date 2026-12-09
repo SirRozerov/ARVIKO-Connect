@@ -148,7 +148,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
         TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1))
         Seccion("Llamadas", Iconos.Llamar, Modifier.aparecer(3)) {
-            Llamadas { prefijo -> t?.marcar(prefijo) }
+            Llamadas { codigo -> t?.llamar(codigo) }
         }
         Seccion("Transferir y recargar", Iconos.Transferir, Modifier.aparecer(4)) {
             RecargaYTransferencia(
@@ -528,16 +528,32 @@ private fun Seccion(titulo: String, icono: ImageVector, modifier: Modifier = Mod
 /* ---------- Llamadas ---------- */
 
 @Composable
-private fun Llamadas(marcar: (String) -> Unit) {
+private fun Llamadas(llamar: (String) -> Unit) {
+    val contexto = LocalContext.current
     var prefijo by remember { mutableStateOf("") }
-    val elegir = rememberElegirContacto { k -> marcar(prefijo + (k?.numero?.let { numeroCubacel(it) ?: it.filter { ch -> ch.isDigit() || ch == '+' } } ?: "")) }
+    val elegir = rememberElegirContacto { k ->
+        if (k == null) return@rememberElegirContacto // cancelado: no se hace nada
+        val n = numeroParaLlamar(k.numero)
+        if (n == null) android.widget.Toast.makeText(contexto, "Ese contacto no tiene un número que se pueda usar.", android.widget.Toast.LENGTH_LONG).show()
+        else llamar(prefijo + n)
+    }
     Column {
-        FilaLlamada("Llamar", "Abre el teléfono para marcar", Iconos.Llamar) { marcar("") }
+        FilaLlamada("Llamar", "Abre el teléfono para marcar", Iconos.Llamar) {
+            org.arviko.connect.telefonia.abrirSeguro(contexto, android.content.Intent(android.content.Intent.ACTION_DIAL),
+                "Este teléfono no tiene marcador.")
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         FilaLlamada("Llamar a cobro revertido", "Paga quien recibe la llamada. Elige el contacto", Iconos.Asterisco) { prefijo = "*99"; elegir() }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         FilaLlamada("Llamada con número oculto", "No ven tu número. Elige el contacto", Iconos.Oculto) { prefijo = "#31#"; elegir() }
     }
+}
+
+/** «+53 5 123-4567» → «51234567»: solo cifras, sin el 53 delante; los 8 últimos. Null si no hay bastantes. */
+internal fun numeroParaLlamar(texto: String): String? {
+    var d = texto.filter(Char::isDigit)
+    if (d.startsWith("0053")) d = d.drop(4) else if (d.startsWith("53") && d.length > 8) d = d.drop(2)
+    return if (d.length >= 8) d.takeLast(8) else null
 }
 
 @Composable

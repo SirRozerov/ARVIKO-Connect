@@ -64,7 +64,7 @@ class CapturasTest {
         regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
         regla.onNodeWithText("Seguridad y privacidad").performClick()
         regla.onNodeWithText("Bloquear con PIN").assertExists()
-        regla.onNodeWithText("Buscar actualización").assertExists()
+        regla.onNodeWithText("Buscar actualizaciones", substring = true).assertExists()
         regla.onNodeWithText("Síguenos").assertExists()
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         File(dir, "3-ajustes-seguridad.png").outputStream().use {

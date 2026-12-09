@@ -1,5 +1,10 @@
 package org.arviko.connect.acerca
 
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -43,37 +48,63 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
     val alcance = rememberCoroutineScope()
     var buscando by remember { mutableStateOf(false) }
     var resultado by remember { mutableStateOf<EstadoActualizacion?>(null) }
-    Bloque("Actualizaciones", Iconos.Reloj, modifier) {
-        Text("Tienes la versión ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyLarge)
-        Text("Se consultará la web de ARVIKO; no se envía ningún dato tuyo.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = { buscando = true; alcance.launch { resultado = buscar(); buscando = false } }, enabled = !buscando,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
-            Text(if (buscando) "Buscando…" else "Buscar actualización")
-        }
-        var aviso by remember { mutableStateOf(AvisoVersion.activo(c)) }
-        var soloWifi by remember { mutableStateOf(AvisoVersion.soloWifi(c)) }
-        FilaInterruptor("Avisarme de versiones nuevas", "Consulta la web de ARVIKO cada 6 h; no envía datos tuyos.", aviso) {
-            aviso = it; AvisoVersion.guardar(c, it, soloWifi)
-        }
-        if (aviso) FilaInterruptor("Solo con Wi-Fi", "Para no gastar datos móviles.", soloWifi) {
-            soloWifi = it; AvisoVersion.guardar(c, aviso, it)
-        }
-        when (val r = resultado) {
-            EstadoActualizacion.AlDia -> Text("Tienes la última versión.", color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 6.dp))
-            EstadoActualizacion.SinPublicar -> Text("Aún no hay actualizaciones publicadas.", modifier = Modifier.padding(top = 6.dp))
-            is EstadoActualizacion.NoSePudo -> Text("No se pudo comprobar: ${r.motivo}.", color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 6.dp))
-            is EstadoActualizacion.Nueva -> AlertDialog(
-                onDismissRequest = { resultado = null },
-                title = { Text("Versión ${r.v.nombre} disponible") },
-                text = { Text(r.v.notas.ifBlank { "Hay una versión nueva de ARVIKO Connect." } +
-                    "\n\nSe abrirá la descarga en tu navegador; Android te pedirá permiso para instalarla.") },
-                confirmButton = { Button(onClick = { abrirWeb(c, r.v.url); resultado = null }) { Text("Descargar") } },
-                dismissButton = { TextButton(onClick = { resultado = null }) { Text("Ahora no") } },
-            )
-            null -> {}
+    val col = MaterialTheme.colorScheme
+    // Como en ARVIKO Shop: tarjeta con degradado azul, la mascota al lado y un botón grande que «respira».
+    val degradado = androidx.compose.ui.graphics.Brush.linearGradient(listOf(col.primary.copy(alpha = 0.28f), col.secondary.copy(alpha = 0.14f)))
+    val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+    val respira = if (quieta || buscando) 1f else androidx.compose.animation.core.rememberInfiniteTransition(label = "respira").animateFloat(1f, 1.03f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100), androidx.compose.animation.core.RepeatMode.Reverse), label = "boton").value
+    androidx.compose.material3.Surface(color = col.surfaceContainerHigh, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        modifier = modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.Column(Modifier.background(degradado).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                org.arviko.connect.core.designsystem.Mascota(when {
+                    buscando -> org.arviko.connect.core.designsystem.EstadoMascota.CARGANDO
+                    resultado is EstadoActualizacion.Nueva || resultado == EstadoActualizacion.AlDia -> org.arviko.connect.core.designsystem.EstadoMascota.EXITO
+                    resultado is EstadoActualizacion.NoSePudo -> org.arviko.connect.core.designsystem.EstadoMascota.ERROR
+                    else -> org.arviko.connect.core.designsystem.EstadoMascota.VACIO
+                }, tamano = 72.dp)
+                androidx.compose.foundation.layout.Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text("ARVIKO Connect", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text("Versión ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = col.onSurfaceVariant)
+                    Text(when {
+                        buscando -> "Estoy mirando si hay algo nuevo…"
+                        resultado is EstadoActualizacion.Nueva -> "¡Tengo novedades para ti!"
+                        resultado == EstadoActualizacion.AlDia -> "¡Estás al día!"
+                        resultado == EstadoActualizacion.SinPublicar -> "Aún no hay versiones publicadas."
+                        resultado is EstadoActualizacion.NoSePudo -> "Hoy no pude mirar. Prueba otra vez."
+                        else -> "¿Quieres ver si hay una versión nueva? Tus datos siempre se quedan."
+                    }, style = MaterialTheme.typography.bodySmall, color = col.secondary, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+            Button(onClick = { buscando = true; alcance.launch { resultado = buscar(); buscando = false } }, enabled = !buscando,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).graphicsLayer { scaleX = respira; scaleY = respira }) {
+                if (buscando) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else androidx.compose.material3.Icon(Iconos.Importar, null, Modifier.size(20.dp))
+                Text(if (buscando) "  Comprobando…" else "  Buscar actualizaciones")
+            }
+            when (val r = resultado) {
+                EstadoActualizacion.AlDia -> Text("Tienes la última versión.", color = col.primary)
+                is EstadoActualizacion.NoSePudo -> Text("No se pudo comprobar: ${r.motivo}.", color = col.error)
+                is EstadoActualizacion.Nueva -> AlertDialog(
+                    onDismissRequest = { resultado = null },
+                    title = { Text("Versión ${r.v.nombre} disponible") },
+                    text = { Text(r.v.notas.ifBlank { "Hay una versión nueva de ARVIKO Connect." } +
+                        "\n\nSe abrirá la descarga en tu navegador; Android te pedirá permiso para instalarla. Tus datos se quedan.") },
+                    confirmButton = { Button(onClick = { abrirWeb(c, r.v.url); resultado = null }) { Text("Descargar") } },
+                    dismissButton = { TextButton(onClick = { resultado = null }) { Text("Ahora no") } },
+                )
+                else -> {}
+            }
+            var aviso by remember { mutableStateOf(AvisoVersion.activo(c)) }
+            var soloWifi by remember { mutableStateOf(AvisoVersion.soloWifi(c)) }
+            FilaInterruptor("Avisarme de versiones nuevas", "Mira la web de ARVIKO cada 6 h; no envía datos tuyos.", aviso) {
+                aviso = it; AvisoVersion.guardar(c, it, soloWifi)
+            }
+            if (aviso) FilaInterruptor("Solo con Wi-Fi", "Para no gastar datos móviles.", soloWifi) {
+                soloWifi = it; AvisoVersion.guardar(c, aviso, it)
+            }
         }
     }
 }
@@ -83,13 +114,22 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
 fun BloqueSiguenos(modifier: Modifier = Modifier) {
     val c = LocalContext.current
     Bloque("Síguenos", Iconos.Estrella, modifier) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.INSTAGRAM) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Instagram") }
-            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WHATSAPP) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("WhatsApp") }
+        Text("Novedades, consejos y avisos de ARVIKO Connect.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.INSTAGRAM) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                androidx.compose.material3.Icon(Iconos.Instagram, null, Modifier.size(18.dp)); Text("  Instagram")
+            }
+            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WHATSAPP) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                androidx.compose.material3.Icon(Iconos.Whatsapp, null, Modifier.size(18.dp)); Text("  Canal")
+            }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WEB) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Web") }
-            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.GITHUB) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("GitHub") }
+        FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WEB) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp)) {
+            androidx.compose.material3.Icon(Iconos.Web, null, Modifier.size(18.dp)); Text("  Página web")
+        }
+        // Mientras el código de Connect sea privado, lleva al perfil de GitHub (Enlaces.GITHUB).
+        OutlinedButton(onClick = { abrirWeb(c, Enlaces.GITHUB) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp)) {
+            androidx.compose.material3.Icon(Iconos.Github, null, Modifier.size(18.dp)); Text("  Código en GitHub")
         }
     }
 }
