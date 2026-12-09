@@ -55,11 +55,18 @@ class RepositorioNauta(private val dao: CuentasDao, private val cifrador: Cifrad
         return clave
     }
 
-    /** La contraseña en claro, para pegarla en el portal. Quien la pide debe borrarla después (fill). */
+    /**
+     * La contraseña en claro, para pegarla en el portal. Quien la pide debe borrarla después (fill).
+     * Si no se puede descifrar (clave de Android perdida, p. ej. tras restaurar el teléfono) lanza
+     * [ContrasenaIlegible]: la cuenta NUNCA se borra sola; la persona vuelve a escribir la contraseña.
+     */
     suspend fun contrasena(id: String): CharArray? {
         val c = dao.una(id) ?: return null
         val iv = c.contrasenaIv ?: return null
-        return cifrador.descifrar(Sellado(iv, c.contrasenaCifrada ?: return null), id)
+        val datos = c.contrasenaCifrada ?: return null
+        return try { cifrador.descifrar(Sellado(iv, datos), id) } catch (e: java.security.GeneralSecurityException) {
+            throw ContrasenaIlegible()
+        } catch (e: IllegalArgumentException) { throw ContrasenaIlegible() }
     }
 
     suspend fun borrar(id: String) = dao.borrar(id)
@@ -76,3 +83,6 @@ class RepositorioNauta(private val dao: CuentasDao, private val cifrador: Cifrad
         }
     }
 }
+
+/** La contraseña guardada no se pudo leer. La cuenta se conserva; hay que escribir la contraseña otra vez. */
+class ContrasenaIlegible : Exception("No se pudo leer la contraseña guardada")

@@ -176,7 +176,9 @@ object NautaDirecto {
     suspend fun autenticar(c: Context, cuenta: CuentaNauta): ResultadoLogin = withContext(Dispatchers.IO) {
         if (SesionNauta.cuenta(c) != null) return@withContext ResultadoLogin.SinPortal("Ya hay una sesión abierta. Ciérrala antes de entrar con otra cuenta.")
         val red = redWifi(c) ?: return@withContext ResultadoLogin.SinPortal("Conéctate primero a una Wi-Fi de ETECSA (WIFI_ETECSA o tu Nauta Hogar).")
-        val clave = RepositorioNauta.de(c).contrasena(cuenta.id) ?: return@withContext ResultadoLogin.SinPortal("Esta cuenta no tiene contraseña guardada.")
+        val clave = try { RepositorioNauta.de(c).contrasena(cuenta.id) } catch (e: org.arviko.connect.datos.ContrasenaIlegible) {
+            return@withContext ResultadoLogin.SinPortal("No pude leer la contraseña guardada de esta cuenta. La cuenta sigue aquí: mantenla pulsada, «Editar» y escribe la contraseña otra vez.")
+        } ?: return@withContext ResultadoLogin.SinPortal("Esta cuenta no tiene contraseña guardada.")
         val r = try { PortalNauta.autenticar(TransporteWifi(red), cuenta.usuario, clave) } catch (e: Exception) {
             clave.fill('\u0000'); ResultadoLogin.SinPortal("ETECSA no responde. Comprueba la Wi-Fi y vuelve a intentarlo.")
         }

@@ -11,6 +11,19 @@ plugins {
 // Esquemas de la base de datos en el repositorio: sirven para revisar y probar las migraciones.
 room { schemaDirectory("$projectDir/schemas") }
 
+fun numeroDeCommits(): Int = runCatching {
+    providers.exec { commandLine("git", "rev-list", "--count", "HEAD"); isIgnoreExitValue = true }
+        .standardOutput.asText.get().trim().toInt()
+}.getOrDefault(1).coerceAtLeast(1)
+
+// Un APK de entrega sin la llave oficial de Connect no se puede instalar encima del anterior: se para aquí.
+tasks.matching { it.name == "packageRelease" || it.name == "assembleRelease" }.configureEach {
+    doFirst {
+        val f = File(System.getProperty("user.home"), ".config/arviko/connect-firma.properties")
+        if (!f.exists()) throw GradleException("Falta la llave de firma de Connect (~/.config/arviko/connect-firma.properties). Sin ella no se genera el APK de entrega.")
+    }
+}
+
 android {
     namespace = "org.arviko.connect"
     // Compose (BOM 2026.12) exige compilar contra Android 17 (API 37.1), igual que en ARVIKO Shop.
@@ -21,8 +34,10 @@ android {
         applicationId = "org.arviko.connect"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Sube solo en cada commit (número de commits de la rama): una entrega nueva siempre tiene un
+        // versionCode mayor y Android la instala ENCIMA, sin borrar datos. Sin git (raro), 1.
+        versionCode = numeroDeCommits()
+        versionName = "0.2.0"
         // Único sitio donde se cambia de dónde se lee la versión publicada (web de ARVIKO).
         buildConfigField("String", "URL_VERSION", "\"https://arviko-app.github.io/connect/version.json\"")
     }
@@ -34,7 +49,8 @@ android {
 
     // Firma propia de Connect (mismo método que Shop, llave distinta): la llave y sus contraseñas están
     // fuera del repositorio, en ~/.config/arviko/connect-firma.properties (solo legible por su dueña).
-    // Si no existe, el release se firma con la llave de depuración (solo para pruebas).
+    // Si no existe, el release NO se genera: con otra llave Android no dejaría actualizar encima y la
+    // persona tendría que desinstalar (y perdería sus cuentas Nauta).
     val firma = Properties().apply {
         val archivo = File(System.getProperty("user.home"), ".config/arviko/connect-firma.properties")
         providers.fileContents(objects.fileProperty().fileValue(archivo)).asText.orNull?.let { load(it.reader()) }
@@ -53,7 +69,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = if (!firma.isEmpty) signingConfigs.getByName("connect") else signingConfigs.getByName("debug")
+            signingConfig = if (!firma.isEmpty) signingConfigs.getByName("connect") else null
         }
     }
 

@@ -47,7 +47,7 @@
         <service
             android:name=".nauta.AutofillArviko"
             android:exported="true"
-            android:label="ARVIKO Connect (Nauta)"
+            android:label="@string/autocompletado_nombre"
             android:permission="android.permission.BIND_AUTOFILL_SERVICE">
             <intent-filter>
                 <action android:name="android.service.autofill.AutofillService" />

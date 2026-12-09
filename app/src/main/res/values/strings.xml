@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ARVIKO Connect</string>
+    <!-- Nombre fijo de la app (Roz, 9 dic): no se traduce ni cambia entre versiones. -->
+    <string name="app_name" translatable="false">ARVIKO Connect</string>
+    <string name="autocompletado_nombre" translatable="false">ARVIKO Connect (Nauta)</string>
     <string name="widget_descripcion">Tu saldo, tu bono y cuándo puedes recargar</string>
-    <string name="widget_sin_datos">Abre ARVIKO para consultar</string>
+    <string name="widget_sin_datos">Abre ARVIKO Connect para consultar</string>
 </resources>

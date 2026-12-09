@@ -42,7 +42,8 @@ class AutofillArviko : AutofillService() {
         if (cuentas.isEmpty()) return null
         val r = FillResponse.Builder()
         cuentas.forEach { cuenta ->
-            val clave = repo.contrasena(cuenta.id) ?: return@forEach
+            // Ilegible: esa cuenta no se ofrece (las demás sí); nada se borra.
+            val clave = runCatching { repo.contrasena(cuenta.id) }.getOrNull() ?: return@forEach
             val vista = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
                 setTextViewText(android.R.id.text1, "ARVIKO · ${cuenta.alias}")
             }
