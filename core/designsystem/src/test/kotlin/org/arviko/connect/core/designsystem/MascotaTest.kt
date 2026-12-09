@@ -46,4 +46,19 @@ class MascotaTest {
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         ImageIO.write(img, "png", File(dir, "0-mascota-fotogramas.png"))
     }
+
+    /**
+     * Pose del icono de la app: ARVIKO de frente con su antena (fotograma 7 de VACIO sin la caja).
+     * Lo lee herramientas/icono.py para dibujar el icono vectorial: «x y #RRGGBB» por línea.
+     */
+    @Test fun guardaLosPixelesDelIcono() {
+        val metal = androidx.compose.ui.graphics.Color(0xFFC8D2E6)
+        val lineas = pixeles(EstadoMascota.VACIO, 7).filterValues { it != metal }.map { (k, c) ->
+            val (x, y) = xy(k)
+            "%d %d #%02X%02X%02X".format(x, y, (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())
+        }
+        assertTrue(lineas.size > 150)
+        val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
+        File(dir, "mascota-icono.txt").writeText(lineas.joinToString("\n") + "\n")
+    }
 }

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por herramientas/icono.py. Android quita la animación si el sistema tiene las animaciones quitadas. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/ic_splash_vector">
+    <target android:name="arviko">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:duration="220" android:startOffset="80"
+                    android:valueFrom="29.20" android:valueTo="25.20" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="translateY" android:duration="220" android:startOffset="300"
+                    android:valueFrom="25.20" android:valueTo="29.20" android:interpolator="@android:interpolator/accelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="onda1">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="strokeAlpha" android:duration="200" android:startOffset="450"
+                android:valueFrom="0" android:valueTo="1" />
+        </aapt:attr>
+    </target>
+    <target android:name="onda2">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="strokeAlpha" android:duration="200" android:startOffset="650"
+                android:valueFrom="0" android:valueTo="1" />
+        </aapt:attr>
+    </target>
+</animated-vector>

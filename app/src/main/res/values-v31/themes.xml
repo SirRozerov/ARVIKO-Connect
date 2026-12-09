@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Pantalla de arranque de Android 12+: ARVIKO da un saltito y se encienden las ondas de su antena.
+      Si el teléfono tiene las animaciones quitadas, Android la muestra quieta.
+    -->
+    <style name="Theme.Connect" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/connect_fondo</item>
+        <item name="android:windowSplashScreenBackground">@color/connect_fondo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_animado</item>
+        <item name="android:windowSplashScreenAnimationDuration">900</item>
+    </style>
+</resources>

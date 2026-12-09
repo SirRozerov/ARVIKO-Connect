@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema de arranque; Compose dibuja el resto (ConnectTheme vendrá en la etapa de diseño). -->
-    <style name="Theme.Connect" parent="android:Theme.Material.NoActionBar" />
+    <!-- Tema de arranque; Compose dibuja el resto con ConnectTheme. Fondo casi negro de la familia ARVIKO. -->
+    <style name="Theme.Connect" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/connect_fondo</item>
+    </style>
+    <color name="connect_fondo">#01020B</color>
 </resources>
