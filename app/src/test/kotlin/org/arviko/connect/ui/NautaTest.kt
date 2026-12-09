@@ -77,4 +77,21 @@ class NautaTest {
         regla.onNodeWithText("Borrar").assertExists()
         kotlinx.coroutines.runBlocking { dao.borrar("a"); dao.borrar("b") }
     }
+
+    /** Sesión abierta (datos inventados): círculo grande con el tiempo y «Cerrar sesión». */
+    @Test fun conectadoEnseñaElCirculo() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("sesion_nauta_directa", android.content.Context.MODE_PRIVATE).edit()
+            .putString("cuenta", "a").putString("alias", "Casa").commit()
+        org.arviko.connect.datos.ContadorSesion.iniciar(app, System.currentTimeMillis() - 3_723_000)
+        regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(reducirAnimaciones = true)) }
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Conectado").fetchSemanticsNodes().isNotEmpty() }
+        regla.onNodeWithText("Cerrar sesión").assertExists()
+        val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
+        java.io.File(dir, "5-nauta-conectado.png").outputStream().use {
+            regla.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        org.arviko.connect.datos.ContadorSesion.terminar(app)
+        app.getSharedPreferences("sesion_nauta_directa", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+    }
 }

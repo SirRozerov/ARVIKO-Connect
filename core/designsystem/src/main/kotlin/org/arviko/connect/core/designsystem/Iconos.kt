@@ -174,4 +174,7 @@ object Iconos {
         moveTo(12f, 3.5f); quadTo(7.5f, 12f, 12f, 20.5f)
         moveTo(12f, 3.5f); quadTo(16.5f, 12f, 12f, 20.5f)
     }
+    val Mensaje = icono("mensaje") {
+        moveTo(4f, 5f); lineTo(20f, 5f); lineTo(20f, 16f); lineTo(10f, 16f); lineTo(5.5f, 20f); lineTo(5.5f, 16f); lineTo(4f, 16f); close()
+    }
 }

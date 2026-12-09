@@ -85,7 +85,7 @@ class InicioTest {
         preparar()
         regla.onNodeWithText("¿Cuándo puedo recargar?", substring = true).assertExists()
         // Saldo, Bono, Datos, Minutos y SMS.
-        regla.onAllNodesWithText("Sin consultar").fetchSemanticsNodes().let { check(it.size == 5) { "${it.size}" } }
+        regla.onAllNodesWithText("Toca para ver").fetchSemanticsNodes().let { check(it.size == 5) { "${it.size}" } }
         // Ningún código USSD a la vista.
         check(regla.onAllNodesWithText("*222", substring = true).fetchSemanticsNodes().isEmpty())
         guardar("vacio")

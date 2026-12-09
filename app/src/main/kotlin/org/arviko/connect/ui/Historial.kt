@@ -122,8 +122,11 @@ fun Historial(modifier: Modifier = Modifier) {
 
     Bloque("Historial", Iconos.Reloj, modifier) {
         if (lista.isEmpty()) {
-            Text("Aún no hay nada. Aquí verás tus compras desde ARVIKO, las recargas que apuntes y tus consultas de saldo.",
-                style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                org.arviko.connect.core.designsystem.Mascota(org.arviko.connect.core.designsystem.EstadoMascota.VACIO, tamano = 72.dp)
+                Text("Aún no hay nada. Aquí verás tus compras desde ARVIKO, las recargas que apuntes y tus consultas de saldo.",
+                    style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
             return@Bloque
         }
         val tope = meses.maxOf { maxOf(it.compras, it.recargas) }.coerceAtLeast(1)

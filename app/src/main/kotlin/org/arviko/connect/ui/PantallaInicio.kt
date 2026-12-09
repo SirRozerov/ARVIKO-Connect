@@ -1,5 +1,8 @@
 package org.arviko.connect.ui
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.fillMaxSize
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.animation.AnimatedVisibility
@@ -141,7 +144,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
-        Encabezado("Tu línea", subtitulo = "Toca un dato y ARVIKO pregunta a ETECSA")
+        Encabezado(saludo(java.time.LocalTime.now().hour), subtitulo = "Tu línea · toca un dato y ARVIKO pregunta a ETECSA")
         if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
         PanelLinea(ultimas, recargas, t?.compras()?.value.orEmpty(), t?.enCurso, t?.mascota, actualizarTodo,
@@ -359,17 +362,18 @@ private fun PanelLinea(
                         Animo.SIN_DATOS -> EstadoMascota.VACIO
                         Animo.CONTENTO -> EstadoMascota.EXITO
                         Animo.PREOCUPADO -> EstadoMascota.ERROR
-                    }, tamano = 48.dp)
+                    }, tamano = 64.dp)
                 }
             }
             Row(verticalAlignment = Alignment.Top) {
                 val vSaldo = principalDe(TipoConsulta.SALDO, saldo?.respuesta)?.cantidad
                 Indicador("Saldo", vSaldo, saldo, ahora,
                     venceDe(TipoConsulta.SALDO, saldo), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.SALDO) },
-                    queda(TipoConsulta.SALDO, vSaldo))
+                    queda(TipoConsulta.SALDO, vSaldo), cargando = enCurso != null)
                 Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(84.dp).background(c.outlineVariant))
                 Indicador("Bono", principalDe(TipoConsulta.BONO, bono?.respuesta)?.cantidad, bono, ahora,
-                    venceDe(TipoConsulta.BONO, bono), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.BONO) })
+                    venceDe(TipoConsulta.BONO, bono), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.BONO) },
+                    cargando = enCurso != null)
             }
             // Lo que queda de los planes (de la última consulta de cada uno).
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -377,13 +381,19 @@ private fun PanelLinea(
                     val (p, consulta) = recursoDe(tipo, saldo, ultimas[tipo.name])
                     Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f).tocable(enCurso == null, relleno = false) { consultar(tipo) }) {
-                        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp).semantics(mergeDescendants = true) {}) {
+                        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp).semantics(mergeDescendants = true) {},
+                            horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(titulo, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)
-                            Text(p?.cantidad?.texto() ?: if (consulta != null) "Sin plan" else "—", style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold, maxLines = 2)
-                            queda(tipo, p?.cantidad)?.let { BarraQueda(it, Modifier.padding(vertical = 4.dp)) }
-                            Text(p?.vence?.let { "vence ${FECHA_CORTA.format(it)}" } ?: consulta?.let { antiguedad(it.fechaMs, ahora) } ?: "Sin consultar",
-                                style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 2)
+                            // Aro de lo que queda frente a lo último comprado; sin referencia, aro neutro.
+                            val fr = queda(tipo, p?.cantidad)
+                            AroQueda(fr, p != null, icono = when (tipo) { TipoConsulta.DATOS -> Iconos.Datos; TipoConsulta.VOZ -> Iconos.Llamar; else -> Iconos.Mensaje },
+                                modifier = Modifier.padding(vertical = 6.dp))
+                            if (p == null && enCurso != null) Destello(Modifier.width(56.dp).height(20.dp))
+                            else Text(p?.cantidad?.texto() ?: if (consulta != null) "Sin plan" else "—", style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Text(p?.vence?.let { "vence ${FECHA_CORTA.format(it)}" } ?: consulta?.let { antiguedad(it.fechaMs, ahora) } ?: "Toca para ver",
+                                style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 2,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                 }
@@ -424,7 +434,7 @@ private fun venceDe(tipo: TipoConsulta, c: ConsultaGuardada?): LocalDate? = prin
 
 @Composable
 private fun Indicador(titulo: String, valor: Cantidad?, consulta: ConsultaGuardada?, ahora: Long, vence: LocalDate?, modifier: Modifier,
-    queda: Float? = null) {
+    queda: Float? = null, cargando: Boolean = false) {
     val c = MaterialTheme.colorScheme
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(titulo, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
@@ -436,11 +446,13 @@ private fun Indicador(titulo: String, valor: Cantidad?, consulta: ConsultaGuarda
             }
             valor != null -> Text(valor.texto(), style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
             consulta != null -> Text("Ver aviso", style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant)
+            cargando -> Destello(Modifier.width(110.dp).height(32.dp))
             else -> Text("—", style = MaterialTheme.typography.headlineMedium, color = c.onSurfaceVariant)
         }
         queda?.let { BarraQueda(it) }
         vence?.let { Chip("Vence ${FECHA_CORTA.format(it)}", c.secondaryContainer, c.onSecondaryContainer) }
-        Text(consulta?.let { antiguedad(it.fechaMs, ahora) } ?: "Sin consultar", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+        Text(consulta?.let { antiguedad(it.fechaMs, ahora) } ?: if (cargando) "Preguntando a ETECSA…" else "Toca para ver",
+            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
     }
 }
 
@@ -812,4 +824,41 @@ private fun DialogoCambiarClave(alCerrar: () -> Unit, alCambiar: (CharArray, Cha
             val a = vieja.toCharArray(); val b = nueva.toCharArray(); vieja = ""; nueva = ""; alCambiar(a, b)
         }, enabled = bien(vieja) && bien(nueva) && vieja != nueva, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cambiar") } },
         dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+}
+
+/** «Buenos días», «Buenas tardes» o «Buenas noches» según la hora. */
+internal fun saludo(hora: Int) = when (hora) {
+    in 5..11 -> "Buenos días"
+    in 12..19 -> "Buenas tardes"
+    else -> "Buenas noches"
+}
+
+/** Hueco que brilla suave mientras llega la respuesta (quieto con «Reducir animaciones»). */
+@Composable
+internal fun Destello(modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val quieta = sinAnimaciones()
+    val a = if (quieta) 0.5f else androidx.compose.animation.core.rememberInfiniteTransition(label = "destello").animateFloat(0.25f, 0.6f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "a").value
+    Box(modifier.graphicsLayer { alpha = a }.background(c.onSurfaceVariant.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+        .semantics { contentDescription = "Cargando" })
+}
+
+/** Aro de lo que queda: color de la marca (ámbar si queda poco); gris si no hay con qué comparar. */
+@Composable
+private fun AroQueda(fraccion: Float?, conValor: Boolean, icono: ImageVector, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val quieta = sinAnimaciones()
+    val f by androidx.compose.animation.core.animateFloatAsState(fraccion ?: if (conValor) 1f else 0f,
+        if (quieta) androidx.compose.animation.core.snap() else tween(700), label = "aro")
+    val color = when {
+        fraccion == null -> c.outline
+        fraccion < 0.25f -> ConnectTheme.estado.aviso
+        else -> c.secondary
+    }
+    Box(modifier.size(52.dp).semantics { fraccion?.let { stateDescription = "Queda el ${(it * 100).toInt()} %" } }, contentAlignment = Alignment.Center) {
+        androidx.compose.material3.CircularProgressIndicator(progress = { f }, modifier = Modifier.fillMaxSize(), color = color,
+            trackColor = c.outlineVariant.copy(alpha = 0.5f), strokeWidth = 5.dp, gapSize = 0.dp)
+        androidx.compose.material3.Icon(icono, null, tint = color, modifier = Modifier.size(20.dp))
+    }
 }

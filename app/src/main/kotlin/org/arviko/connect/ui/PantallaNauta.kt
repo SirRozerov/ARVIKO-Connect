@@ -1,5 +1,7 @@
 package org.arviko.connect.ui
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.size
@@ -473,15 +475,29 @@ private fun EstadoSesionDirecta(s: SesionDirecta, modifier: Modifier = Modifier)
     var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(s.inicio) { while (s.inicio != null) { ahora = System.currentTimeMillis(); delay(1000) } }
     Bloque("Conectado", Iconos.Wifi, modifier) {
+        // Círculo grande de estado: el tiempo conectado dentro, la mascota encima.
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Mascota(EstadoMascota.EXITO, tamano = 72.dp)
-            Text(s.cuenta?.let(::usuarioOculto).orEmpty(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            s.inicio?.let { desde ->
-                val seg = ((ahora - desde) / 1000).coerceAtLeast(0)
-                Text("%d:%02d:%02d".format(seg / 3600, (seg / 60) % 60, seg % 60),
-                    style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { contentDescription = "Tiempo conectado ${seg / 3600} horas ${(seg / 60) % 60} minutos" })
-                Text("conectado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Mascota(EstadoMascota.EXITO, tamano = 64.dp)
+            val col = MaterialTheme.colorScheme
+            val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+            val pulso = if (quieta) 1f else androidx.compose.animation.core.rememberInfiniteTransition(label = "pulso").animateFloat(0.55f, 1f,
+                androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600), androidx.compose.animation.core.RepeatMode.Reverse), label = "p").value
+            Box(Modifier.padding(top = 8.dp).size(200.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(col.secondary.copy(alpha = 0.12f))
+                    drawCircle(col.secondary.copy(alpha = pulso), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx()),
+                        radius = size.minDimension / 2 - 4.dp.toPx())
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Conectado", style = MaterialTheme.typography.labelLarge, color = col.secondary, fontWeight = FontWeight.Bold)
+                    s.inicio?.let { desde ->
+                        val seg = ((ahora - desde) / 1000).coerceAtLeast(0)
+                        Text("%d:%02d:%02d".format(seg / 3600, (seg / 60) % 60, seg % 60),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { contentDescription = "Tiempo conectado ${seg / 3600} horas ${(seg / 60) % 60} minutos" })
+                    }
+                    Text(s.cuenta.orEmpty(), style = MaterialTheme.typography.labelSmall, color = col.onSurfaceVariant)
+                }
             }
         }
         Text("Función en pruebas. Cierra la sesión al terminar para no gastar tiempo.",

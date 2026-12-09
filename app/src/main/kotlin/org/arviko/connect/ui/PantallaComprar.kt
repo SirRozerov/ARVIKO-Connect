@@ -1,5 +1,7 @@
 package org.arviko.connect.ui
 
+import androidx.compose.ui.graphics.luminance
+import org.arviko.connect.core.designsystem.Marca
 import androidx.compose.foundation.selection.selectableGroup
 import android.content.Intent
 import android.net.Uri
@@ -280,7 +282,12 @@ private fun TarjetaGrupo(titulo: String, planes: List<Plan>, elegido: String?, e
     val plan = planes.firstOrNull { it.id == elegido }
     Surface(shape = RoundedCornerShape(28.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(e.l)) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }.padding(bottom = e.s))
+            // Cada tipo con su color e icono, para reconocerlo de un vistazo.
+            val (icono, tono) = estiloCategoria(planes.firstOrNull()?.categoria)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = e.s)) {
+                IconoEnCaja(icono, tono.copy(alpha = 0.22f), tono, 40.dp)
+                Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }.padding(start = 12.dp))
+            }
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 planes.forEach { p -> OpcionPlan(p, p.id == elegido) { elegir(p.id) } }
             }
@@ -319,6 +326,13 @@ private fun OpcionPlan(p: Plan, elegida: Boolean, elegir: () -> Unit) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.RadioButton(elegida, onClick = null)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                // Etiqueta de ARVIKO (no de ETECSA) para orientar a quien no sabe cuál elegir.
+                if (p.id in MAS_ELEGIDOS) Surface(color = Marca.Oro.copy(alpha = 0.22f), shape = RoundedCornerShape(50),
+                    modifier = Modifier.padding(bottom = 4.dp)) {
+                    Text("El más elegido", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1,
+                        color = if (c.surface.luminance() < 0.5f) Marca.Oro else c.onSurface,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                }
                 Text(p.nombre, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 val detalle = (p.contenido.resumen() + listOfNotNull(p.vigenciaDias?.let { if (it == 1) "1 día" else "$it días" })).joinToString(" · ")
                 Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -422,5 +436,20 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                 info.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             } },
             confirmButton = { TextButton(onClick = alCerrar) { Text("Entendido") } })
+    }
+}
+
+/** Planes con la etiqueta «El más elegido» (orientación de ARVIKO, no dato de ETECSA). */
+internal val MAS_ELEGIDOS = setOf("comb-360")
+
+@Composable
+private fun estiloCategoria(cat: org.arviko.connect.core.catalog.CategoriaPlan?): Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color> {
+    val c = MaterialTheme.colorScheme
+    return when (cat) {
+        org.arviko.connect.core.catalog.CategoriaPlan.COMBINADO -> Iconos.Comprar to c.primary
+        org.arviko.connect.core.catalog.CategoriaPlan.DATOS, org.arviko.connect.core.catalog.CategoriaPlan.TODUS -> Iconos.Datos to c.secondary
+        org.arviko.connect.core.catalog.CategoriaPlan.VOZ -> Iconos.Llamar to Marca.Oro
+        org.arviko.connect.core.catalog.CategoriaPlan.SMS -> Iconos.Mensaje to Marca.AzulClaro
+        else -> Iconos.Estrella to c.tertiary
     }
 }
