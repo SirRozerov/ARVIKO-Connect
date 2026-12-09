@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.selection.selectableGroup
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -125,6 +126,12 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
     val planes = remember(filtro) { catalogo.planes.filter { it.categoria in filtro.categorias && seCompraAqui(it) } }
     val e = ConnectTheme.espaciado
     val c = MaterialTheme.colorScheme
+    // Paquete elegido en cada grupo (uno por tarjeta).
+    val elegidos = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.runtime.saveable.Saver<
+        androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>, List<String>>(
+        save = { m -> m.flatMap { listOf(it.key, it.value) } },
+        restore = { l -> androidx.compose.runtime.mutableStateMapOf<String, String>().apply { l.chunked(2).forEach { put(it[0], it[1]) } } })
+    ) { androidx.compose.runtime.mutableStateMapOf() }
     val compras = t?.compras()?.value.orEmpty()
     val habitual = remember(compras) { planHabitual(compras, catalogo.planes, System.currentTimeMillis()) }
 
@@ -135,7 +142,7 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(e.s)) {
             item { Column {
                 Encabezado("Comprar planes", subtitulo = "Revisado el ${fechaCorta(catalogo.revisado)}")
-                Text("Toca «Comprar» en el plan que quieras. ETECSA te preguntará «Marque 1 para confirmar»: solo se compra si confirmas tú.",
+                Text("Elige un paquete y toca «Comprar». ETECSA te preguntará «Marque 1 para confirmar»: solo se compra si confirmas tú.",
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 if (t != null) Column(Modifier.padding(top = e.s)) { ElegirSim(t) }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
@@ -166,12 +173,10 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
                     Text("No hay planes de este tipo.", style = MaterialTheme.typography.bodyLarge)
                 }
             }
-            var indice = 0
-            planes.groupBy { it.categoria }.forEach { (categoria, lista) ->
-                item(key = "t-$categoria") { TituloSeccion(categoria.titulo()) }
-                val base = indice; indice += lista.size
-                itemsIndexed(lista, key = { _, p -> p.id }) { i, plan ->
-                    TarjetaPlan(plan, { abierto = plan.contratable() }, Modifier.aparecer(base + i))
+            planes.groupBy { it.categoria }.entries.forEachIndexed { i, (categoria, lista) ->
+                item(key = "g-$categoria") {
+                    TarjetaGrupo(categoria.titulo(), lista, elegidos[categoria.name], { elegidos[categoria.name] = it },
+                        { p -> abierto = p.contratable() }, Modifier.aparecer(i))
                 }
             }
             item(key = "nota-fuera") {
@@ -263,33 +268,65 @@ fun planHabitual(compras: List<org.arviko.connect.datos.CompraApuntada>, planes:
 /** Lo que se puede comprar desde ARVIKO: con saldo, por *133#, y con su código en el catálogo. */
 fun seCompraAqui(p: Plan): Boolean = Canal.USSD_133 in p.canales && p.codigoDirecto != null
 
+/**
+ * Un grupo de paquetes (Combinados, Datos, Voz, SMS) en una sola tarjeta: se elige uno (selección única)
+ * y hay UN botón «Comprar», apagado hasta elegir. Nada de un botón por plan.
+ */
 @Composable
-private fun TarjetaPlan(plan: Plan, comprar: () -> Unit, modifier: Modifier = Modifier) {
+private fun TarjetaGrupo(titulo: String, planes: List<Plan>, elegido: String?, elegir: (String) -> Unit, comprar: (Plan) -> Unit,
+    modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
-    Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(e.l), verticalArrangement = Arrangement.spacedBy(e.s)) {
-            Row(verticalAlignment = Alignment.Top) {
-                BotonFavorito(Favoritos.dePlan(plan.id), plan.nombre)
-                Text(plan.nombre, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(top = 12.dp))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(precioTexto(plan.precio), style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = CIFRAS),
-                        fontWeight = FontWeight.Bold)
-                    Text(plan.moneda.name, style = MaterialTheme.typography.labelMedium, color = c.secondary, fontWeight = FontWeight.Bold)
+    val plan = planes.firstOrNull { it.id == elegido }
+    Surface(shape = RoundedCornerShape(28.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(e.l)) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }.padding(bottom = e.s))
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                planes.forEach { p -> OpcionPlan(p, p.id == elegido) { elegir(p.id) } }
+            }
+            // Nota común del grupo (p. ej. el bono .cu), una vez y no en cada opción.
+            planes.mapNotNull { it.contenido.nota }.distinct().singleOrNull()?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = e.s))
+            }
+            Row(Modifier.fillMaxWidth().padding(top = e.m), verticalAlignment = Alignment.CenterVertically) {
+                if (plan != null) BotonFavorito(Favoritos.dePlan(plan.id), plan.nombre)
+                val toque = remember { MutableInteractionSource() }
+                Button(onClick = { plan?.let(comprar) }, enabled = plan != null, interactionSource = toque,
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).rebote(toque).semantics {
+                        contentDescription = plan?.let { "Comprar ${it.nombre} por ${precioTexto(it.precio)} CUP" } ?: "Comprar: elige un paquete primero"
+                    }) {
+                    Text(plan?.let { "Comprar · ${precioTexto(it.precio)} CUP" } ?: "Elige un paquete", style = MaterialTheme.typography.titleSmall)
                 }
             }
-            // Envuelve en varias líneas: con letra grande no se esconde nada a la derecha.
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                plan.contenido.resumen().forEach { Etiqueta(it, c.primaryContainer, c.onPrimaryContainer) }
-                Etiqueta(plan.vigenciaDias?.let { if (it == 1) "1 día" else "$it días" } ?: "Vigencia: consulta ETECSA",
-                    c.surfaceContainerHighest, c.onSurfaceVariant)
+        }
+    }
+}
+
+/** Una opción del grupo: contenido a la izquierda, precio a la derecha; se ilumina al elegirla. */
+@Composable
+private fun OpcionPlan(p: Plan, elegida: Boolean, elegir: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+    val fondo by androidx.compose.animation.animateColorAsState(if (elegida) c.primaryContainer else c.surfaceContainerHigh,
+        if (quieta) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180), label = "opcion")
+    val borde = if (elegida) c.primary else androidx.compose.ui.graphics.Color.Transparent
+    val toque = remember { MutableInteractionSource() }
+    Surface(shape = RoundedCornerShape(18.dp), color = fondo,
+        border = androidx.compose.foundation.BorderStroke(2.dp, borde),
+        modifier = Modifier.fillMaxWidth().rebote(toque)
+            .selectable(elegida, interactionSource = toque, indication = androidx.compose.material3.ripple(),
+                role = androidx.compose.ui.semantics.Role.RadioButton, onClick = elegir)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.RadioButton(elegida, onClick = null)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(p.nombre, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                val detalle = (p.contenido.resumen() + listOfNotNull(p.vigenciaDias?.let { if (it == 1) "1 día" else "$it días" })).joinToString(" · ")
+                Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                if (!p.verificado) Text("Por confirmar con ETECSA", style = MaterialTheme.typography.labelSmall, color = ConnectTheme.estado.aviso)
             }
-            if (!plan.verificado) PorConfirmar()
-            plan.contenido.nota?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
-            val toque = remember { MutableInteractionSource() }
-            Button(onClick = comprar, interactionSource = toque, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque)
-                .semantics { contentDescription = "Comprar ${plan.nombre} por ${precioTexto(plan.precio)} CUP" }) {
-                Text("Comprar")
+            Column(horizontalAlignment = Alignment.End) {
+                Text(precioTexto(p.precio), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
+                Text("CUP", style = MaterialTheme.typography.labelSmall, color = c.secondary, fontWeight = FontWeight.Bold)
             }
         }
     }

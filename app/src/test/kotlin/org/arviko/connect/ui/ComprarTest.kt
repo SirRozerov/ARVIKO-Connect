@@ -5,6 +5,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -26,12 +29,17 @@ class ComprarTest {
 
     @Test fun elegirYContratarAbreElMenuOficialConConfirmacion() {
         regla.setContent { ConnectApp(Pestana.COMPRAR, AjustesApariencia(reducirAnimaciones = true)) }
-        // Un botón «Comprar» en cada plan: sin elegir y luego «Contratar».
+        // Una tarjeta por grupo: el botón está apagado hasta elegir un paquete.
+        regla.onAllNodesWithContentDescription("Comprar: elige un paquete primero")[0].assertIsNotEnabled()
+        regla.onNodeWithText("Combinado 2 GB").performClick()
+        val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
+        java.io.File(dir, "2-comprar-elegido.png").outputStream().use {
+            regla.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
         regla.onNodeWithContentDescription("Comprar Combinado 2 GB por 120 CUP").performClick()
         regla.onNodeWithText("¿Comprar Combinado 2 GB por 120 CUP con la SIM 1?").assertIsDisplayed()
         regla.onNodeWithText("Escribe 1 y pulsa Enviar", substring = true).assertIsDisplayed()
         regla.onNodeWithText("La primera vez", substring = true).assertDoesNotExist()  // ya probado en un móvil
-        val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         java.io.File(dir, "comprar-un-toque.png").outputStream().use {
             regla.onNode(androidx.compose.ui.test.isDialog()).captureToImage().asAndroidBitmap()
                 .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
