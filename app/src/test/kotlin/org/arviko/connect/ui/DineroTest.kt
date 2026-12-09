@@ -54,4 +54,12 @@ class DineroTest {
             .forEach { assertFalse(it, interpretarTransferencia(it, 25, "x").exito) }
         listOf("", "Error Temporal", "Codigo invalido", "Opcion no valida").forEach { assertFalse(it, interpretarRecarga(it).exito) }
     }
+
+    @Test fun adelantaSaldo() {
+        // Comprobado por Roz: *234*3*1# abre la pregunta de ETECSA. La cantidad la escribe la persona.
+        assertEquals("*234*3*1#", codigoAdelanto(25)); assertEquals("*234*3*1#", codigoAdelanto(50))
+        assertFalse(ADELANTO_ENCADENADO)
+        listOf(0, 10, 30, 100, -25).forEach { assertNull(codigoAdelanto(it)) }
+        assertEquals("*234*3*1*50#", codigoAdelanto(50, encadenado = true))
+    }
 }

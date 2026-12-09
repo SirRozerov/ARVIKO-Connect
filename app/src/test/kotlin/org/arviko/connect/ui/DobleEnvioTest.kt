@@ -37,4 +37,16 @@ class DobleEnvioTest {
         assertNull(nueva().transferir("51234567", 25, "4821".toCharArray(), t0))
         assertEquals("Espera 30 segundos entre una transferencia y otra.", nueva().transferir("51234567", 25, "4821".toCharArray(), t0 + 10_000))
     }
+
+    @Test fun adelantoNoSeRepiteYElSaldoSePreguntaSoloAlVolver() {
+        val t0 = System.currentTimeMillis()
+        val t = nueva()
+        assertNull(t.adelantarSaldo(25, t0))
+        assertEquals("Espera 30 segundos antes de pedir otro adelanto.", nueva().adelantarSaldo(50, t0 + 5_000))
+        assertEquals("Elige 25 o 50 CUP.", nueva().adelantarSaldo(30, t0 + 60_000))
+        // Al volver enseguida no se pregunta nada (la ventana de ETECSA puede seguir abierta).
+        assertEquals(false, t.alVolver("*222#", permiso = true, ahora = t0 + 5_000))
+        // Sin permiso, tampoco.
+        assertEquals(false, t.alVolver("*222#", permiso = false, ahora = t0 + 120_000))
+    }
 }

@@ -179,10 +179,13 @@ fun abrirSeguro(c: Context, i: Intent, siNoHay: String) {
 @Volatile var compraAbiertaHasta = 0L
 const val VENTANA_COMPRA_MS = 60_000L
 
-fun marcarCompra(c: Context, codigo: String, subId: Int?): Boolean {
+fun marcarCompra(c: Context, codigo: String, subId: Int?, accion: String = "compra"): Boolean {
     compraAbiertaHasta = android.os.SystemClock.elapsedRealtime() + VENTANA_COMPRA_MS
-    return marcarDirecto(c, codigo, subId, "compra")
+    return marcarDirecto(c, codigo, subId, accion)
 }
+
+/** ¿Puede seguir abierta una ventana de ETECSA (compra, transferencia, adelanto) esperando respuesta? */
+fun compraAbierta(): Boolean = compraAbiertaHasta > android.os.SystemClock.elapsedRealtime()
 
 /**
  * Si hace poco hubo una consulta USSD, la sesión con ETECSA puede seguir abierta y el código de compra

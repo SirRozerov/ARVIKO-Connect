@@ -62,3 +62,16 @@ fun interpretarRecarga(respuesta: String): ResultadoTransferencia {
         else -> ResultadoTransferencia(false, "ETECSA respondió", "Lee su respuesta. ARVIKO no vuelve a intentarlo solo.", respuesta)
     }
 }
+
+/**
+ * Adelanta Saldo de ETECSA. Comprobado por Roz (9 dic): *234*3*1# abre «Inserte la cantidad a solicitar
+ * (25 o 50)» con CANCELAR/ENVIAR. El resultado final y el costo NO están comprobados: los dice ETECSA.
+ * El código con la cantidad dentro (*234*3*1*25#) queda apagado hasta probarlo en un teléfono.
+ */
+const val ADELANTO_ENCADENADO = false
+val ADELANTO_CANTIDADES = listOf(25, 50)
+
+fun codigoAdelanto(cup: Int, encadenado: Boolean = ADELANTO_ENCADENADO): String? {
+    if (cup !in ADELANTO_CANTIDADES) return null
+    return if (encadenado) "*234*3*1*$cup#" else "*234*3*1#"
+}

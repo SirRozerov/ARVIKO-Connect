@@ -1,5 +1,7 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.luminance
@@ -148,6 +150,12 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
             t.consultarSeguidas(listOf(TipoConsulta.SALDO).mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } })
         }
     }
+    // Tras una compra, transferencia o adelanto, al volver a ARVIKO se pregunta el saldo una vez (mejora 4).
+    androidx.lifecycle.compose.LifecycleResumeEffect(t) {
+        t?.alVolver(codigos[idDe(TipoConsulta.SALDO)]?.codigo,
+            contextoInicio.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        onPauseOrDispose { }
+    }
     // Un atajo del icono: se atiende una vez.
     LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
 
@@ -177,6 +185,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         HojaInicio(alCerrar = { hoja = null }) {
             when (cual) {
                 "llamadas" -> { TituloHoja("Llamadas", Iconos.Llamar); Llamadas { codigo -> t?.llamar(codigo) } }
+                "adelanto" -> HojaAdelanto(t?.sim?.nombre ?: "tu SIM") { cup -> t?.adelantarSaldo(cup) ?: "La línea no está lista. Prueba otra vez." }
                 else -> RecargaYTransferencia(
                     parte = cual,
                     simTexto = t?.sim?.let { if ((t.sims.size) > 1) "SIM ${it.ranura} · ${it.nombre}" else it.nombre } ?: "tu SIM",
@@ -506,7 +515,7 @@ private fun AccesosRapidos(recarga: EstadoRecarga?, estimado: Boolean, consultar
             Acceso("Comprar planes", "Datos, voz y SMS", Iconos.Comprar, c.secondary) { irA(Pestana.COMPRAR) },
             Acceso("Nauta", "Conéctate al Wi-Fi", Iconos.Wifi, CIAN_ACCESO(c)) { irA(Pestana.NAUTA) },
             Acceso("Llamadas", "*99 y número oculto", Iconos.Llamar, Marca.Oro) { abrir("llamadas") },
-            Acceso("Favoritos", "Tus atajos", Iconos.Estrella, c.tertiary, editar),
+            Acceso("Adelanta Saldo", "25 o 50 CUP de ETECSA", Iconos.Saldo, c.tertiary) { abrir("adelanto") },
         )
         accesos.chunked(2).forEach { fila ->
             Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -561,6 +570,64 @@ private fun TarjetaRecarga(estado: EstadoRecarga?, estimado: Boolean, consultar:
             }
         }
     }
+}
+
+/**
+ * Adelanta Saldo: eliges 25 o 50, lees el aviso, confirmas en ARVIKO y se abre la ventana de ETECSA.
+ * Ni costo ni resultado inventados: los dice ETECSA.
+ */
+@Composable
+internal fun HojaAdelanto(sim: String, pedir: (Int) -> String?) {
+    val c = MaterialTheme.colorScheme
+    var cup by rememberSaveable { mutableStateOf<Int?>(null) }
+    var confirmar by remember { mutableStateOf(false) }
+    var hecho by rememberSaveable { mutableStateOf<Int?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    TituloHoja("Adelanta Saldo", Iconos.Saldo)
+    val enviado = hecho
+    if (enviado != null) {
+        Surface(color = c.primaryContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Mira la ventana de ETECSA", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer)
+                Text("Escribe $enviado y pulsa ENVIAR. ETECSA te dirá si te dio el adelanto.", style = MaterialTheme.typography.bodyMedium,
+                    color = c.onPrimaryContainer)
+            }
+        }
+        return
+    }
+    Text("ETECSA te presta saldo ahora y lo descuenta de tu próxima recarga. El costo lo indica ETECSA.",
+        style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ADELANTO_CANTIDADES.forEach { n ->
+            val si = cup == n
+            Surface(shape = RoundedCornerShape(18.dp), color = if (si) Marca.AzulClaro.copy(alpha = 0.16f) else c.surfaceContainerHigh,
+                border = androidx.compose.foundation.BorderStroke(if (si) 2.dp else 1.dp, if (si) Marca.AzulClaro else c.outlineVariant),
+                modifier = Modifier.weight(1f).heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp))
+                    .selectable(si, role = androidx.compose.ui.semantics.Role.RadioButton) { cup = n; error = null }) {
+                Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$n", style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.ExtraBold)
+                    Text("CUP", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    Text("Se pide con $sim.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+    error?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodyMedium) }
+    Button(onClick = { confirmar = true }, enabled = cup != null, shape = CircleShape,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Text(cup?.let { "Pedir adelanto de $it CUP" } ?: "Elige 25 o 50 CUP", fontWeight = FontWeight.Bold)
+    }
+    val elegido = cup
+    if (confirmar && elegido != null) AlertDialog(onDismissRequest = { confirmar = false },
+        title = { Text("¿Pedir $elegido CUP de adelanto?") },
+        text = { Text("ETECSA lo descontará de tu próxima recarga. Se abre su ventana: allí escribes $elegido y pulsas ENVIAR.") },
+        confirmButton = { TextButton(onClick = {
+            confirmar = false
+            val no = pedir(elegido)
+            if (no == null) hecho = elegido else error = no
+        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sí, pedir") } },
+        dismissButton = { TextButton(onClick = { confirmar = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
 }
 
 /** Hoja inferior compacta de Inicio. */

@@ -188,6 +188,7 @@ class Telefonia internal constructor(
         }
         if (motivo != null || codigo == null) return motivo
         ultimaTransferenciaMs = ahora
+        refrescarDesde = ahora
         val subId = sim?.subId ?: -1
         val oculto = numeroOculto(numero)
         // Por la ventana del sistema (como las compras): tel:*234*1*NUMERO*PIN*MONTO# con la SIM elegida;
@@ -234,6 +235,7 @@ class Telefonia internal constructor(
         codigo.fill('0')
         if (ussd == null || transfiriendo || ahora - ultimaTransferenciaMs < 30_000) return false
         ultimaTransferenciaMs = ahora
+        refrescarDesde = ahora
         transfiriendo = true; mascota = EstadoMascota.CARGANDO
         val subId = sim?.subId ?: -1
         alcance.launch {
@@ -280,6 +282,7 @@ class Telefonia internal constructor(
         }
         if (motivo != null) return motivo
         ultimaCompraMs = ahora
+        refrescarDesde = ahora
         val subId = sim?.subId
         org.arviko.connect.telefonia.marcarCompra(contexto, codigo, subId)
         alcance.launch {
@@ -288,6 +291,56 @@ class Telefonia internal constructor(
             // Sin consulta de saldo automática: si la ventana de ETECSA sigue abierta esperando el «1»,
             // otro código podría llegar como respuesta («Opción no válida»).
         }
+        return null
+    }
+
+    /* ---------- Saldo al día tras una operación (mejora 4) ---------- */
+
+    /** Momento de la última compra, transferencia o adelanto enviados (0 = nada pendiente de comprobar). */
+    private var refrescarDesde: Long
+        get() = bloqueos.getLong("refrescar", 0L)
+        set(v) { bloqueos.edit().putLong("refrescar", v).apply() }
+
+    /**
+     * Al volver a ARVIKO después de una operación de dinero: pregunta el saldo UNA vez. Solo si pasaron
+     * 20 s (la persona ya cerró la ventana de ETECSA y no hay «Marque 1» abierto), no hay nada en cola,
+     * hay permiso y no toca esperar. Nunca reintenta una operación: solo consulta.
+     */
+    fun alVolver(codigoSaldo: String?, permiso: Boolean, ahora: Long = System.currentTimeMillis()): Boolean {
+        val desde = refrescarDesde
+        if (desde == 0L || codigoSaldo == null) return false
+        if (ahora - desde > 30 * 60_000L || ahora < desde) { refrescarDesde = 0L; return false }
+        if (!permiso || ahora - desde < 20_000 || enCurso != null || transfiriendo ||
+            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 || org.arviko.connect.telefonia.compraAbierta()) return false
+        refrescarDesde = 0L
+        consultar(TipoConsulta.SALDO, codigoSaldo)
+        return true
+    }
+
+    /* ---------- Adelanta Saldo (mejora 11) ---------- */
+
+    var ultimoAdelantoMs: Long
+        get() = bloqueos.getLong("adelanto", 0L)
+        private set(v) { bloqueos.edit().putLong("adelanto", v).commit() }
+
+    /**
+     * Abre el «Adelanta Saldo» de ETECSA (*234*3*1#) con la SIM elegida. ETECSA pregunta la cantidad
+     * («25 o 50») y la persona la escribe y pulsa ENVIAR: ARVIKO no envía la cantidad por su cuenta
+     * (el código encadenado está desactivado hasta comprobarlo en un teléfono). Null si se abrió.
+     */
+    fun adelantarSaldo(cup: Int, ahora: Long = System.currentTimeMillis()): String? {
+        val codigo = codigoAdelanto(cup) ?: return "Elige 25 o 50 CUP."
+        val motivo = when {
+            enCurso != null -> "Espera a que termine la consulta en curso."
+            transfiriendo -> "Hay una transferencia en marcha. Termínala primero."
+            reciente(ahora, ultimoAdelantoMs) -> "Espera 30 segundos antes de pedir otro adelanto."
+            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
+            else -> null
+        }
+        if (motivo != null) return motivo
+        ultimoAdelantoMs = ahora
+        refrescarDesde = ahora
+        org.arviko.connect.telefonia.marcarCompra(contexto, codigo, sim?.subId, "adelanto")
         return null
     }
 
