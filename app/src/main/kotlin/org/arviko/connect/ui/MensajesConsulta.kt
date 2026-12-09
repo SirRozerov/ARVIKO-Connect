@@ -1,0 +1,95 @@
+package org.arviko.connect.ui
+
+import org.arviko.connect.core.model.Cantidad
+import org.arviko.connect.core.model.ResultadoParseo
+import org.arviko.connect.core.model.Saldo
+import org.arviko.connect.core.model.TipoConsulta
+import org.arviko.connect.core.model.TipoSaldo
+import org.arviko.connect.core.parser.EstadoRecarga
+import org.arviko.connect.core.parser.EstimadorRecarga
+import org.arviko.connect.core.parser.ParserRecarga
+import org.arviko.connect.core.parser.ParserUssd
+import org.arviko.connect.core.parser.Recarga
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/*
+ * Textos que ARVIKO enseña a partir de una respuesta de ETECSA. Funciones puras: se prueban sin
+ * teléfono. Si no se entiende la respuesta, no se inventa nada: se dice que llegó y se enseña tal cual.
+ */
+
+private val ES = Locale.forLanguageTag("es")
+internal val FECHA_LARGA: DateTimeFormatter = DateTimeFormatter.ofPattern("d 'de' MMMM", ES)
+internal val FECHA_CORTA: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", ES)
+
+/**
+ * Qué enseñar sobre la próxima recarga. Manda la respuesta de ETECSA (*222*732#); sin ella, el
+ * cálculo con las recargas apuntadas (estimado). Null = no hay nada todavía.
+ */
+internal fun estadoRecarga(respuesta: String?, recargas: List<Recarga>, hoy: LocalDate): EstadoRecarga? = when {
+    respuesta != null -> ParserRecarga.parsear(respuesta, hoy)
+    recargas.isNotEmpty() -> EstimadorRecarga.estimar(recargas, hoy)
+    else -> null
+}
+
+/** «Podrás recargar después del 27 de diciembre» + «Faltan 19 días» o «Ya puedes recargar». */
+internal fun textosRecarga(estado: EstadoRecarga, hoy: LocalDate): Pair<String, String?> = when (estado) {
+    is EstadoRecarga.Bloqueada -> {
+        val n = estado.diasQueFaltan(hoy)
+        "Podrás recargar después del ${FECHA_LARGA.format(estado.posteriorA)}" to
+            (if (n == 1L) "Falta 1 día" else "Faltan $n días")
+    }
+    is EstadoRecarga.Disponible -> "Ya puedes recargar" to estado.restanteCup?.let { "Hasta $it CUP más este mes" }
+    is EstadoRecarga.SinInterpretar -> estado.respuestaCruda to null
+}
+
+/** Texto corto de una cantidad: «245,50 CUP», «1,5 GB», «12 min», «20 SMS». */
+internal fun Cantidad.texto(): String = when (this) {
+    is Cantidad.Dinero -> "${cantidadTexto(centimos / 100.0)} $moneda"
+    is Cantidad.Datos -> if (bytes >= 1L shl 30) {
+        "%.2f".format(Locale.ROOT, bytes / (1L shl 30).toDouble()).trimEnd('0').trimEnd('.').replace('.', ',') + " GB"
+    } else "${bytes / (1L shl 20)} MB"
+    is Cantidad.Tiempo -> "${segundos / 60} min"
+    is Cantidad.Mensajes -> "$cantidad SMS"
+}
+
+/** Lo que ARVIKO entiende de una respuesta (lista vacía si nada). */
+internal fun saldosDe(tipo: TipoConsulta, respuesta: String?): List<Saldo> =
+    respuesta?.let { (ParserUssd.parsear(tipo, it) as? ResultadoParseo.Interpretado)?.saldos }.orEmpty()
+
+/** El valor principal de una consulta (el saldo principal en *222#, lo primero en las demás). */
+internal fun principalDe(tipo: TipoConsulta, respuesta: String?): Saldo? {
+    val s = saldosDe(tipo, respuesta)
+    return if (tipo == TipoConsulta.SALDO) s.firstOrNull { it.tipo == TipoSaldo.PRINCIPAL } ?: s.firstOrNull() else s.firstOrNull()
+}
+
+/** El aviso de arriba al llegar la respuesta: «Tu saldo es de 250,00 CUP». */
+internal fun mensajeConsulta(tipo: TipoConsulta, respuesta: String, hoy: LocalDate = LocalDate.now()): String {
+    if (tipo == TipoConsulta.PROXIMA_RECARGA) {
+        val e = ParserRecarga.parsear(respuesta, hoy)
+        if (e is EstadoRecarga.SinInterpretar) return "ETECSA respondió sobre tu recarga"
+        val (a, b) = textosRecarga(e, hoy)
+        return if (b != null) "$a · ${b.replaceFirstChar { it.lowercase() }}" else a
+    }
+    val v = principalDe(tipo, respuesta)?.cantidad?.texto() ?: return "ETECSA respondió a tu consulta"
+    return when (tipo) {
+        TipoConsulta.SALDO -> "Tu saldo es de $v"
+        TipoConsulta.BONO -> "Tu bono es de $v"
+        TipoConsulta.DATOS -> "Tienes $v de datos"
+        TipoConsulta.VOZ -> "Te quedan $v de llamadas"
+        TipoConsulta.SMS -> "Te quedan $v"
+        TipoConsulta.AMIGOS -> "Plan Amigo: $v"
+        else -> "ETECSA respondió: $v"
+    }
+}
+
+/** Solo números Cubacel: «+53 5123 4567» → «51234567». Null si no lo parece. */
+internal fun numeroCubacel(texto: String): String? {
+    var d = texto.filter(Char::isDigit)
+    if (d.length == 10 && d.startsWith("53")) d = d.drop(2)
+    return d.takeIf { it.length == 8 && (it[0] == '5' || it[0] == '6') }
+}
+
+/** «51234523» → «5*****23», para el resumen. */
+internal fun numeroOculto(n: String): String = if (n.length < 4) n else n.first() + "*".repeat(n.length - 3) + n.takeLast(2)

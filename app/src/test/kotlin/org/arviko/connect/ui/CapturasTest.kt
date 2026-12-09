@@ -36,8 +36,8 @@ class CapturasTest {
         }
     }
 
-    @Test @Config(qualifiers = "+h1750dp") fun inicioOscuro() = capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Tus líneas")
-    @Test @Config(qualifiers = "+h1750dp") fun inicioClaro() = capturar("1-inicio", Pestana.INICIO, ModoTema.CLARO, "Tus líneas")
+    @Test @Config(qualifiers = "+h1750dp") fun inicioOscuro() = capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Toca y ARVIKO")
+    @Test @Config(qualifiers = "+h1750dp") fun inicioClaro() = capturar("1-inicio", Pestana.INICIO, ModoTema.CLARO, "Toca y ARVIKO")
     @Test @Config(qualifiers = "+h1900dp") fun movilOscuro() = capturar("4-movil", Pestana.MOVIL, ModoTema.OSCURO, "Saldo principal")
     @Test @Config(qualifiers = "+h1900dp") fun movilClaro() = capturar("4-movil", Pestana.MOVIL, ModoTema.CLARO, "Saldo principal")
     @Test @Config(qualifiers = "+h1500dp") fun nautaOscuro() = capturar("5-nauta", Pestana.NAUTA, ModoTema.OSCURO, "Abrir ventana oficial")

@@ -101,11 +101,10 @@ fun PantallaMovil(modifier: Modifier = Modifier) {
             Text("Envía saldo a otro número Cubacel con el menú oficial de ETECSA.", style = MaterialTheme.typography.bodyMedium)
             Text("Tu PIN de transferencia no se guarda nunca: lo escribes tú cada vez.", style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant, modifier = Modifier.padding(top = e.xs))
-            Button(onClick = { pronto = "Las transferencias guiadas llegarán pronto. Mientras, usa el menú oficial *234#." },
+            Button(onClick = { pronto = "Las transferencias guiadas llegarán pronto. Mientras, puedes hacerlo desde Inicio → Recarga y transferencia." },
                 modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
                 Text("Transferir saldo")
             }
-            codigos["menu_transferencias"]?.let { Codigo("Menú oficial: ${it.codigo}") }
         }
 
         Bloque("Recargar", Iconos.Recargar, Modifier.aparecer(3)) {
@@ -133,7 +132,6 @@ private fun FilaCodigo(cod: CodigoUssd, accion: String = "Consultar", respuesta:
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
                 Text(cod.nombre(), style = MaterialTheme.typography.bodyLarge)
-                Codigo(cod.codigo)
             }
             val toque = remember { MutableInteractionSource() }
             OutlinedButton(onClick = alPulsar, interactionSource = toque, modifier = Modifier.heightIn(min = 48.dp).rebote(toque)) { Text(accion) }
@@ -153,11 +151,4 @@ fun RespuestaEtecsa(texto: String, cuando: String, modifier: Modifier = Modifier
             Text("ETECSA · $cuando", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
         }
     }
-}
-
-/** El código USSD tal cual se marca, en letra de ancho fijo para leerlo bien. */
-@Composable
-private fun Codigo(texto: String) {
-    Text(texto, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.secondary)
 }

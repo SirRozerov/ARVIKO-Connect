@@ -49,3 +49,20 @@ class RecargaInicioTest {
         assertEquals("300 MB", Cantidad.Datos(300L shl 20).texto())
     }
 }
+
+class MensajesConsultaTest {
+    private val hoy = java.time.LocalDate.of(2026, 12, 9)
+
+    @Test fun avisos() {
+        assertEquals("Tu saldo es de 250,00 CUP", mensajeConsulta(org.arviko.connect.core.model.TipoConsulta.SALDO, "Saldo: 250.00 CUP.", hoy))
+        assertEquals("ETECSA respondió a tu consulta", mensajeConsulta(org.arviko.connect.core.model.TipoConsulta.SALDO, "Servicio no disponible", hoy))
+        assertEquals("Podrás recargar después del 27 de diciembre · faltan 19 días",
+            mensajeConsulta(org.arviko.connect.core.model.TipoConsulta.PROXIMA_RECARGA, "Puede recargar posterior al dia 27-12-26", hoy))
+    }
+
+    @Test fun numeros() {
+        assertEquals("51234523", numeroCubacel("+53 5123 4523"))
+        assertEquals(null, numeroCubacel("78123456"))
+        assertEquals("5*****23", numeroOculto("51234523"))
+    }
+}

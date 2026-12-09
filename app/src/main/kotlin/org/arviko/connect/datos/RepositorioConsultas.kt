@@ -7,12 +7,16 @@ import org.arviko.connect.telefonia.MotorUssd
 import org.arviko.connect.telefonia.RespuestaUssd
 
 /** Consultas USSD: las manda por la SIM elegida y guarda cada respuesta con su hora. */
-class RepositorioConsultas(private val dao: ConsultasDao, private val motor: MotorUssd?, private val reloj: () -> Long = System::currentTimeMillis) {
+class RepositorioConsultas(
+    private val dao: ConsultasDao,
+    private val enviar: suspend (subId: Int, codigo: String) -> RespuestaUssd,
+    private val reloj: () -> Long = System::currentTimeMillis,
+) {
     fun ultimas(subId: Int): Flow<List<ConsultaGuardada>> = dao.ultimas(subId)
     fun recargas(subId: Int): Flow<List<RecargaApuntada>> = dao.recargas(subId)
 
     suspend fun consultar(subId: Int, tipo: TipoConsulta, codigo: String): RespuestaUssd {
-        val r = motor?.enviar(subId, codigo) ?: RespuestaUssd.Fallida("Sin línea móvil")
+        val r = enviar(subId, codigo)
         if (r is RespuestaUssd.Correcta) dao.guardar(ConsultaGuardada(subId = subId, tipo = tipo.name, codigo = codigo, respuesta = r.texto, fechaMs = reloj()))
         return r
     }
@@ -27,8 +31,13 @@ class RepositorioConsultas(private val dao: ConsultasDao, private val motor: Mot
     companion object {
         @Volatile private var unico: RepositorioConsultas? = null
         fun de(c: Context): RepositorioConsultas = unico ?: synchronized(this) {
-            unico ?: RepositorioConsultas(BaseConnect.de(c).consultas(), MotorUssd(c.applicationContext)).also { unico = it }
+            unico ?: MotorUssd(c.applicationContext).let { m ->
+                RepositorioConsultas(BaseConnect.de(c).consultas(), { s, cod -> m.enviar(s.takeIf { it >= 0 }, cod) })
+            }.also { unico = it }
         }
+
+        /** Solo para pruebas: un repositorio con USSD simulado. */
+        internal fun ponerParaPruebas(r: RepositorioConsultas?) { unico = r }
     }
 }
 

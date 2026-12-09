@@ -1,0 +1,122 @@
+package org.arviko.connect.ui
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.room.Room
+import kotlinx.coroutines.CompletableDeferred
+import org.arviko.connect.core.designsystem.AjustesApariencia
+import org.arviko.connect.core.designsystem.ModoTema
+import org.arviko.connect.datos.BaseConnect
+import org.arviko.connect.datos.RepositorioConsultas
+import org.arviko.connect.telefonia.RespuestaUssd
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * El nuevo Inicio con ETECSA simulada: tocar «Saldo» manda la consulta, enseña «Consultando…» y
+ * luego el aviso «Tu saldo es de…». Guarda capturas en capturas/inicio-v2-*.png. Respuestas inventadas
+ * para la prueba (la de la recarga es la real, sin datos personales).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "es-w400dp-h2300dp-xhdpi")
+class InicioTest {
+    @get:Rule val regla = createComposeRule()
+
+    private val respuestas = mapOf(
+        "*222#" to "Saldo: 250.00 CUP. Linea activa hasta 15-01-27.",
+        "*222*266#" to "Bono: 120.00 CUP vence 20-12-26.",
+        "*222*732#" to "Ud ha alcanzado el monto de recarga permitido de 360 CUP. Puede recargar posterior al dia 27-12-26",
+    )
+
+    private fun preparar(espera: CompletableDeferred<Unit>? = null) {
+        val base = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), BaseConnect::class.java).allowMainThreadQueries().build()
+        RepositorioConsultas.ponerParaPruebas(RepositorioConsultas(base.consultas(), { _, codigo ->
+            espera?.await()
+            RespuestaUssd.Correcta(respuestas[codigo] ?: "Respuesta de prueba")
+        }))
+        regla.mainClock.autoAdvance = false
+        regla.setContent { ConnectApp(Pestana.INICIO, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
+        avanzar()
+    }
+
+    @After fun limpiar() = RepositorioConsultas.ponerParaPruebas(null)
+
+    private fun avanzar(ms: Long = 100) { regla.mainClock.advanceTimeBy(ms); Thread.sleep(15) }
+
+    private fun esperarTexto(texto: String) {
+        repeat(300) {
+            if (regla.onAllNodesWithText(texto, substring = true).fetchSemanticsNodes().isNotEmpty()) return
+            avanzar()
+        }
+        regla.onNodeWithText(texto, substring = true).assertExists()
+    }
+
+    private fun guardar(nombre: String, nodo: SemanticsNodeInteraction = regla.onRoot()) {
+        val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
+        File(dir, "inicio-v2-$nombre.png").outputStream().use { nodo.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun reposoSinDatosNoInventaNada() {
+        preparar()
+        regla.onNodeWithText("¿Cuándo puedo recargar?", substring = true).assertExists()
+        regla.onAllNodesWithText("Sin consultar").fetchSemanticsNodes().let { check(it.size == 2) }
+        // Ningún código USSD a la vista.
+        check(regla.onAllNodesWithText("*222", substring = true).fetchSemanticsNodes().isEmpty())
+        guardar("vacio")
+    }
+
+    @Test fun saldoConsultandoYAviso() {
+        val espera = CompletableDeferred<Unit>()
+        preparar(espera)
+        regla.onNodeWithText("Saldo").performClick()
+        esperarTexto("Consultando a ETECSA…")
+        guardar("consultando")
+        espera.complete(Unit)
+        esperarTexto("Tu saldo es de 250,00 CUP")
+        guardar("aviso-saldo")
+        regla.onNodeWithText("Ver respuesta de ETECSA").performClick()
+        esperarTexto("Linea activa hasta")
+    }
+
+    @Test fun actualizarTodoLlenaElPanel() {
+        preparar()
+        regla.onNodeWithText("Actualizar todo").performClick()
+        esperarTexto("Podrás recargar después del 27 de diciembre")
+        regla.onNodeWithText("Cerrar").performClick()
+        repeat(10) { avanzar() }
+        esperarTexto("Recarga después del 27 dic")
+        regla.onNodeWithText("250,00").assertExists()
+        guardar("panel")
+    }
+
+    @Test fun transferenciaPideResumenAntes() {
+        preparar()
+        regla.mainClock.autoAdvance = true
+        regla.onNodeWithText("Transferir").performClick()
+        regla.waitForIdle()
+        regla.onNodeWithText("Número Cubacel").performScrollTo().performTextInput("+53 5123 4523")
+        regla.onNodeWithText("Monto en CUP").performTextInput("100")
+        regla.onNodeWithText("Revisar transferencia").performScrollTo().performClick()
+        esperarTexto("Vas a transferir 100 CUP a 5*****23")
+        regla.onNodeWithText("Transferir 100 CUP", substring = false).assertExists()
+        guardar("resumen-transferencia", regla.onNode(isDialog()))
+    }
+}

@@ -70,6 +70,8 @@ class Telefonia internal constructor(
     var enCurso by mutableStateOf<TipoConsulta?>(null); private set
     var mascota by mutableStateOf<EstadoMascota?>(null); private set
     var aviso by mutableStateOf<String?>(null); private set
+    /** El último aviso para enseñar arriba (null = ninguno). */
+    var resultado by mutableStateOf<ResultadoConsulta?>(null); internal set
     internal var pendiente by mutableStateOf<Pair<TipoConsulta, String>?>(null)
     internal var pedirPermiso: () -> Unit = {}
 
@@ -79,26 +81,44 @@ class Telefonia internal constructor(
     fun refrescarSims() { sims = Sims.lista(contexto); sim = Sims.elegida(contexto, sims) }
     fun elegir(s: Sim) { Sims.elegir(contexto, s); sim = s }
 
-    fun consultar(tipo: TipoConsulta, codigo: String) {
-        if (enCurso != null) return
-        val subId = sim?.subId ?: -1
-        enCurso = tipo; mascota = EstadoMascota.CARGANDO; aviso = null
+    fun consultar(tipo: TipoConsulta, codigo: String) = consultarSeguidas(listOf(tipo to codigo))
+
+    /** Varias consultas una detrás de otra (ETECSA solo atiende una a la vez); para si una falla. */
+    fun consultarSeguidas(lista: List<Pair<TipoConsulta, String>>) {
+        if (enCurso != null || lista.isEmpty()) return
+        enCurso = lista.first().first; mascota = EstadoMascota.CARGANDO; aviso = null
         alcance.launch {
-            val r = repo.consultar(subId, tipo, codigo)
-            enCurso = null
-            when (r) {
-                is RespuestaUssd.Correcta -> mascota = EstadoMascota.EXITO
-                is RespuestaUssd.Fallida -> { mascota = EstadoMascota.ERROR; aviso = r.motivo }
-                RespuestaUssd.SinPermiso -> { mascota = null; pendiente = tipo to codigo }
-            }
-            if (r !is RespuestaUssd.SinPermiso) { delay(3500); if (enCurso == null) mascota = null }
+            var seguir = true
+            for ((tipo, codigo) in lista) { if (seguir) seguir = ejecutar(tipo, codigo) }
+            if (pendiente == null) { delay(3500); if (enCurso == null) mascota = null }
         }
+    }
+
+    private suspend fun ejecutar(tipo: TipoConsulta, codigo: String): Boolean {
+        val subId = sim?.subId ?: -1
+        enCurso = tipo; mascota = EstadoMascota.CARGANDO
+        val r = repo.consultar(subId, tipo, codigo)
+        enCurso = null
+        when (r) {
+            is RespuestaUssd.Correcta -> {
+                mascota = EstadoMascota.EXITO
+                resultado = ResultadoConsulta(tipo, true, mensajeConsulta(tipo, r.texto), r.texto)
+            }
+            is RespuestaUssd.Fallida -> {
+                mascota = EstadoMascota.ERROR
+                resultado = ResultadoConsulta(tipo, false, "No se pudo consultar", r.motivo)
+            }
+            RespuestaUssd.SinPermiso -> { mascota = null; pendiente = tipo to codigo }
+        }
+        return r is RespuestaUssd.Correcta
     }
 
     /** Sin permiso: el marcador con el código (la respuesta de ETECSA la verá la persona en pantalla). */
     internal fun alMarcador(codigo: String) = abrirMarcador(contexto, codigo)
 
     fun marcar(codigo: String) = abrirMarcador(contexto, codigo)
+
+    fun cerrarAviso() { resultado = null }
 
     @Composable fun ultimas(): State<List<ConsultaGuardada>> =
         remember(sim) { repo.ultimas(sim?.subId ?: -1) }.collectAsState(emptyList())
@@ -109,6 +129,10 @@ class Telefonia internal constructor(
     fun anotarRecarga(dia: LocalDate, importe: Long) = alcance.launch { repo.anotarRecarga(sim?.subId ?: -1, dia, importe) }
     fun borrarRecarga(id: Long) = alcance.launch { repo.borrarRecarga(id) }
 }
+
+/** Aviso tras una consulta: [mensaje] arriba; [respuesta] (de ETECSA, o el motivo del error) con un toque. */
+data class ResultadoConsulta(val tipo: TipoConsulta, val correcto: Boolean, val mensaje: String, val respuesta: String,
+    val cuando: Long = System.nanoTime())
 
 val LocalTelefonia = staticCompositionLocalOf<Telefonia?> { null }
 
