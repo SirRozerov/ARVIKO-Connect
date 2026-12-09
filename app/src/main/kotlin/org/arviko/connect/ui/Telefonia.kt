@@ -167,7 +167,27 @@ class Telefonia internal constructor(
     private val bloqueos = contexto.getSharedPreferences("bloqueo_dinero", android.content.Context.MODE_PRIVATE)
     private var ultimaTransferenciaMs: Long
         get() = bloqueos.getLong("transferencia", 0L)
-        set(v) { bloqueos.edit().putLong("transferencia", v).commit() }
+        set(v) { marcarBloqueo("transferencia", v) }
+
+    /** Guarda la hora del reloj Y el tiempo desde el encendido: cambiar la hora del teléfono no salta el bloqueo. */
+    private fun marcarBloqueo(clave: String, ahora: Long) {
+        bloqueos.edit().putLong(clave, ahora).putLong("${clave}_arranque", android.os.SystemClock.elapsedRealtime())
+            .putInt("${clave}_encendido", encendido()).commit()
+    }
+
+    private fun encendido(): Int = runCatching {
+        android.provider.Settings.Global.getInt(contexto.contentResolver, android.provider.Settings.Global.BOOT_COUNT)
+    }.getOrDefault(-1)
+
+    /** ¿Hubo una operación [clave] hace menos de 30 s? Por el reloj o, en el mismo encendido, por el tiempo real. */
+    private fun bloqueado(clave: String, ahora: Long): Boolean {
+        val antes = bloqueos.getLong(clave, 0L)
+        if (antes == 0L) return false
+        if (reciente(ahora, antes)) return true
+        val mismoEncendido = bloqueos.getInt("${clave}_encendido", -2) == encendido()
+        val desde = android.os.SystemClock.elapsedRealtime() - bloqueos.getLong("${clave}_arranque", Long.MIN_VALUE / 2)
+        return mismoEncendido && desde in 0 until 30_000
+    }
 
     /**
      * Envía la transferencia por la SIM elegida. El PIN solo vive en [pin] y se borra al terminar:
@@ -182,7 +202,7 @@ class Telefonia internal constructor(
             codigo == null -> "Revisa el número (8 cifras, empieza por 5 o 6), el monto y el PIN (4 a 8 cifras)."
             transfiriendo -> "Ya hay una transferencia en marcha."
             enCurso != null -> "Espera a que termine la consulta en curso y vuelve a tocar «Transferir»."
-            reciente(ahora, ultimaTransferenciaMs) -> "Espera 30 segundos entre una transferencia y otra."
+            bloqueado("transferencia", ahora) -> "Espera 30 segundos entre una transferencia y otra."
             org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
             else -> null
         }
@@ -233,7 +253,7 @@ class Telefonia internal constructor(
     fun recargar(codigo: CharArray, ahora: Long = System.currentTimeMillis()): Boolean {
         val ussd = codigoRecarga(codigo)
         codigo.fill('0')
-        if (ussd == null || transfiriendo || ahora - ultimaTransferenciaMs < 30_000) return false
+        if (ussd == null || transfiriendo || bloqueado("transferencia", ahora)) return false
         ultimaTransferenciaMs = ahora
         refrescarDesde = ahora
         transfiriendo = true; mascota = EstadoMascota.CARGANDO
@@ -261,7 +281,7 @@ class Telefonia internal constructor(
     /** Momento de la última compra enviada: evita el doble toque (una compra cada 30 s). */
     var ultimaCompraMs: Long
         get() = bloqueos.getLong("compra", 0L)
-        private set(v) { bloqueos.edit().putLong("compra", v).commit() }
+        private set(v) { marcarBloqueo("compra", v) }
 
     /**
      * Un toque = una compra: marca el código (ETECSA pedirá «Marque 1») y la apunta en el registro.
@@ -276,7 +296,7 @@ class Telefonia internal constructor(
         val motivo = when {
             enCurso != null -> "Espera a que termine la consulta en curso y vuelve a tocar «Comprar»."
             transfiriendo -> "Hay una transferencia en marcha. Termínala primero."
-            reciente(ahora, ultimaCompraMs) -> "Espera 30 segundos entre una compra y otra."
+            bloqueado("compra", ahora) -> "Espera 30 segundos entre una compra y otra."
             org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
             else -> null
         }
@@ -321,7 +341,7 @@ class Telefonia internal constructor(
 
     var ultimoAdelantoMs: Long
         get() = bloqueos.getLong("adelanto", 0L)
-        private set(v) { bloqueos.edit().putLong("adelanto", v).commit() }
+        private set(v) { marcarBloqueo("adelanto", v) }
 
     /**
      * Abre el «Adelanta Saldo» de ETECSA (*234*3*1#) con la SIM elegida. ETECSA pregunta la cantidad
@@ -333,7 +353,7 @@ class Telefonia internal constructor(
         val motivo = when {
             enCurso != null -> "Espera a que termine la consulta en curso."
             transfiriendo -> "Hay una transferencia en marcha. Termínala primero."
-            reciente(ahora, ultimoAdelantoMs) -> "Espera 30 segundos antes de pedir otro adelanto."
+            bloqueado("adelanto", ahora) -> "Espera 30 segundos antes de pedir otro adelanto."
             org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
             else -> null
         }

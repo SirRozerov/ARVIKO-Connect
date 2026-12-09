@@ -1,3 +1,5 @@
+import java.security.KeyStore
+import java.security.MessageDigest
 import java.util.Properties
 
 // App Android de ARVIKO Connect (Jetpack Compose). Misma base técnica que ARVIKO Shop.
@@ -17,10 +19,23 @@ fun numeroDeCommits(): Int = runCatching {
 }.getOrDefault(1).coerceAtLeast(1)
 
 // Un APK de entrega sin la llave oficial de Connect no se puede instalar encima del anterior: se para aquí.
+// Y su versionCode tiene que ser MAYOR que el último entregado (app/ultimo-version-code-entregado.txt):
+// si no, Android no deja actualizar. Ver docs/LANZAMIENTO.md.
+val HUELLA_OFICIAL = "753628ea8956da656961ce427a68fadd5d3191340b7c534f37526ba4e6c2ffa5"
 tasks.matching { it.name == "packageRelease" || it.name == "assembleRelease" }.configureEach {
     doFirst {
         val f = File(System.getProperty("user.home"), ".config/arviko/connect-firma.properties")
         if (!f.exists()) throw GradleException("Falta la llave de firma de Connect (~/.config/arviko/connect-firma.properties). Sin ella no se genera el APK de entrega.")
+        val p = Properties().apply { f.reader().use { load(it) } }
+        val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            File(p.getProperty("storeFile")).inputStream().use { load(it, p.getProperty("storePassword").toCharArray()) }
+        }
+        val huella = MessageDigest.getInstance("SHA-256").digest(ks.getCertificate(p.getProperty("keyAlias")).encoded)
+            .joinToString("") { "%02x".format(it) }
+        if (huella != HUELLA_OFICIAL) throw GradleException("La llave no es la oficial de ARVIKO Connect (huella $huella).")
+        val ultimo = file("ultimo-version-code-entregado.txt").readText().trim().toInt()
+        val actual = numeroDeCommits()
+        if (actual <= ultimo) throw GradleException("versionCode $actual no es mayor que el último entregado ($ultimo). Genera desde main actualizada.")
     }
 }
 

@@ -11,7 +11,8 @@ favoritos, historial). Android solo conserva los datos si el APK nuevo se instal
       `75:36:28:EA:89:56:DA:65:69:61:CE:42:7A:68:FA:DD:5D:31:91:34:0B:7C:53:4F:37:52:6B:A4:E6:C2:FF:A5`
 - [ ] **Mismo applicationId:** `org.arviko.connect` (sin sufijos en release).
 - [ ] **versionCode sube.** Es automático: número de commits de la rama (`git rev-list --count HEAD`).
-      Generar siempre desde `main` actualizada (nunca desde un commit viejo).
+      Generar siempre desde `main` actualizada (nunca desde un commit viejo). El build se para si no
+      supera `app/ultimo-version-code-entregado.txt`, y también si la llave no tiene la huella oficial.
 - [ ] **Base de datos.** Si cambian las tablas: subir `version` en `BaseConnect`, añadir la migración
       (AutoMigration o explícita) y guardar el esquema nuevo en `app/schemas/` (se genera al compilar).
       Nunca `fallbackToDestructiveMigration`.
@@ -35,6 +36,7 @@ aapt2 dump badging app/build/outputs/apk/release/app-release.apk | head -3      
 
 ## Después
 
+- [ ] Apuntar el `versionCode` entregado en `app/ultimo-version-code-entregado.txt` y hacer commit.
 - [ ] Publicar `version.json` con el `versionCode` nuevo (aviso de versión dentro de la app).
 - [ ] Copias de Google y paso a otro teléfono: desactivados a propósito (`allowBackup=false` y
       `reglas_extraccion.xml`). Las contraseñas no salen del teléfono. Actualizar NO depende de eso.

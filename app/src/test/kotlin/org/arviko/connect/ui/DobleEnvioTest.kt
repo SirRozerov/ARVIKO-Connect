@@ -49,4 +49,15 @@ class DobleEnvioTest {
         // Sin permiso, tampoco.
         assertEquals(false, t.alVolver("*222#", permiso = false, ahora = t0 + 120_000))
     }
+
+    @Test fun adelantarLaHoraDelTelefonoNoSaltaElBloqueo() {
+        val t0 = 1_000_000_000_000L
+        assertNull(nueva().comprar("voz-40", "Voz 40 min", 4000, "*133*2*1#", t0))
+        // La hora del teléfono salta 2 horas, pero en tiempo real no han pasado 30 s.
+        assertEquals("Espera 30 segundos entre una compra y otra.", nueva().comprar("voz-40", "Voz 40 min", 4000, "*133*2*1#", t0 + 7_200_000))
+        // Pasados 30 s reales sí deja.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(31))
+        org.arviko.connect.telefonia.compraAbiertaHasta = 0L
+        assertNull(nueva().comprar("voz-40", "Voz 40 min", 4000, "*133*2*1#", t0 + 7_200_000))
+    }
 }
