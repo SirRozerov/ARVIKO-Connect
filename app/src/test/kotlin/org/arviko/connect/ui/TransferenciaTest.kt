@@ -42,3 +42,26 @@ class TransferenciaTest {
         assertFalse(interpretarRecarga("Algo nuevo").exito)
     }
 }
+
+class PlanHabitualTest {
+    private val planes = org.arviko.connect.core.catalog.CargadorCatalogo.incluido().planes
+    private fun compra(id: String, ms: Long) = org.arviko.connect.datos.CompraApuntada(subId = 1, productoId = id, nombre = id, centimos = 100, fechaMs = ms)
+
+    @Test fun elQueMasCompras() {
+        val ahora = 100L * 24 * 3600 * 1000
+        val dia = 24 * 3600 * 1000L
+        assertNull(planHabitual(listOf(compra("comb-120", ahora)), planes, ahora))
+        val r = planHabitual(listOf(compra("comb-120", ahora), compra("comb-120", ahora - dia), compra("sms-20", ahora),
+            compra(TRANSFERENCIA, ahora), compra(TRANSFERENCIA, ahora)), planes, ahora)
+        assertEquals("comb-120", r!!.first.id); assertEquals(2, r.second)
+        // Más de 90 días: no cuenta.
+        assertNull(planHabitual(listOf(compra("comb-120", 0), compra("comb-120", 1)), planes, ahora))
+    }
+
+    @Test fun autoActualizar() {
+        assertFalse(AutoActualizar.toca(false, null, 0))
+        assertTrue(AutoActualizar.toca(true, null, 0))
+        assertFalse(AutoActualizar.toca(true, 0, AutoActualizar.VIEJO_MS - 1))
+        assertTrue(AutoActualizar.toca(true, 0, AutoActualizar.VIEJO_MS + 1))
+    }
+}

@@ -125,6 +125,18 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         Favoritos.consulta(id)?.let(consultar)
         Favoritos.plan(id)?.let { comprando = it }
     }
+    // Al abrir la app (una vez): si el saldo tiene más de 6 h, se ponen al día saldo y datos, en cola.
+    // Solo con el permiso «Teléfono» ya dado: nunca salta un diálogo sin que la persona toque nada.
+    val contextoInicio = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(t) {
+        if (t == null || AutoActualizar.hecho) return@LaunchedEffect
+        AutoActualizar.hecho = true
+        val permiso = contextoInicio.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val saldoMs = ultimas[TipoConsulta.SALDO.name]?.fechaMs
+        if (AutoActualizar.toca(permiso, saldoMs, System.currentTimeMillis())) {
+            t.consultarSeguidas(listOf(TipoConsulta.SALDO, TipoConsulta.DATOS).mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } })
+        }
+    }
     // Un atajo del icono: se atiende una vez.
     LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
 
@@ -149,6 +161,13 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         TarjetaNauta({ irA(Pestana.NAUTA) }, Modifier.aparecer(5))
     }
     comprando?.let { DialogoComprarPlan(it) { comprando = null } }
+}
+
+/** Puesta al día automática al abrir la app: una vez por arranque y solo si los datos son viejos. */
+object AutoActualizar {
+    var hecho = false
+    const val VIEJO_MS = 6 * 3600 * 1000L
+    fun toca(permiso: Boolean, ultimoSaldoMs: Long?, ahora: Long) = permiso && (ultimoSaldoMs == null || ahora - ultimoSaldoMs > VIEJO_MS)
 }
 
 /* ---------- Favoritos ---------- */

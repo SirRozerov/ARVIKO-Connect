@@ -81,17 +81,20 @@ fun PantallaPermisos(alTerminar: () -> Unit) {
     val c = LocalContext.current
     val lista = remember { permisosApp() }
     val elegidos = remember { mutableStateMapOf<String, Boolean>().apply { lista.forEach { put(it.permiso, true) } } }
-    val terminar = { PrimerArranque.marcar(c); alTerminar() }
+    // Bienvenida en 3 pasos: qué hace ARVIKO → permisos → listo.
+    var paso by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val terminar = { paso = 2 }
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { terminar() }
     val colores = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
+    if (paso == 0) { PasoBienvenida({ paso = 1 }); return }
+    if (paso == 2) { PasoListo { PrimerArranque.marcar(c); alTerminar() }; return }
 
     Surface(color = colores.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(e.l),
             verticalArrangement = Arrangement.spacedBy(e.m), horizontalAlignment = Alignment.CenterHorizontally) {
-            Mascota(EstadoMascota.EXITO, tamano = 112.dp)
-            Text("¡Hola! Soy ARVIKO Connect", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center)
+            Text("Paso 2 de 3", style = MaterialTheme.typography.labelLarge, color = colores.primary)
+            Mascota(EstadoMascota.EXITO, tamano = 96.dp)
             Text("Permisos de ARVIKO Connect", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text("Con ellos todo va con un toque. Acepta todos o solo los que quieras: la app funciona igual y lo que falte lo harás a mano.",
                 style = MaterialTheme.typography.bodyMedium, color = colores.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -148,4 +151,43 @@ fun EstadoPermisos() {
             }
         }
     }
+}
+
+@Composable
+private fun PasoBase(paso: Int, contenido: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val e = ConnectTheme.espaciado
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(e.l),
+            verticalArrangement = Arrangement.spacedBy(e.m), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Paso $paso de 3", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            contenido()
+        }
+    }
+}
+
+@Composable
+private fun PasoBienvenida(seguir: () -> Unit) = PasoBase(1) {
+    Mascota(EstadoMascota.EXITO, tamano = 128.dp)
+    Text("¡Hola! Soy ARVIKO Connect", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    Text("Tu línea Cubacel y tu Nauta, a un toque:", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+    listOf("Saldo, datos, minutos y SMS sin teclear códigos", "Compra planes con un botón", "Transfiere y recarga en segundos",
+        "Entra al Wi-Fi Nauta eligiendo tu cuenta").forEach {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(14.dp))
+        }
+    }
+    Text("Todo se guarda solo en este teléfono. ARVIKO no es una app oficial de ETECSA.", style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    Button(onClick = seguir, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Empezar") }
+}
+
+@Composable
+private fun PasoListo(entrar: () -> Unit) = PasoBase(3) {
+    Mascota(EstadoMascota.EXITO, tamano = 128.dp)
+    Text("¡Todo listo!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Text("En Inicio, toca tu saldo o tus datos y ARVIKO pregunta a ETECSA. Si tienes dos SIM, elige cuál usar arriba.",
+        style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+    Text("Los permisos se cambian cuando quieras en Más → Permisos.", style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    Button(onClick = entrar, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Ir a Inicio") }
 }

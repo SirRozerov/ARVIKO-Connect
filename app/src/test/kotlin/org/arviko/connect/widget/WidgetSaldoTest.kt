@@ -32,6 +32,12 @@ class WidgetSaldoTest {
         assertEquals(DatosWidget("250,00 CUP", "120,00 CUP", "Recarga después del 27 dic", "Consultado el 9 dic, 10:30"), d)
     }
 
+    @Test fun lineaDeDatos() {
+        assertEquals("", WidgetSaldo.lineaDatos(null))
+        val l = WidgetSaldo.lineaDatos("Datos: 2.1 GB + 300 MB nacionales. Vence 10-01-2027")
+        org.junit.Assert.assertTrue(l, l.startsWith("Datos: 2,1 GB") || l.startsWith("Datos: 2.1 GB"))
+    }
+
     @Test fun sinDatosNoInventa() {
         assertEquals(DatosWidget("—", "—", "Abre ARVIKO para consultar", "Sin consultas todavía"), WidgetSaldo.datos(null, null, null, null))
     }

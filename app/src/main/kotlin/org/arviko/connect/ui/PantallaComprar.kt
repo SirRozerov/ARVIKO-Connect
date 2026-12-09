@@ -125,6 +125,8 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
     val planes = remember(filtro) { catalogo.planes.filter { it.categoria in filtro.categorias && seCompraAqui(it) } }
     val e = ConnectTheme.espaciado
     val c = MaterialTheme.colorScheme
+    val compras = t?.compras()?.value.orEmpty()
+    val habitual = remember(compras) { planHabitual(compras, catalogo.planes, System.currentTimeMillis()) }
 
     Box(modifier) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
@@ -143,6 +145,21 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
                     }
                 }
             } }
+            if (habitual != null && filtro == FiltroPlan.TODOS) item(key = "habitual") {
+                val (plan, veces) = habitual
+                Surface(color = c.secondaryContainer, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(e.l), verticalAlignment = Alignment.CenterVertically) {
+                        Mascota(EstadoMascota.EXITO, tamano = 48.dp)
+                        Column(Modifier.weight(1f).padding(horizontal = e.m)) {
+                            Text("¿Qué plan me conviene?", style = MaterialTheme.typography.labelLarge, color = c.onSecondaryContainer)
+                            Text("Tu plan de siempre: ${plan.nombre}", style = MaterialTheme.typography.titleSmall, color = c.onSecondaryContainer)
+                            Text("Lo compraste $veces veces en 3 meses · ${precioTexto(plan.precio)} CUP", style = MaterialTheme.typography.bodySmall,
+                                color = c.onSecondaryContainer)
+                        }
+                        Button(onClick = { abierto = plan.contratable() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
+                    }
+                }
+            }
             if (planes.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(e.xl), horizontalAlignment = Alignment.CenterHorizontally) {
                     Mascota(EstadoMascota.VACIO, tamano = 96.dp)
@@ -228,6 +245,19 @@ private fun TituloSeccion(titulo: String, detalle: String? = null) {
         Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         if (detalle != null) Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/**
+ * «¿Qué plan me conviene?»: el plan que más ha comprado la persona en los últimos 90 días (al menos 2
+ * veces). Sin historial, nada: no se inventa una recomendación.
+ */
+fun planHabitual(compras: List<org.arviko.connect.datos.CompraApuntada>, planes: List<Plan>, ahora: Long): Pair<Plan, Int>? {
+    val desde = ahora - 90L * 24 * 3600 * 1000
+    val porId = planes.filter(::seCompraAqui).associateBy { it.id }
+    return compras.filter { it.fechaMs >= desde && it.productoId in porId }
+        .groupingBy { it.productoId }.eachCount()
+        .filter { it.value >= 2 }.maxByOrNull { it.value }
+        ?.let { (id, n) -> porId.getValue(id) to n }
 }
 
 /** Lo que se puede comprar desde ARVIKO: con saldo, por *133#, y con su código en el catálogo. */

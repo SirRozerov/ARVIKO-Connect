@@ -26,7 +26,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Lo que enseña el widget (puro, para probarlo sin pantalla de inicio). */
-data class DatosWidget(val saldo: String, val bono: String, val recarga: String, val actualizado: String)
+data class DatosWidget(val saldo: String, val bono: String, val recarga: String, val actualizado: String, val datos: String = "")
 
 /**
  * Widget de la pantalla de inicio: saldo, bono y fecha de recarga de la última consulta, con su hora.
@@ -52,7 +52,14 @@ class WidgetSaldo : AppWidgetProvider() {
             CoroutineScope(Dispatchers.IO).launch { runCatching { pintar(app, am, ids) } }
         }
 
-        fun datos(saldo: String?, bono: String?, estado: EstadoRecarga?, ultimaMs: Long?, zona: ZoneId = ZoneId.systemDefault()) = DatosWidget(
+        /** «Datos: 2 GB · vence 13 nov» (vacío si nunca se consultó). */
+        fun lineaDatos(datos: String?): String {
+            val p = principalDe(TipoConsulta.DATOS, datos) ?: return if (datos != null) "Datos: sin plan" else ""
+            return "Datos: " + p.cantidad.texto() + (p.vence?.let { " · vence ${FECHA_CORTA.format(it)}" } ?: "")
+        }
+
+        fun datos(saldo: String?, bono: String?, estado: EstadoRecarga?, ultimaMs: Long?, zona: ZoneId = ZoneId.systemDefault(),
+            datosPlan: String? = null) = DatosWidget(
             saldo = principalDe(TipoConsulta.SALDO, saldo)?.cantidad?.texto() ?: "—",
             bono = principalDe(TipoConsulta.BONO, bono)?.cantidad?.texto() ?: "—",
             recarga = when (estado) {
@@ -62,6 +69,7 @@ class WidgetSaldo : AppWidgetProvider() {
                 null -> "Abre ARVIKO para consultar"
             },
             actualizado = ultimaMs?.let { "Consultado el " + HORA.format(Instant.ofEpochMilli(it).atZone(zona)) } ?: "Sin consultas todavía",
+            datos = lineaDatos(datosPlan),
         )
 
         private suspend fun pintar(c: Context, am: AppWidgetManager, ids: IntArray) {
@@ -70,7 +78,7 @@ class WidgetSaldo : AppWidgetProvider() {
             val saldo = ultimas[TipoConsulta.SALDO.name]
             val bono = ultimas[TipoConsulta.BONO.name]
             val d = datos(saldo?.respuesta, bono?.respuesta, AvisoRecarga.estadoActual(c),
-                listOfNotNull(saldo?.fechaMs, bono?.fechaMs).maxOrNull())
+                listOfNotNull(saldo?.fechaMs, bono?.fechaMs).maxOrNull(), datosPlan = ultimas[TipoConsulta.DATOS.name]?.respuesta)
             val abrir = c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
                 PendingIntent.getActivity(c, 2, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
             }
@@ -78,6 +86,8 @@ class WidgetSaldo : AppWidgetProvider() {
                 setTextViewText(R.id.widget_saldo, d.saldo)
                 setTextViewText(R.id.widget_bono, d.bono)
                 setTextViewText(R.id.widget_recarga, d.recarga)
+                setTextViewText(R.id.widget_datos, d.datos)
+                setViewVisibility(R.id.widget_datos, if (d.datos.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
                 setTextViewText(R.id.widget_actualizado, d.actualizado)
                 abrir?.let { setOnClickPendingIntent(R.id.widget_raiz, it) }
             }

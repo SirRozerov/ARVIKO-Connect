@@ -43,6 +43,11 @@ class PermisosTest {
 
     @Test fun primerArranqueEnsenaLaListaYSeGuarda() {
         abrir()
+        regla.onNodeWithText("Paso 1 de 3").assertExists()
+        File(File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }, "6-bienvenida-oscuro.png").outputStream().use {
+            regla.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        regla.onNodeWithText("Empezar").performScrollTo().performClick()
         regla.onNodeWithText("Permisos de ARVIKO Connect").assertExists()
         regla.onNodeWithText("Teléfono").assertIsOn()
         regla.onNodeWithText("Notificaciones").performClick()
@@ -50,6 +55,8 @@ class PermisosTest {
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         File(dir, "7-permisos-oscuro.png").outputStream().use { regla.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         regla.onNodeWithText("Ahora no").performScrollTo().performClick()
+        regla.onNodeWithText("¡Todo listo!").assertExists()
+        regla.onNodeWithText("Ir a Inicio").performScrollTo().performClick()
         regla.waitForIdle()
         regla.onNodeWithText("Toca un dato y ARVIKO", substring = true).assertExists()
         assertTrue(PrimerArranque.hecho(RuntimeEnvironment.getApplication()))
@@ -57,6 +64,7 @@ class PermisosTest {
 
     @Test fun permitirTodosPideLosPermisosAAndroid() {
         abrir()
+        regla.onNodeWithText("Empezar").performScrollTo().performClick()
         regla.onNodeWithText("Permitir todos").performScrollTo().performClick()
         regla.waitForIdle()
         // En la prueba Android no contesta al diálogo: la pantalla espera su respuesta.
