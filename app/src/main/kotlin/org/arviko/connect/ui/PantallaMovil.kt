@@ -115,6 +115,7 @@ fun PantallaMovil(modifier: Modifier = Modifier, irA: (Pestana) -> Unit = {}) {
         }
 
         TuRed(Modifier.aparecer(4))
+        MensajesEtecsa(Modifier.aparecer(4))
         Historial(Modifier.aparecer(4))
 
         Bloque("Llamadas especiales", Iconos.Llamar, Modifier.aparecer(5)) {

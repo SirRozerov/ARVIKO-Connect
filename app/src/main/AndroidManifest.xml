@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Opcional y a demanda: solo se leen los SMS de remitentes de ETECSA. Sin RECEIVE_SMS. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Se instala también en tabletas sin línea: allí las consultas USSD no estarán disponibles. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />

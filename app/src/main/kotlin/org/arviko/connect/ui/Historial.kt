@@ -104,7 +104,7 @@ fun eventos(consultas: List<ConsultaGuardada>, compras: List<CompraApuntada>, re
     }
 }.sortedByDescending { it.ms }.take(max)
 
-private fun cup(centimos: Long): String =
+internal fun cup(centimos: Long): String =
     if (centimos % 100 == 0L) (centimos / 100).toString() else "%d,%02d".format(centimos / 100, centimos % 100)
 
 /** Historial: gráfico de los últimos 6 meses (compras y recargas) y lo último que pasó. */
