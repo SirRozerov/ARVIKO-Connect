@@ -108,6 +108,7 @@ internal fun mensajeConsulta(tipo: TipoConsulta, respuesta: String, hoy: LocalDa
 /** Solo números Cubacel: «+53 5123 4567» → «51234567». Null si no lo parece. */
 internal fun numeroCubacel(texto: String): String? {
     var d = texto.filter(Char::isDigit)
+    if (d.length == 12 && d.startsWith("0053")) d = d.drop(4)
     if (d.length == 10 && d.startsWith("53")) d = d.drop(2)
     return d.takeIf { it.length == 8 && (it[0] == '5' || it[0] == '6') }
 }

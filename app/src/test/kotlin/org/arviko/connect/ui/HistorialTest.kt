@@ -59,9 +59,9 @@ class HistorialTest {
             listOf(ConsultaGuardada(subId = 1, tipo = "SALDO", codigo = "x", respuesta = "Saldo: 12.50 CUP.", fechaMs = 3_000)),
             listOf(CompraApuntada(subId = 1, productoId = "p", nombre = "Plan Diario 200 MB", centimos = 2500, fechaMs = 5_000)),
             emptyList(), zona)
-        assertEquals(listOf("Compra: Plan Diario 200 MB", "Consulta de saldo"), e.map { it.titulo })
+        assertEquals(listOf("Pedido: Plan Diario 200 MB", "Consulta de saldo"), e.map { it.titulo })
         assertEquals("12,50 CUP", e[1].detalle)
-        assertEquals("−25 CUP", e[0].detalle)
+        assertEquals("25 CUP", e[0].detalle)
     }
 
     @Test fun totalesPorTipoYPeriodo() {
@@ -74,7 +74,7 @@ class HistorialTest {
         assertEquals(listOf("Combinados" to 36000L, "Transferencias" to 10000L, "Recargas" to 36000L),
             totalesPorTipo(compras, recargas, Periodo.MES, hoy, zona))
         assertEquals(1500L, totalesPorTipo(compras, recargas, Periodo.TRES, hoy, zona).toMap()["SMS"])
-        assertEquals("Transferencia a 5*****23", eventos(emptyList(), compras, emptyList(), zona).first { it.tipo == TipoEvento.TRANSFERENCIA }.titulo)
+        assertEquals("Transferencia pedida a 5*****23", eventos(emptyList(), compras, emptyList(), zona).first { it.tipo == TipoEvento.TRANSFERENCIA }.titulo)
     }
 
     @After fun limpiar() = RepositorioConsultas.ponerParaPruebas(null)
@@ -93,8 +93,8 @@ class HistorialTest {
             comprasDao = base.compras()))
         regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
         regla.onNodeWithText("Tu línea").performClick()
-        regla.waitUntil(5_000) { regla.onAllNodesWithText("Compra: Combinado 6 GB").fetchSemanticsNodes().isNotEmpty() }
-        regla.onNodeWithText("Compras 360 CUP").assertExists()
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Pedido: Combinado 6 GB").fetchSemanticsNodes().isNotEmpty() }
+        regla.onNodeWithText("Pedidos 360 CUP").assertExists()
         regla.onNodeWithText("+360 CUP").assertExists()
         // «Repetir compra» abre la confirmación de ARVIKO (no compra sola).
         regla.onAllNodesWithText("Repetir compra")[0].performClick()

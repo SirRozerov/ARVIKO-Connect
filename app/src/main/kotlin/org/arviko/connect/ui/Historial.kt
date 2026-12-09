@@ -95,8 +95,8 @@ fun eventos(consultas: List<ConsultaGuardada>, compras: List<CompraApuntada>, re
         add(Evento(c.fechaMs, "Consulta de saldo", d?.let { "${cup(it.centimos)} CUP" } ?: "Ver respuesta en Móvil", TipoEvento.CONSULTA))
     }
     compras.forEach {
-        if (it.productoId == TRANSFERENCIA) add(Evento(it.fechaMs, it.nombre, "−${cup(it.centimos)} CUP", TipoEvento.TRANSFERENCIA))
-        else add(Evento(it.fechaMs, "Compra: ${it.nombre}", "−${cup(it.centimos)} CUP", TipoEvento.COMPRA, planId = it.productoId))
+        if (it.productoId == TRANSFERENCIA) add(Evento(it.fechaMs, it.nombre.replaceFirst("Transferencia", "Transferencia pedida"), "${cup(it.centimos)} CUP", TipoEvento.TRANSFERENCIA))
+        else add(Evento(it.fechaMs, "Pedido: ${it.nombre}", "${cup(it.centimos)} CUP", TipoEvento.COMPRA, planId = it.productoId))
     }
     recargas.forEach {
         add(Evento(LocalDate.ofEpochDay(it.diaEpoca).atTime(12, 0).atZone(zona).toInstant().toEpochMilli(),
@@ -152,7 +152,7 @@ fun Historial(modifier: Modifier = Modifier) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 6.dp)) {
-            Leyenda(colorCompras, "Compras ${cup(meses.last().compras)} CUP")
+            Leyenda(colorCompras, "Pedidos ${cup(meses.last().compras)} CUP")
             Leyenda(colorRecargas, "Recargas ${cup(meses.last().recargas)} CUP")
         }
         Text("Este mes. Solo cuenta lo que pasa por ARVIKO.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -174,8 +174,8 @@ fun Historial(modifier: Modifier = Modifier) {
             }
         }
         val gastado = totales.filter { it.first != "Recargas" }.sumOf { it.second }
-        if (gastado > 0) Text("Total gastado: ${cup(gastado)} CUP", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
-        Text("Las transferencias se apuntan al abrir el menú de ETECSA: si no la confirmaste allí, no se hizo.",
+        if (gastado > 0) Text("Total pedido: ${cup(gastado)} CUP", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+        Text("Compras y transferencias se apuntan al enviarlas a ETECSA. Si no confirmaste allí o ETECSA no lo aceptó, no se cobró: mira el SMS de ETECSA.",
             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.outlineVariant)
         val fecha = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("es"))

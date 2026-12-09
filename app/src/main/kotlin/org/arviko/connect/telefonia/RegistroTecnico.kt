@@ -45,6 +45,9 @@ object RegistroTecnico {
 
     fun borrar() { runCatching { dir?.let { File(it, ARCHIVO).delete() } } }
 
+    /** Solo pruebas: olvidar la última USSD (estado del proceso). */
+    internal fun olvidarUssd() { ultimaUssdFin = 0L; ultimaUssdSinRespuesta = false }
+
     /** Tapa lo personal: en transferencias, cambio de clave y recargas solo queda la forma del código. */
     fun tapar(codigo: String): String = when {
         codigo.startsWith("*234*") || codigo.startsWith("*662*") ->

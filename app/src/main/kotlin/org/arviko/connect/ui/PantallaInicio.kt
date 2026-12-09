@@ -783,7 +783,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth(),
             trailingIcon = { TextButton(onClick = elegir, modifier = Modifier.heightIn(min = 48.dp)) { Text("Contactos") } })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(monto, { monto = it.filter(Char::isDigit).take(6) }, label = { Text("Monto CUP") }, singleLine = true,
+            OutlinedTextField(monto, { monto = it.filter(Char::isDigit).trimStart('0').take(6) }, label = { Text("Monto CUP") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
             OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8) }, label = { Text("PIN") }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
