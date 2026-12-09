@@ -1,5 +1,12 @@
 package org.arviko.connect.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -170,21 +177,36 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
                     color = c.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }
-        Column(Modifier.selectableGroup()) {
+        // Cuentas como tarjetas: tocar elige (con animación); mantener pulsada, editar o borrar.
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             usables.forEach { cuenta ->
                 val si = cuenta.id == actual?.id
+                val borde by androidx.compose.animation.animateColorAsState(if (si) c.primary else c.outlineVariant, label = "borde")
+                val fondo by androidx.compose.animation.animateColorAsState(if (si) c.primary.copy(alpha = 0.12f) else c.surfaceContainerHigh, label = "fondo")
+                val escala by androidx.compose.animation.core.animateFloatAsState(if (si) 1f else 0.97f, label = "escala")
                 Box {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                        .combinedClickable(role = Role.RadioButton, onLongClick = { menuDe = cuenta.id },
-                            onLongClickLabel = "Editar o borrar") { elegida = cuenta.id }
-                        .semantics { selected = si }
-                        .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(si, onClick = null)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(cuenta.alias.ifBlank { cuenta.usuario }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                            Text(cuenta.usuario, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                            if (!cuenta.tieneContrasena) Text("Sin contraseña: mantén pulsado para añadirla", style = MaterialTheme.typography.labelSmall,
-                                color = ConnectTheme.estado.aviso)
+                    androidx.compose.material3.Surface(color = fondo, shape = RoundedCornerShape(20.dp),
+                        border = androidx.compose.foundation.BorderStroke(if (si) 2.dp else 1.dp, borde),
+                        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = escala; scaleY = escala }
+                            .clip(RoundedCornerShape(20.dp))
+                            .combinedClickable(role = Role.RadioButton, onLongClick = { menuDe = cuenta.id },
+                                onLongClickLabel = "Editar o borrar") { elegida = cuenta.id }
+                            .semantics { selected = si }) {
+                        Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(40.dp).background(if (si) c.primary else c.secondaryContainer, CircleShape),
+                                contentAlignment = Alignment.Center) {
+                                androidx.compose.material3.Icon(Iconos.Wifi, null, tint = if (si) c.onPrimary else c.onSecondaryContainer,
+                                    modifier = Modifier.size(22.dp))
+                            }
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(cuenta.alias.ifBlank { "Cuenta Nauta" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                Text(usuarioOculto(cuenta.usuario), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                                if (!cuenta.tieneContrasena) Text("Sin contraseña: mantén pulsado para añadirla", style = MaterialTheme.typography.labelSmall,
+                                    color = ConnectTheme.estado.aviso)
+                            }
+                            androidx.compose.animation.AnimatedVisibility(si) {
+                                Text("✓", color = c.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                     androidx.compose.material3.DropdownMenu(expanded = menuDe == cuenta.id, onDismissRequest = { menuDe = null }) {
@@ -196,16 +218,14 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
                 }
             }
         }
+        TextButton(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
+            modifier = Modifier.heightIn(min = 48.dp)) { Text("+ Agregar cuenta") }
         if (actual != null) {
             Button(onClick = { guardarUltima(contexto, actual.id); conectando = actual }, enabled = actual.tieneContrasena,
-                modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 56.dp)) {
+                modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 60.dp)) {
                 Text("Autenticar", style = MaterialTheme.typography.titleMedium)
             }
         }
-        OutlinedButton(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
-            modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 48.dp)) { Text("Añadir cuenta") }
-        if (usables.isNotEmpty()) Text("Mantén pulsada una cuenta para editarla o borrarla.", style = MaterialTheme.typography.labelSmall,
-            color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
     }
 
     TextButton(onClick = { mas = !mas }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (mas) "Menos opciones" else "Más opciones") }
@@ -440,15 +460,15 @@ private fun EstadoSesionDirecta(s: SesionDirecta, modifier: Modifier = Modifier)
     var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(s.inicio) { while (s.inicio != null) { ahora = System.currentTimeMillis(); delay(1000) } }
     Bloque("Conectado", Iconos.Wifi, modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Mascota(EstadoMascota.EXITO, tamano = 56.dp)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(s.cuenta.orEmpty(), style = MaterialTheme.typography.titleMedium)
-                s.inicio?.let { desde ->
-                    val seg = ((ahora - desde) / 1000).coerceAtLeast(0)
-                    Text("Tiempo usado %d:%02d:%02d".format(seg / 3600, (seg / 60) % 60, seg % 60),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = CIFRAS))
-                }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Mascota(EstadoMascota.EXITO, tamano = 72.dp)
+            Text(s.cuenta?.let(::usuarioOculto).orEmpty(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            s.inicio?.let { desde ->
+                val seg = ((ahora - desde) / 1000).coerceAtLeast(0)
+                Text("%d:%02d:%02d".format(seg / 3600, (seg / 60) % 60, seg % 60),
+                    style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { contentDescription = "Tiempo conectado ${seg / 3600} horas ${(seg / 60) % 60} minutos" })
+                Text("conectado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Text("Función en pruebas. Cierra la sesión al terminar para no gastar tiempo.",
@@ -464,8 +484,8 @@ private fun EstadoSesionDirecta(s: SesionDirecta, modifier: Modifier = Modifier)
                 if (!ok) abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443"))
             }
         }, enabled = !s.trabajando, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 48.dp)) {
-            Text(if (s.trabajando) "Cerrando…" else "Cerrar sesión")
+            modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 60.dp)) {
+            Text(if (s.trabajando) "Cerrando…" else "Cerrar sesión", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -523,4 +543,13 @@ private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: (
             else if (r !is org.arviko.connect.nauta.ResultadoLogin.Conectado)
                 TextButton(onClick = alCerrar, enabled = !trabajando, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
         })
+}
+
+/** «usuario@nauta.com.cu» → «us•••io@nauta.com.cu»: se reconoce sin enseñarlo entero. */
+internal fun usuarioOculto(usuario: String): String {
+    val arroba = usuario.indexOf('@').let { if (it < 0) usuario.length else it }
+    val nombre = usuario.substring(0, arroba)
+    val resto = usuario.substring(arroba)
+    if (nombre.length <= 3) return nombre.take(1) + "•••" + resto
+    return nombre.take(2) + "•••" + nombre.takeLast(2) + resto
 }

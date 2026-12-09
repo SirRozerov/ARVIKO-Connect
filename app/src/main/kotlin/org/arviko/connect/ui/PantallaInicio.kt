@@ -115,8 +115,8 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     }
     val actualizarTodo: () -> Unit = {
         // En cola: el motor deja al menos 5 s entre cada código para que ETECSA no conteste «Error Temporal».
-        val lista = listOf(TipoConsulta.SALDO, TipoConsulta.BONO, TipoConsulta.DATOS, TipoConsulta.VOZ, TipoConsulta.SMS,
-            TipoConsulta.PROXIMA_RECARGA)
+        // *222# ya trae datos, minutos y SMS: menos códigos, menos espera. Tocar una ficha pide su detalle.
+        val lista = listOf(TipoConsulta.SALDO, TipoConsulta.BONO, TipoConsulta.PROXIMA_RECARGA)
             .mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } }
         t?.consultarSeguidas(lista); Unit
     }
@@ -134,7 +134,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         val permiso = contextoInicio.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val saldoMs = ultimas[TipoConsulta.SALDO.name]?.fechaMs
         if (AutoActualizar.toca(permiso, saldoMs, System.currentTimeMillis())) {
-            t.consultarSeguidas(listOf(TipoConsulta.SALDO, TipoConsulta.DATOS).mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } })
+            t.consultarSeguidas(listOf(TipoConsulta.SALDO).mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } })
         }
     }
     // Un atajo del icono: se atiende una vez.
@@ -374,8 +374,7 @@ private fun PanelLinea(
             // Lo que queda de los planes (de la última consulta de cada uno).
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Datos" to TipoConsulta.DATOS, "Minutos" to TipoConsulta.VOZ, "SMS" to TipoConsulta.SMS).forEach { (titulo, tipo) ->
-                    val consulta = ultimas[tipo.name]
-                    val p = principalDe(tipo, consulta?.respuesta)
+                    val (p, consulta) = recursoDe(tipo, saldo, ultimas[tipo.name])
                     Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f).tocable(enCurso == null, relleno = false) { consultar(tipo) }) {
                         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp).semantics(mergeDescendants = true) {}) {

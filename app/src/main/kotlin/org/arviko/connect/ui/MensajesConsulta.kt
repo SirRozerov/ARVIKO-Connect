@@ -2,6 +2,7 @@ package org.arviko.connect.ui
 
 import org.arviko.connect.core.model.Cantidad
 import org.arviko.connect.core.model.ResultadoParseo
+import org.arviko.connect.datos.ConsultaGuardada
 import org.arviko.connect.core.model.Saldo
 import org.arviko.connect.core.model.TipoConsulta
 import org.arviko.connect.core.model.TipoSaldo
@@ -50,7 +51,7 @@ internal fun Cantidad.texto(): String = when (this) {
     is Cantidad.Datos -> if (bytes >= 1L shl 30) {
         "%.2f".format(Locale.ROOT, bytes / (1L shl 30).toDouble()).trimEnd('0').trimEnd('.').replace('.', ',') + " GB"
     } else "${bytes / (1L shl 20)} MB"
-    is Cantidad.Tiempo -> "${segundos / 60} min"
+    is Cantidad.Tiempo -> if (segundos >= 3600) "${segundos / 3600} h ${segundos % 3600 / 60} min" else "${segundos / 60} min"
     is Cantidad.Mensajes -> "$cantidad SMS"
 }
 
@@ -62,6 +63,26 @@ internal fun saldosDe(tipo: TipoConsulta, respuesta: String?): List<Saldo> =
 internal fun principalDe(tipo: TipoConsulta, respuesta: String?): Saldo? {
     val s = saldosDe(tipo, respuesta)
     return if (tipo == TipoConsulta.SALDO) s.firstOrNull { it.tipo == TipoSaldo.PRINCIPAL } ?: s.firstOrNull() else s.firstOrNull()
+}
+
+/**
+ * Datos, minutos y SMS de Inicio: salen de *222# (una consulta lo trae todo, como lo ve la persona
+ * al marcarlo). Si la consulta detallada (*222*328#…) es más reciente, manda esa, que trae la vigencia.
+ */
+internal fun recursoDe(tipo: TipoConsulta, saldo222: ConsultaGuardada?, detalle: ConsultaGuardada?): Pair<Saldo?, ConsultaGuardada?> {
+    val tipoSaldo = when (tipo) {
+        TipoConsulta.DATOS -> TipoSaldo.DATOS
+        TipoConsulta.VOZ -> TipoSaldo.VOZ
+        TipoConsulta.SMS -> TipoSaldo.SMS
+        else -> return principalDe(tipo, detalle?.respuesta) to detalle
+    }
+    val de222 = saldosDe(TipoConsulta.SALDO, saldo222?.respuesta).firstOrNull { it.tipo == tipoSaldo }?.copy(vence = null)
+    val delDetalle = principalDe(tipo, detalle?.respuesta)
+    return when {
+        de222 != null && (detalle == null || delDetalle == null || saldo222!!.fechaMs >= detalle.fechaMs) -> de222 to saldo222
+        delDetalle != null -> delDetalle to detalle
+        else -> null to (detalle ?: saldo222?.takeIf { de222 != null })
+    }
 }
 
 /** El aviso de arriba al llegar la respuesta: «Tu saldo es de 250,00 CUP». */

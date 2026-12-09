@@ -8,6 +8,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
 import org.arviko.connect.core.designsystem.AjustesApariencia
@@ -30,7 +33,7 @@ class NautaTest {
     @Test fun laPantallaDeLaContrasenaNoDejaHacerCapturas() {
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(reducirAnimaciones = true)) }
         assertEquals(0, segura())
-        regla.onNodeWithText("Añadir cuenta").performClick()
+        regla.onNodeWithText("+ Agregar cuenta").performClick()
         regla.onNodeWithText("Contraseña (opcional)").assertExists()
         assertEquals(WindowManager.LayoutParams.FLAG_SECURE, segura())
         regla.onNodeWithText("Cancelar").performClick()
@@ -40,7 +43,7 @@ class NautaTest {
 
     @Test fun unUsuarioQueNoEsNautaNoSeGuarda() {
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(reducirAnimaciones = true)) }
-        regla.onNodeWithText("Añadir cuenta").performClick()
+        regla.onNodeWithText("+ Agregar cuenta").performClick()
         regla.onNodeWithText("Guardar").performClick()
         regla.onNodeWithText("Escribe un usuario Nauta completo", substring = true).assertExists()
     }
@@ -58,6 +61,13 @@ class NautaTest {
         // La primera queda elegida: «Autenticar» listo. Lo avanzado está escondido.
         regla.onNodeWithText("Autenticar").assertIsEnabled()
         regla.onNodeWithText("Abrir ventana oficial").assertDoesNotExist()
+        // El usuario se ve a medias, nunca entero.
+        regla.onNodeWithText("pr•••a1@nauta.com.cu").assertExists()
+        regla.onNodeWithText("prueba1@nauta.com.cu").assertDoesNotExist()
+        val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
+        java.io.File(dir, "5-nauta-v2.png").outputStream().use {
+            regla.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
         // La de sin contraseña no deja autenticar.
         regla.onNodeWithText("Trabajo").performClick()
         regla.onNodeWithText("Autenticar").assertIsNotEnabled()

@@ -32,6 +32,7 @@ object ParserUssd {
     private val TRAMO = Regex("""(?<!\d)\.(?!\d)|;|\n""")
     private val SECUNDARIO = Regex("""todus|nacional|bono|no\s+activ""", RegexOption.IGNORE_CASE)
     private val DIAS = Regex("""v[aá]lid[oa]s?\s+(?:por\s+)?(\d{1,3})\s+d[ií]as?""", RegexOption.IGNORE_CASE)
+    private val SMS_DETRAS = Regex("""\bSMS\s*:\s*(\d+)\b(?!\s*SMS)""", RegexOption.IGNORE_CASE)
     private val FECHA = Regex("""\b(\d{1,2})[-/](\d{1,2})[-/](\d{2}|\d{4})\b""")
 
     fun parsear(tipo: TipoConsulta, respuesta: String, hoy: LocalDate = LocalDate.now()): ResultadoParseo {
@@ -60,6 +61,10 @@ object ParserUssd {
             }
             tiempos.forEach { add(Saldo(TipoSaldo.VOZ, Cantidad.Tiempo(it), vence)) }
             SMS.findAll(respuesta).forEach { m ->
+                add(Saldo(TipoSaldo.SMS, Cantidad.Mensajes(m.groupValues[1].toInt()), vence))
+            }
+            // *222#: «SMS: 1875» (el número va detrás).
+            SMS_DETRAS.findAll(respuesta).forEach { m ->
                 add(Saldo(TipoSaldo.SMS, Cantidad.Mensajes(m.groupValues[1].toInt()), vence))
             }
         }

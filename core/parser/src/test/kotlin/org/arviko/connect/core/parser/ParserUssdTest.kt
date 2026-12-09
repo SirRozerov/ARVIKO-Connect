@@ -74,4 +74,16 @@ class ParserUssdTest {
         assertEquals(hoy.plusDays(23), primero.vence)
         assertEquals(1024L * 1024 * 1024, (r.saldos[1].cantidad as Cantidad.Datos).bytes)
     }
+
+    /** Respuesta REAL de *222# (9 dic 2026): una consulta trae saldo, datos, voz y SMS. */
+    @Test
+    fun `saldo 222 real trae todos los recursos`() {
+        val r = ParserUssd.parsear(TipoConsulta.SALDO,
+            "Saldo: 8.96 CUP. Datos: 1.91 GB. Voz: 44:53:04. SMS: 1875. Linea activa hasta 23-10-27 vence 20-04-28.", hoy)
+            as ResultadoParseo.Interpretado
+        assertEquals(896L, (r.saldos.first { it.tipo == TipoSaldo.PRINCIPAL }.cantidad as Cantidad.Dinero).centimos)
+        assertEquals((1.91 * 1024 * 1024 * 1024).toLong(), (r.saldos.first { it.tipo == TipoSaldo.DATOS }.cantidad as Cantidad.Datos).bytes)
+        assertEquals(44L * 3600 + 53 * 60 + 4, (r.saldos.first { it.tipo == TipoSaldo.VOZ }.cantidad as Cantidad.Tiempo).segundos)
+        assertEquals(1875, (r.saldos.first { it.tipo == TipoSaldo.SMS }.cantidad as Cantidad.Mensajes).cantidad)
+    }
 }
