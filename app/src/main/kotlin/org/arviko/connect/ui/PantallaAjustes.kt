@@ -116,6 +116,10 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             TusDatos()
         }
 
+        SeccionAjustes("Ayuda", Iconos.Info, "ayuda preguntas dudas faq error temporal opcion no valida pin cobra sim nauta borrar",
+            filtro, abierta, { abierta = it }) {
+            Bloque("Preguntas frecuentes", Iconos.Info) { AyudaSinInternet() }
+        }
         SeccionAjustes("Información y códigos", Iconos.Asterisco, "informacion util webs oficiales codigos avanzado ussd registro tecnico fallo depuracion", filtro, abierta, { abierta = it }) {
             InformacionUtil()
             EnlacesOficiales()

@@ -61,4 +61,12 @@ class AjustesShopTest {
         assertTrue("0.1.0" in t && "Android 34" in t)
         assertFalse("@" in t)
     }
+
+    @Test fun correoConRegistroTapado() {
+        // Aunque una línea llegara sin tapar, el correo no lleva PIN, número ni código de tarjeta. Datos ficticios.
+        val t = cuerpoCorreo("0.2.0", 34, "Xiaomi Redmi", listOf(
+            "12:00 transferencia *234*1*51234567*4821*25#", "12:01 recarga *662*1234567890123456#", "12:02 llamada *9951234567"))
+        assertTrue("Xiaomi Redmi" in t && "Registro técnico" in t)
+        listOf("51234567", "4821", "1234567890123456").forEach { assertFalse(it, it in t) }
+    }
 }

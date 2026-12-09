@@ -1,5 +1,6 @@
 package org.arviko.connect.acerca
 
+import androidx.compose.ui.Alignment
 import org.arviko.connect.ui.BotonPrincipal
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.animation.core.animateFloat
@@ -154,20 +155,44 @@ const val CORREO = "arviko.app@gmail.com"
 val GITHUB_INCIDENCIAS: String? = null
 
 /** Texto del correo: solo versión de la app y de Android; la persona lo ve y lo cambia antes de enviar. */
-fun cuerpoCorreo(versionApp: String, android: Int) =
-    "Cuéntanos qué pasó o qué te gustaría:\n\n\n---\nARVIKO Connect $versionApp · Android $android\n(No pongas contraseñas ni tu PIN.)"
+fun cuerpoCorreo(versionApp: String, android: Int, modelo: String? = null, registro: List<String>? = null) = buildString {
+    append("Cuéntanos qué pasó o qué te gustaría:\n\n\n---\nARVIKO Connect $versionApp · Android $android")
+    modelo?.let { append(" · $it") }
+    append("\n(No pongas contraseñas ni tu PIN.)")
+    // El registro ya viene tapado (números, PIN y códigos de tarjeta con •); igual se vuelve a tapar por si acaso.
+    if (!registro.isNullOrEmpty()) {
+        append("\n\nRegistro técnico (últimas ${registro.size} líneas, datos personales tapados):\n")
+        registro.forEach { append(tapadoDeNuevo(it)).append('\n') }
+    }
+}
+
+/** Segunda capa: cualquier código *234*… o *662*… o número de 8 cifras que quedara, se tapa. */
+internal fun tapadoDeNuevo(linea: String): String =
+    Regex("""[*#][0-9*#]{3,}#?""").replace(linea) { org.arviko.connect.telefonia.RegistroTecnico.tapar(it.value) }
+        .replace(Regex("""(?<![0-9•])[56]\d{7}(?![0-9])"""), "5•••••••")
 
 /** Reportar un fallo o sugerir: abre la app de correo con el texto a la vista; no se adjunta nada solo. */
 @Composable
 fun BloqueReportar(modifier: Modifier = Modifier) {
     val c = LocalContext.current
     Bloque("Reportar un fallo o sugerir", Iconos.Info, modifier) {
-        Text("Se abre tu app de correo con el mensaje a la vista: tú decides qué envías. No se adjunta nada.",
+        Text("Se abre tu app de correo con el mensaje a la vista: lo revisas y tú decides si lo envías. ARVIKO no envía nada solo.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // El registro técnico solo va si la persona lo marca; lo ve completo en su app de correo antes de enviar.
+        var conRegistro by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(conRegistro, role = androidx.compose.ui.semantics.Role.Checkbox) { conRegistro = it },
+            verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Checkbox(conRegistro, onCheckedChange = null)
+            Text("Añadir el registro técnico (con números y claves tapados)", style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(start = 12.dp))
+        }
         BotonPrincipal(onClick = {
+            org.arviko.connect.telefonia.RegistroTecnico.iniciar(c)
+            val registro = if (conRegistro) org.arviko.connect.telefonia.RegistroTecnico.lineas().takeLast(30) else null
+            val modelo = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()
             val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).putExtra(Intent.EXTRA_EMAIL, arrayOf(CORREO))
                 .putExtra(Intent.EXTRA_SUBJECT, "ARVIKO Connect ${BuildConfig.VERSION_NAME}: fallo o sugerencia")
-                .putExtra(Intent.EXTRA_TEXT, cuerpoCorreo(BuildConfig.VERSION_NAME, android.os.Build.VERSION.SDK_INT))
+                .putExtra(Intent.EXTRA_TEXT, cuerpoCorreo(BuildConfig.VERSION_NAME, android.os.Build.VERSION.SDK_INT, modelo, registro))
             runCatching { c.startActivity(i) }.onFailure { Toast.makeText(c, "No hay app de correo. Escribe a $CORREO", Toast.LENGTH_LONG).show() }
         }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Escribir por correo") }
         Text(CORREO, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
