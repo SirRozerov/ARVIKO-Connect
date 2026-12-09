@@ -67,6 +67,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import org.arviko.connect.datos.RepositorioDestinatarios
 import org.arviko.connect.core.catalog.CargadorCatalogo
 import org.arviko.connect.core.designsystem.CIFRAS
 import org.arviko.connect.core.designsystem.ConnectTheme
@@ -422,7 +431,7 @@ private fun PlanMedidor(titulo: String, icono: ImageVector, valor: String, detal
 @Composable
 private fun Llamadas(marcar: (String) -> Unit) {
     var prefijo by remember { mutableStateOf("") }
-    val elegir = rememberElegirContacto { numero -> marcar(prefijo + (numero?.let { numeroCubacel(it) ?: it.filter { ch -> ch.isDigit() || ch == '+' } } ?: "")) }
+    val elegir = rememberElegirContacto { k -> marcar(prefijo + (k?.numero?.let { numeroCubacel(it) ?: it.filter { ch -> ch.isDigit() || ch == '+' } } ?: "")) }
     Column {
         FilaLlamada("Llamar", "Abre el teléfono para marcar", Iconos.Llamar) { marcar("") }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -459,12 +468,30 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
     var codigo by rememberSaveable { mutableStateOf("") }
     var resumen by rememberSaveable { mutableStateOf<String?>(null) }
     var anotando by rememberSaveable { mutableStateOf(false) }
-    val elegir = rememberElegirContacto { n -> n?.let { numero = numeroCubacel(it) ?: it.filter(Char::isDigit) } }
+    var alias by rememberSaveable { mutableStateOf("") }
+    var guardarFrecuente by rememberSaveable { mutableStateOf(true) }
+    var gestionando by rememberSaveable { mutableStateOf(false) }
+    val agenda = remember { RepositorioDestinatarios.de(contexto) }
+    val frecuentes by remember { agenda.frecuentes() }.collectAsState(emptyList())
+    val alcance = rememberCoroutineScope()
+    val elegir = rememberElegirContacto { k ->
+        k?.let { numero = numeroCubacel(it.numero) ?: it.numero.filter(Char::isDigit); alias = it.nombre.orEmpty() }
+    }
     val destino = numeroCubacel(numero)
     val cup = monto.toLongOrNull()?.takeIf { it in 1..100_000 }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Transferir saldo", style = MaterialTheme.typography.titleSmall)
+        if (frecuentes.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                frecuentes.forEach { d ->
+                    FilterChip(selected = numeroCubacel(numero) == d.numero, onClick = { numero = d.numero; alias = d.alias },
+                        label = { Text(d.alias.ifBlank { numeroOculto(d.numero) }) }, modifier = Modifier.heightIn(min = 40.dp))
+                }
+                TextButton(onClick = { gestionando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(numero, { numero = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' }.take(16) },
                 label = { Text("Número Cubacel") }, singleLine = true, isError = numero.isNotBlank() && destino == null,
@@ -473,6 +500,13 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
         }
         OutlinedTextField(monto, { monto = it.filter(Char::isDigit).take(6) }, label = { Text("Monto en CUP") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+        Row(verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(guardarFrecuente, role = Role.Checkbox) { guardarFrecuente = it }) {
+            Checkbox(guardarFrecuente, onCheckedChange = null)
+            Text("Guardar en frecuentes", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
+        }
+        if (guardarFrecuente) OutlinedTextField(alias, { alias = it.take(30) }, label = { Text("Nombre (opcional)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth())
         val toque = remember { MutableInteractionSource() }
         Button(onClick = { resumen = "transferir" }, enabled = destino != null && cup != null, interactionSource = toque,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque)) { Text("Revisar transferencia") }
@@ -495,7 +529,14 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
             nota = "Se abrirá el menú oficial de transferencias de ETECSA: allí confirmas el número, el monto y escribes tu PIN. ARVIKO no ve ni guarda tu PIN.",
             confirmar = "Transferir $cup CUP",
             alCerrar = { resumen = null },
-        ) { resumen = null; abrirMenuTransferir() }
+            extra = if (guardarFrecuente) {
+                { Text("Se guardará en frecuentes" + alias.trim().let { if (it.isNotEmpty()) " como «$it»" else "" } + ".",
+                    style = MaterialTheme.typography.bodySmall, color = c.secondary) }
+            } else null,
+        ) {
+            if (guardarFrecuente) alcance.launch { agenda.anotar(destino, alias) }
+            resumen = null; abrirMenuTransferir()
+        }
         "recargar" -> HojaResumen(
             titulo = "Revisa la recarga",
             lineas = listOf("Código terminado en ${codigo.takeLast(4)}", "En $simTexto"),
@@ -512,10 +553,26 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
         }
     }
     if (anotando) DialogoAnotarRecarga({ anotando = false }) { dia, importe -> alAnotar(dia, importe); anotando = false }
+    if (gestionando) AlertDialog(onDismissRequest = { gestionando = false },
+        title = { Text("Destinatarios frecuentes") },
+        text = {
+            Column {
+                Text("Se guardan solo en este teléfono.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                frecuentes.forEach { d ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(listOf(d.alias, numeroOculto(d.numero)).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { alcance.launch { agenda.borrar(d.numero) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Quitar") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { gestionando = false }) { Text("Listo") } })
 }
 
 @Composable
-private fun HojaResumen(titulo: String, lineas: List<String>, nota: String, confirmar: String, alCerrar: () -> Unit, alConfirmar: () -> Unit) {
+private fun HojaResumen(titulo: String, lineas: List<String>, nota: String, confirmar: String, alCerrar: () -> Unit,
+    extra: (@Composable () -> Unit)? = null, alConfirmar: () -> Unit) {
     AlertDialog(onDismissRequest = alCerrar,
         icon = { Mascota(EstadoMascota.CARGANDO, tamano = 56.dp) },
         title = { Text(titulo) },
@@ -526,6 +583,7 @@ private fun HojaResumen(titulo: String, lineas: List<String>, nota: String, conf
                         fontWeight = if (i == 0) FontWeight.SemiBold else null)
                 }
                 Text(nota, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                extra?.invoke()
             }
         },
         confirmButton = { Button(onClick = alConfirmar, modifier = Modifier.heightIn(min = 48.dp)) { Text(confirmar) } },

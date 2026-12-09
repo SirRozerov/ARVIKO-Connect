@@ -18,6 +18,7 @@ import org.arviko.connect.core.designsystem.AjustesApariencia
 import org.arviko.connect.core.designsystem.ModoTema
 import org.arviko.connect.datos.BaseConnect
 import org.arviko.connect.datos.RepositorioConsultas
+import org.arviko.connect.datos.RepositorioDestinatarios
 import org.arviko.connect.telefonia.RespuestaUssd
 import org.junit.After
 import org.junit.Rule
@@ -48,6 +49,7 @@ class InicioTest {
 
     private fun preparar(espera: CompletableDeferred<Unit>? = null) {
         val base = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), BaseConnect::class.java).allowMainThreadQueries().build()
+        RepositorioDestinatarios.ponerParaPruebas(RepositorioDestinatarios(base.destinatarios()))
         RepositorioConsultas.ponerParaPruebas(RepositorioConsultas(base.consultas(), { _, codigo ->
             espera?.await()
             RespuestaUssd.Correcta(respuestas[codigo] ?: "Respuesta de prueba")
@@ -57,7 +59,7 @@ class InicioTest {
         avanzar()
     }
 
-    @After fun limpiar() = RepositorioConsultas.ponerParaPruebas(null)
+    @After fun limpiar() { RepositorioConsultas.ponerParaPruebas(null); RepositorioDestinatarios.ponerParaPruebas(null) }
 
     private fun avanzar(ms: Long = 100) { regla.mainClock.advanceTimeBy(ms); Thread.sleep(15) }
 
@@ -112,11 +114,19 @@ class InicioTest {
         regla.mainClock.autoAdvance = true
         regla.onNodeWithText("Transferir").performClick()
         regla.waitForIdle()
+        regla.mainClock.autoAdvance = false
         regla.onNodeWithText("Número Cubacel").performScrollTo().performTextInput("+53 5123 4523")
         regla.onNodeWithText("Monto en CUP").performTextInput("100")
+        regla.onNodeWithText("Nombre (opcional)").performScrollTo().performTextInput("Mamá")
         regla.onNodeWithText("Revisar transferencia").performScrollTo().performClick()
         esperarTexto("Vas a transferir 100 CUP a 5*****23")
         regla.onNodeWithText("Transferir 100 CUP", substring = false).assertExists()
+        regla.onNodeWithText("Se guardará en frecuentes como «Mamá».").assertExists()
         guardar("resumen-transferencia", regla.onNode(isDialog()))
+        regla.onNodeWithText("Transferir 100 CUP", substring = false).performClick()
+        // Queda en frecuentes: la próxima vez, dos toques.
+        repeat(20) { avanzar() }
+        check(regla.onAllNodesWithText("Mamá", substring = false).fetchSemanticsNodes().size == 2) // el campo y la ficha nueva
+        guardar("frecuentes")
     }
 }

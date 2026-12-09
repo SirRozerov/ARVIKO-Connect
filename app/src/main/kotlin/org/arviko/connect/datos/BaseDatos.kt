@@ -100,21 +100,45 @@ interface CuentasDao {
     @Upsert suspend fun guardarHogar(h: MiNautaHogar)
 }
 
+/** Destinatario frecuente de transferencias: lo guarda la persona al transferir (alias opcional). */
+@Entity(tableName = "destinatarios")
+data class Destinatario(
+    @PrimaryKey val numero: String,
+    val alias: String,
+    val usos: Int = 1,
+    val ultimoMs: Long,
+)
+
+@Dao
+interface DestinatariosDao {
+    @Query("SELECT * FROM destinatarios ORDER BY usos DESC, ultimoMs DESC LIMIT 12")
+    fun frecuentes(): Flow<List<Destinatario>>
+
+    @Query("SELECT * FROM destinatarios WHERE numero = :numero")
+    suspend fun uno(numero: String): Destinatario?
+
+    @Upsert suspend fun guardar(d: Destinatario)
+
+    @Query("DELETE FROM destinatarios WHERE numero = :numero")
+    suspend fun borrar(numero: String)
+}
+
 class Conversores {
     @TypeConverter fun deTipo(t: TipoCuenta) = t.name
     @TypeConverter fun aTipo(s: String) = TipoCuenta.valueOf(s)
 }
 
 @Database(
-    entities = [CuentaNauta::class, MiNautaHogar::class, ConsultaGuardada::class, RecargaApuntada::class],
-    version = 2,
+    entities = [CuentaNauta::class, MiNautaHogar::class, ConsultaGuardada::class, RecargaApuntada::class, Destinatario::class],
+    version = 3,
     exportSchema = true,
-    autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2)],
+    autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2), androidx.room.AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(Conversores::class)
 abstract class BaseConnect : RoomDatabase() {
     abstract fun cuentas(): CuentasDao
     abstract fun consultas(): ConsultasDao
+    abstract fun destinatarios(): DestinatariosDao
 
     companion object {
         @Volatile private var unica: BaseConnect? = null

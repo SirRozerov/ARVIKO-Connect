@@ -19,15 +19,20 @@ private class ElegirTelefono : ActivityResultContract<Unit, Uri?>() {
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.data?.takeIf { resultCode == Activity.RESULT_OK }
 }
 
-private fun leerNumero(c: Context, uri: Uri): String? = runCatching {
-    c.contentResolver.query(uri, arrayOf(Phone.NUMBER), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+/** Número y nombre del contacto elegido. */
+data class ContactoElegido(val numero: String, val nombre: String?)
+
+private fun leer(c: Context, uri: Uri): ContactoElegido? = runCatching {
+    c.contentResolver.query(uri, arrayOf(Phone.NUMBER, Phone.DISPLAY_NAME), null, null, null)?.use {
+        if (it.moveToFirst()) it.getString(0)?.let { n -> ContactoElegido(n, it.getString(1)) } else null
+    }
 }.getOrNull()
 
-/** Devuelve una función que abre la agenda; [alElegir] recibe el número (o null si se cancela). */
+/** Devuelve una función que abre la agenda; [alElegir] recibe el contacto (o null si se cancela). */
 @Composable
-fun rememberElegirContacto(alElegir: (String?) -> Unit): () -> Unit {
+fun rememberElegirContacto(alElegir: (ContactoElegido?) -> Unit): () -> Unit {
     val c = LocalContext.current
-    val lanzador = rememberLauncherForActivityResult(ElegirTelefono()) { uri -> alElegir(uri?.let { leerNumero(c, it) }) }
+    val lanzador = rememberLauncherForActivityResult(ElegirTelefono()) { uri -> alElegir(uri?.let { leer(c, it) }) }
     return {
         runCatching { lanzador.launch(Unit) }.onFailure { alElegir(null) }
     }
