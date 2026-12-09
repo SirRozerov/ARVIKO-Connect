@@ -77,10 +77,3 @@ fun IconoEnCaja(icono: ImageVector, fondo: Color, color: Color, tamano: Dp = 44.
         Box(contentAlignment = Alignment.Center) { Icon(icono, contentDescription = null, modifier = Modifier.size(tamano * 0.5f)) }
     }
 }
-
-/** Aviso fijo de pantallas que aún usan datos inventados. */
-@Composable
-fun AvisoEjemplo(modifier: Modifier = Modifier) {
-    Text("Datos de ejemplo: nada de esto es real todavía.", style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.padding(vertical = ConnectTheme.espaciado.s))
-}

@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Permisos: solo POST_NOTIFICATIONS (contador de la sesión Nauta; se pide al activarlo). allowBackup=false: los datos del usuario no viajan a copias de seguridad.
+  Permisos (cada uno se pide al usarlo por primera vez, con una explicación antes):
+  - CALL_PHONE: enviar las consultas USSD (*222#…). Sin él, ARVIKO abre el marcador.
+  - READ_PHONE_STATE: solo con dos SIM, para saber cuáles hay y elegir una.
+  - POST_NOTIFICATIONS: contador de la sesión Nauta. allowBackup=false: los datos del usuario no viajan a copias de seguridad.
   Sin tráfico de red sin cifrar.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Se instala también en tabletas sin línea: allí las consultas USSD no estarán disponibles. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
         android:allowBackup="false"

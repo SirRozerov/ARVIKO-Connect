@@ -120,7 +120,6 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 }
             }
         }
-        AvisoEjemplo()
     }
 }
 

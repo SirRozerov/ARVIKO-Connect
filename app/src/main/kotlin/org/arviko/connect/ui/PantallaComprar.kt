@@ -120,7 +120,8 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
     val catalogo = remember { CargadorCatalogo.incluido() }
     var filtro by rememberSaveable { mutableStateOf(FiltroPlan.TODOS) }
     var elegido by rememberSaveable { mutableStateOf<String?>(null) }
-    var ranura by rememberSaveable { mutableIntStateOf(1) }
+    val t = LocalTelefonia.current
+    val ranura = t?.sim?.ranura ?: 1
     var abierto by remember { mutableStateOf<Contratable?>(null) }
     val planes = remember(filtro) { catalogo.planes.filter { it.categoria in filtro.categorias } }
     val servicios = remember(filtro) { if (filtro == FiltroPlan.TODOS || filtro == FiltroPlan.SERVICIOS) catalogo.servicios else emptyList() }
@@ -138,12 +139,7 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
                 Encabezado("Comprar planes", subtitulo = "Revisado el ${fechaCorta(catalogo.revisado)}")
                 Text("Elige un plan y pulsa «Contratar»: ARVIKO te lleva al menú oficial y ETECSA te pide confirmar. ARVIKO nunca compra por ti.",
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
-                    DatosEjemplo.sims.forEach { sim ->
-                        FilterChip(selected = sim.ranura == ranura, onClick = { ranura = sim.ranura },
-                            label = { Text("SIM ${sim.ranura} · ${sim.nombre}") }, modifier = Modifier.heightIn(min = 40.dp))
-                    }
-                }
+                if (t != null) Column(Modifier.padding(top = e.s)) { ElegirSim(t) }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
                     FiltroPlan.entries.forEach { f ->
                         FilterChip(selected = f == filtro, onClick = { filtro = f }, label = { Text(f.titulo) },
@@ -171,7 +167,6 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
                     TarjetaServicio(s, s.id == elegido, { elegido = if (elegido == s.id) null else s.id })
                 }
             }
-            item { AvisoEjemplo() }
         }
 
         // Barra de «Contratar»: aparece al elegir algo, encima de la barra de pestañas.

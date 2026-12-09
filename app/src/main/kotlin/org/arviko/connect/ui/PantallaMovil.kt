@@ -37,6 +37,7 @@ import org.arviko.connect.core.catalog.TipoCodigo
 import org.arviko.connect.core.designsystem.ConnectTheme
 import org.arviko.connect.core.designsystem.EstadoMascota
 import org.arviko.connect.core.designsystem.Iconos
+import org.arviko.connect.datos.antiguedad
 import kotlinx.coroutines.delay
 
 /** Nombre corto y claro de cada código del catálogo («saldo» → «Saldo principal»). */
@@ -58,36 +59,25 @@ fun CodigoUssd.nombre(): String = when (id) {
 }
 
 /**
- * Móvil: todo lo de la línea en un sitio (consultas, transferencias, recargas y llamadas especiales).
- * Los códigos salen del catálogo incluido en la app. Por ahora los botones no marcan nada: las
- * consultas USSD de verdad llegan en la etapa de telefonía.
+ * Móvil: todo lo de la línea en un sitio. Las consultas van de verdad por USSD con la SIM elegida
+ * y cada respuesta de ETECSA se enseña tal cual, con su antigüedad. Transferir y recargar con
+ * código llegan más adelante.
  */
 @Composable
 fun PantallaMovil(modifier: Modifier = Modifier) {
+    val t = LocalTelefonia.current
     val catalogo = remember { CargadorCatalogo.incluido() }
     val codigos = remember { catalogo.codigos.associateBy { it.id } }
-    var ranura by rememberSaveable { mutableIntStateOf(1) }
-    var aviso by rememberSaveable { mutableStateOf<String?>(null) }
+    var pronto by rememberSaveable { mutableStateOf<String?>(null) }
     val e = ConnectTheme.espaciado
     val c = MaterialTheme.colorScheme
-    // ARVIKO reacciona: busca señal un momento y luego avisa de que esto llegará con la telefonía.
-    var mascota by remember { mutableStateOf<EstadoMascota?>(null) }
-    var pulsado by remember { mutableIntStateOf(0) }
-    LaunchedEffect(pulsado) {
-        if (pulsado == 0) return@LaunchedEffect
-        mascota = EstadoMascota.CARGANDO; delay(1200); mascota = EstadoMascota.VACIO
-    }
-    val pronto = { que: String -> aviso = "«$que» funcionará cuando llegue la conexión con el teléfono."; pulsado++ }
+    val ultimas = t?.ultimas()?.value.orEmpty().associateBy { it.tipo }
+    val ahora = System.currentTimeMillis()
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
-        Encabezado("Tu móvil", subtitulo = "Consultas, transferencias y recargas", mascota = mascota)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(e.s)) {
-            DatosEjemplo.sims.forEach { sim ->
-                FilterChip(selected = sim.ranura == ranura, onClick = { ranura = sim.ranura },
-                    label = { Text("SIM ${sim.ranura} · ${sim.nombre}") }, modifier = Modifier.heightIn(min = 40.dp))
-            }
-        }
-        aviso?.let {
+        Encabezado("Tu móvil", subtitulo = "Consultas, transferencias y recargas", mascota = t?.mascota)
+        if (t != null) ElegirSim(t)
+        (t?.aviso ?: pronto)?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = ConnectTheme.estado.aviso,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
@@ -96,15 +86,23 @@ fun PantallaMovil(modifier: Modifier = Modifier) {
             val consultas = catalogo.codigos.filter { it.tipo == TipoCodigo.CONSULTA }
             consultas.forEachIndexed { i, cod ->
                 if (i > 0) HorizontalDivider(color = c.outlineVariant)
-                FilaCodigo(cod) { pronto(cod.nombre()) }
+                val tipo = cod.tipoConsulta()
+                val ultima = tipo?.let { ultimas[it.name] }
+                FilaCodigo(cod, accion = if (t?.enCurso == tipo && tipo != null) "Consultando…" else "Consultar",
+                    respuesta = ultima?.let { it.respuesta to antiguedad(it.fechaMs, ahora) }) {
+                    if (t != null && tipo != null) t.consultar(tipo, cod.codigo)
+                }
             }
+            Text("Las respuestas son de ETECSA, tal cual llegan, y se guardan solo en este teléfono.",
+                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = e.s))
         }
 
         Bloque("Transferir saldo", Iconos.Transferir, Modifier.aparecer(2)) {
             Text("Envía saldo a otro número Cubacel con el menú oficial de ETECSA.", style = MaterialTheme.typography.bodyMedium)
             Text("Tu PIN de transferencia no se guarda nunca: lo escribes tú cada vez.", style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant, modifier = Modifier.padding(top = e.xs))
-            Button(onClick = { pronto("Transferir saldo") }, modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
+            Button(onClick = { pronto = "Las transferencias guiadas llegarán pronto. Mientras, usa el menú oficial *234#." },
+                modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
                 Text("Transferir saldo")
             }
             codigos["menu_transferencias"]?.let { Codigo("Menú oficial: ${it.codigo}") }
@@ -112,30 +110,48 @@ fun PantallaMovil(modifier: Modifier = Modifier) {
 
         Bloque("Recargar", Iconos.Recargar, Modifier.aparecer(3)) {
             Text("Recarga con el código de tu tarjeta. ARVIKO solo lo marca por ti.", style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = { pronto("Recargar con código") }, modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
+            OutlinedButton(onClick = { pronto = "«Recargar con código» llegará pronto." },
+                modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
                 Text("Recargar con código")
             }
         }
 
         Bloque("Llamadas especiales", Iconos.Llamar, Modifier.aparecer(4)) {
+            Text("Se abre el marcador con el código delante: escribe el número y llama.", style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant)
             listOfNotNull(codigos["cobro_revertido"], codigos["numero_privado"]).forEachIndexed { i, cod ->
                 if (i > 0) HorizontalDivider(color = c.outlineVariant)
-                FilaCodigo(cod, accion = "Usar") { pronto(cod.nombre()) }
+                FilaCodigo(cod, accion = "Usar") { t?.marcar(cod.codigo) }
             }
         }
-        AvisoEjemplo()
     }
 }
 
 @Composable
-private fun FilaCodigo(cod: CodigoUssd, accion: String = "Consultar", alPulsar: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-            Text(cod.nombre(), style = MaterialTheme.typography.bodyLarge)
-            Codigo(cod.codigo)
+private fun FilaCodigo(cod: CodigoUssd, accion: String = "Consultar", respuesta: Pair<String, String>? = null, alPulsar: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Text(cod.nombre(), style = MaterialTheme.typography.bodyLarge)
+                Codigo(cod.codigo)
+            }
+            val toque = remember { MutableInteractionSource() }
+            OutlinedButton(onClick = alPulsar, interactionSource = toque, modifier = Modifier.heightIn(min = 48.dp).rebote(toque)) { Text(accion) }
         }
-        val toque = remember { MutableInteractionSource() }
-        OutlinedButton(onClick = alPulsar, interactionSource = toque, modifier = Modifier.heightIn(min = 48.dp).rebote(toque)) { Text(accion) }
+        respuesta?.let { (texto, cuando) -> RespuestaEtecsa(texto, cuando) }
+    }
+}
+
+/** Respuesta de ETECSA tal cual, con cuándo llegó. */
+@Composable
+fun RespuestaEtecsa(texto: String, cuando: String, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.material3.Surface(color = c.surfaceContainerHigh, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        modifier = modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(texto, style = MaterialTheme.typography.bodyMedium)
+            Text("ETECSA · $cuando", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+        }
     }
 }
 

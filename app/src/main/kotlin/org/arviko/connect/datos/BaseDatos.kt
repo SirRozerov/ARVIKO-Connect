@@ -41,6 +41,46 @@ data class MiNautaHogar(
     val diaPago: Int?,
 )
 
+/** Respuesta de ETECSA a una consulta USSD, tal cual llegó (histórico con su fecha). */
+@Entity(tableName = "consultas", indices = [androidx.room.Index("subId", "tipo", "fechaMs")])
+data class ConsultaGuardada(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val subId: Int,
+    val tipo: String,
+    val codigo: String,
+    val respuesta: String,
+    val fechaMs: Long,
+)
+
+/** Recarga nacional apuntada a mano (fecha y importe), para estimar cuándo se puede volver a recargar. */
+@Entity(tableName = "recargas")
+data class RecargaApuntada(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val subId: Int,
+    val diaEpoca: Long,
+    val importeCup: Long,
+)
+
+@Dao
+interface ConsultasDao {
+    @androidx.room.Insert suspend fun guardar(c: ConsultaGuardada): Long
+
+    /** La última respuesta de cada tipo de consulta de esa SIM. */
+    @Query("SELECT * FROM consultas WHERE subId = :subId AND id IN (SELECT MAX(id) FROM consultas WHERE subId = :subId GROUP BY tipo)")
+    fun ultimas(subId: Int): Flow<List<ConsultaGuardada>>
+
+    @Query("SELECT * FROM consultas WHERE subId = :subId ORDER BY fechaMs DESC LIMIT :n")
+    fun historial(subId: Int, n: Int = 50): Flow<List<ConsultaGuardada>>
+
+    @androidx.room.Insert suspend fun anotar(r: RecargaApuntada): Long
+
+    @Query("SELECT * FROM recargas WHERE subId = :subId ORDER BY diaEpoca")
+    fun recargas(subId: Int): Flow<List<RecargaApuntada>>
+
+    @Query("DELETE FROM recargas WHERE id = :id")
+    suspend fun borrarRecarga(id: Long)
+}
+
 @Dao
 interface CuentasDao {
     @Query("SELECT * FROM cuentas_nauta ORDER BY alias COLLATE NOCASE")
@@ -65,10 +105,16 @@ class Conversores {
     @TypeConverter fun aTipo(s: String) = TipoCuenta.valueOf(s)
 }
 
-@Database(entities = [CuentaNauta::class, MiNautaHogar::class], version = 1, exportSchema = true)
+@Database(
+    entities = [CuentaNauta::class, MiNautaHogar::class, ConsultaGuardada::class, RecargaApuntada::class],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2)],
+)
 @TypeConverters(Conversores::class)
 abstract class BaseConnect : RoomDatabase() {
     abstract fun cuentas(): CuentasDao
+    abstract fun consultas(): ConsultasDao
 
     companion object {
         @Volatile private var unica: BaseConnect? = null

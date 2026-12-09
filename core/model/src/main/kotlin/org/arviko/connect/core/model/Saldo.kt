@@ -9,7 +9,7 @@ enum class Moneda { CUP, USD }
 enum class TipoSaldo { PRINCIPAL, BONO, DATOS, DATOS_NACIONALES, VOZ, SMS, AMIGOS, DESCONOCIDO }
 
 /** Consultas USSD que ofrece ARVIKO (ver RF-C1…C6). */
-enum class TipoConsulta { SALDO, BONO, DATOS, VOZ, SMS, AMIGOS, VALIDACION }
+enum class TipoConsulta { SALDO, BONO, DATOS, VOZ, SMS, AMIGOS, VALIDACION, PROXIMA_RECARGA }
 
 /** Cantidad normalizada, para no mezclar unidades. */
 sealed interface Cantidad {

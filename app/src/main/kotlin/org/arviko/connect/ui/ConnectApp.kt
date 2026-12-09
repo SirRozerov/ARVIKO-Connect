@@ -66,7 +66,7 @@ enum class Pestana(val titulo: String, val icono: ImageVector) {
 fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: AjustesApariencia = AjustesApariencia()) {
     var pestana by rememberSaveable { mutableStateOf(pestanaInicial) }
     var apariencia by rememberSaveable(stateSaver = GuardadoApariencia) { mutableStateOf(aparienciaInicial) }
-    ConnectTheme(apariencia) {
+    ConnectTheme(apariencia) { ConTelefonia {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -80,15 +80,15 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
             AnimatedContent(pestana, label = "pestaña", transitionSpec = {
                 if (quieta) EnterTransition.None togetherWith ExitTransition.None
                 else (fadeIn(tween(200, delayMillis = 60)) + slideInVertically(tween(260)) { it / 40 }) togetherWith fadeOut(tween(90))
-            }) { pestana -> when (pestana) {
-                Pestana.INICIO -> PantallaInicio(margen.verticalScroll(rememberScrollState()).padding(interior))
+            }) { actual -> when (actual) {
+                Pestana.INICIO -> PantallaInicio({ pestana = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.COMPRAR -> PantallaComprar(interior, margen)
                 Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.MOVIL -> PantallaMovil(margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.NAUTA -> PantallaNauta(margen.verticalScroll(rememberScrollState()).padding(interior))
             } }
         }
-    }
+    } }
 }
 
 private val GuardadoApariencia = androidx.compose.runtime.saveable.Saver<AjustesApariencia, List<Any>>(
