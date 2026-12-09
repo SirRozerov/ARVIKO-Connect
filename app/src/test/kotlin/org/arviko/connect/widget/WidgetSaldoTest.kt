@@ -85,3 +85,14 @@ class AlertasTest {
         assertEquals(org.arviko.connect.ui.Animo.SIN_DATOS, org.arviko.connect.ui.animoSaldo(null, 50))
     }
 }
+
+class RedTest {
+    @Test fun generaciones() {
+        assertEquals("2G", org.arviko.connect.ui.generacion(android.telephony.TelephonyManager.NETWORK_TYPE_EDGE))
+        assertEquals("3G", org.arviko.connect.ui.generacion(android.telephony.TelephonyManager.NETWORK_TYPE_HSPAP))
+        assertEquals("4G", org.arviko.connect.ui.generacion(android.telephony.TelephonyManager.NETWORK_TYPE_LTE))
+        assertEquals(null, org.arviko.connect.ui.generacion(android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN))
+        assertEquals("Sin señal", org.arviko.connect.ui.textoNivel(0))
+        assertEquals("Señal: no disponible", org.arviko.connect.ui.textoNivel(null))
+    }
+}
