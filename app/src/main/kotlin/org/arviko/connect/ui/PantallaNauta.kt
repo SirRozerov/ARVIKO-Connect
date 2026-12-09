@@ -1,5 +1,12 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.combinedClickable
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -126,74 +133,105 @@ fun abrirWeb(c: Context, url: String) {
     }
 }
 
+/** La última cuenta con la que se autenticó: queda elegida la próxima vez. */
+private fun ultimaCuenta(c: Context): String? = c.getSharedPreferences("nauta_ui", Context.MODE_PRIVATE).getString("ultima", null)
+private fun guardarUltima(c: Context, id: String) = c.getSharedPreferences("nauta_ui", Context.MODE_PRIVATE).edit().putString("ultima", id).apply()
+
+/**
+ * Wi-Fi en dos toques: eliges la cuenta y pulsas «Autenticar». Con sesión abierta, el mismo sitio
+ * enseña el tiempo y «Cerrar sesión». Editar o borrar: mantener pulsada la cuenta. Lo demás, en «Más opciones».
+ */
 @Composable
 private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, editar: (Edicion) -> Unit) {
     val c = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
     val contexto = LocalContext.current
-
     val sesion = rememberSesionDirecta()
-    sesion.cuenta?.let { EstadoSesionDirecta(sesion, Modifier.aparecer(0)) }
+    var elegida by rememberSaveable { mutableStateOf(ultimaCuenta(contexto)) }
+    val usables = cuentas.filter { it.tipo == TipoCuenta.WIFI || it.tipo == TipoCuenta.HOGAR }
+    val actual = usables.firstOrNull { it.id == elegida } ?: usables.firstOrNull()
+    var borrando by remember { mutableStateOf<CuentaNauta?>(null) }
+    var conectando by remember { mutableStateOf<CuentaNauta?>(null) }
+    var menuDe by remember { mutableStateOf<String?>(null) }
+    var mas by rememberSaveable { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
 
-    Bloque("Conectarte", Iconos.Wifi, Modifier.aparecer(0)) {
-        Text("Inicia sesión en la ventana oficial de ETECSA. ARVIKO no ve tu contraseña allí.",
-            style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-        Button(onClick = { abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443")) },
-            modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Abrir ventana oficial") }
-        OutlinedButton(onClick = { abrirWeb(contexto, url("portal_nauta", "https://www.nauta.cu")) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Gestionar en el Portal Nauta") }
-    }
-
-    if (sesion.cuenta == null) ContadorDeSesion(Modifier.aparecer(1))
-    Autocompletado(Modifier.aparecer(2))
-
-    Bloque("Tus cuentas", Iconos.Candado, Modifier.aparecer(2)) {
-        if (cuentas.isEmpty()) {
+    if (sesion.cuenta != null) {
+        EstadoSesionDirecta(sesion, Modifier.aparecer(0))
+    } else Bloque("Conectarte al Wi-Fi", Iconos.Wifi, Modifier.aparecer(0)) {
+        if (usables.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(vertical = e.s), horizontalAlignment = Alignment.CenterHorizontally) {
                 Mascota(EstadoMascota.VACIO, tamano = 96.dp)
-                Text("Aún no has guardado ninguna cuenta Nauta.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                Text("Añade tu cuenta Nauta para entrar con un toque.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                 Text("La contraseña se guarda cifrada y solo en este teléfono.", style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }
-        var borrando by remember { mutableStateOf<CuentaNauta?>(null) }
-        var conectando by remember { mutableStateOf<CuentaNauta?>(null) }
-        val alcance = rememberCoroutineScope()
-        cuentas.forEach { cuenta ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(cuenta.alias, style = MaterialTheme.typography.bodyLarge)
-                    Text(cuenta.usuario, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                        Etiqueta(if (UsuarioNauta.nacional(cuenta.usuario)) "Nacional" else "Internacional", c.primaryContainer, c.onPrimaryContainer)
-                        Etiqueta(if (cuenta.tipo == TipoCuenta.HOGAR) "Hogar" else "Wi-Fi", c.surfaceContainerHighest, c.onSurfaceVariant)
-                        if (!cuenta.tieneContrasena) Etiqueta("Sin contraseña", ConnectTheme.estado.avisoFondo, ConnectTheme.estado.aviso)
+        Column(Modifier.selectableGroup()) {
+            usables.forEach { cuenta ->
+                val si = cuenta.id == actual?.id
+                Box {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                        .combinedClickable(role = Role.RadioButton, onLongClick = { menuDe = cuenta.id },
+                            onLongClickLabel = "Editar o borrar") { elegida = cuenta.id }
+                        .semantics { selected = si }
+                        .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(si, onClick = null)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(cuenta.alias.ifBlank { cuenta.usuario }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(cuenta.usuario, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                            if (!cuenta.tieneContrasena) Text("Sin contraseña: mantén pulsado para añadirla", style = MaterialTheme.typography.labelSmall,
+                                color = ConnectTheme.estado.aviso)
+                        }
+                    }
+                    androidx.compose.material3.DropdownMenu(expanded = menuDe == cuenta.id, onDismissRequest = { menuDe = null }) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Editar") }, onClick = {
+                            menuDe = null; editar(Edicion(cuenta.id, cuenta.usuario, cuenta.alias, cuenta.tipo)) })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Borrar", color = c.error) }, onClick = {
+                            menuDe = null; borrando = cuenta })
                     }
                 }
-                if (cuenta.tieneContrasena) Button(onClick = { conectando = cuenta }, enabled = sesion.cuenta == null,
-                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Autenticar") }
-                TextButton(onClick = { editar(Edicion(cuenta.id, cuenta.usuario, cuenta.alias, cuenta.tipo)) },
-                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
-                TextButton(onClick = { borrando = cuenta }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Borrar", color = c.error) }
             }
         }
-        Button(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
-            modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Añadir cuenta") }
-        conectando?.let { cuenta ->
-            DialogoAutenticar(cuenta, sesion, { conectando = null }) {
-                conectando = null
-                abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443"))
+        if (actual != null) {
+            Button(onClick = { guardarUltima(contexto, actual.id); conectando = actual }, enabled = actual.tieneContrasena,
+                modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 56.dp)) {
+                Text("Autenticar", style = MaterialTheme.typography.titleMedium)
             }
         }
-        borrando?.let { cuenta ->
-            AlertDialog(onDismissRequest = { borrando = null },
-                title = { Text("¿Borrar «${cuenta.alias}»?") },
-                text = { Text("Se borra de este teléfono con su contraseña. Tu cuenta en ETECSA no cambia.") },
-                confirmButton = { TextButton(onClick = { alcance.launch { repo?.borrar(cuenta.id) }; borrando = null }) {
-                    Text("Borrar", color = c.error)
-                } },
-                dismissButton = { TextButton(onClick = { borrando = null }) { Text("Cancelar") } })
+        OutlinedButton(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
+            modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 48.dp)) { Text("Añadir cuenta") }
+        if (usables.isNotEmpty()) Text("Mantén pulsada una cuenta para editarla o borrarla.", style = MaterialTheme.typography.labelSmall,
+            color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+    }
+
+    TextButton(onClick = { mas = !mas }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (mas) "Menos opciones" else "Más opciones") }
+    if (mas) {
+        Bloque("Ventana oficial", Iconos.Wifi) {
+            Text("Si prefieres entrar tú en la web de ETECSA. ARVIKO no ve tu contraseña allí.",
+                style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            OutlinedButton(onClick = { abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443")) },
+                modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Abrir ventana oficial") }
+            OutlinedButton(onClick = { abrirWeb(contexto, url("portal_nauta", "https://www.nauta.cu")) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Gestionar en el Portal Nauta") }
         }
+        if (sesion.cuenta == null) ContadorDeSesion()
+        Autocompletado()
+    }
+
+    conectando?.let { cuenta ->
+        DialogoAutenticar(cuenta, sesion, { conectando = null }) {
+            conectando = null
+            abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443"))
+        }
+    }
+    borrando?.let { cuenta ->
+        AlertDialog(onDismissRequest = { borrando = null },
+            title = { Text("¿Borrar «${cuenta.alias.ifBlank { cuenta.usuario }}»?") },
+            text = { Text("Se borra de este teléfono con su contraseña. Tu cuenta en ETECSA no cambia.") },
+            confirmButton = { TextButton(onClick = { alcance.launch { repo?.borrar(cuenta.id) }; borrando = null },
+                modifier = Modifier.heightIn(min = 48.dp)) { Text("Borrar", color = c.error) } },
+            dismissButton = { TextButton(onClick = { borrando = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
     }
 }
 
@@ -437,18 +475,24 @@ private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: (
     var estado by remember { mutableStateOf<org.arviko.connect.nauta.ResultadoLogin?>(null) }
     var trabajando by remember { mutableStateOf(false) }
     val activo = remember { autocompletadoActivo(contexto) }
+    // Se pulsó «Autenticar»: empieza ya, sin otro botón.
+    LaunchedEffect(cuenta.id) {
+        trabajando = true
+        estado = org.arviko.connect.nauta.NautaDirecto.autenticar(contexto, cuenta)
+        trabajando = false; s.refrescar(); s.mensaje = null
+    }
     val r = estado
     AlertDialog(onDismissRequest = { if (!trabajando) alCerrar() },
         icon = { Mascota(when { trabajando -> EstadoMascota.CARGANDO; r == null -> EstadoMascota.VACIO; r is org.arviko.connect.nauta.ResultadoLogin.Conectado -> EstadoMascota.EXITO; else -> EstadoMascota.ERROR }, tamano = 56.dp) },
         title = { Text(when (r) {
-            null -> "Entrar con «${cuenta.alias}»"
+            null -> "Conectando"
             is org.arviko.connect.nauta.ResultadoLogin.Conectado -> "¡Conectado!"
             is org.arviko.connect.nauta.ResultadoLogin.SinCertificado -> "Usa la ventana oficial"
             else -> "No se pudo entrar"
         }) },
         text = { Column {
             when (r) {
-                null -> Text(if (trabajando) "Hablando con ETECSA…" else "ARVIKO iniciará sesión por ti en el portal oficial de ETECSA. Función en pruebas.")
+                null -> Text("Entrando con ${cuenta.alias.ifBlank { cuenta.usuario }}…")
                 is org.arviko.connect.nauta.ResultadoLogin.Conectado -> Text("Ya tienes internet con ${cuenta.alias}. Cuando termines, toca «Cerrar sesión».")
                 is org.arviko.connect.nauta.ResultadoLogin.SinCertificado -> Text("ETECSA usa un certificado que Android no reconoce; por tu seguridad, ARVIKO no envía tu contraseña directamente. " +
                     if (activo) "Te la rellenamos en la ventana oficial: toca el usuario y elige «ARVIKO · ${cuenta.alias}»."
