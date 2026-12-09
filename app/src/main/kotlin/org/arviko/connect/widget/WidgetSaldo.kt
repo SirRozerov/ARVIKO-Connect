@@ -1,0 +1,87 @@
+package org.arviko.connect.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.arviko.connect.R
+import org.arviko.connect.core.model.TipoConsulta
+import org.arviko.connect.core.parser.EstadoRecarga
+import org.arviko.connect.datos.AvisoRecarga
+import org.arviko.connect.datos.BaseConnect
+import org.arviko.connect.telefonia.Sims
+import org.arviko.connect.ui.FECHA_CORTA
+import org.arviko.connect.ui.principalDe
+import org.arviko.connect.ui.texto
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Lo que enseña el widget (puro, para probarlo sin pantalla de inicio). */
+data class DatosWidget(val saldo: String, val bono: String, val recarga: String, val actualizado: String)
+
+/**
+ * Widget de la pantalla de inicio: saldo, bono y fecha de recarga de la última consulta, con su hora.
+ * No consulta nada por su cuenta (ningún USSD sin que la persona lo pida): tocarlo abre ARVIKO.
+ */
+class WidgetSaldo : AppWidgetProvider() {
+    override fun onUpdate(c: Context, am: AppWidgetManager, ids: IntArray) {
+        val fin = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try { pintar(c.applicationContext, am, ids) } finally { fin.finish() }
+        }
+    }
+
+    companion object {
+        private val HORA = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("es"))
+
+        /** Tras cada consulta: repinta los widgets que haya. */
+        fun actualizar(c: Context) {
+            val app = c.applicationContext
+            val am = AppWidgetManager.getInstance(app) ?: return
+            val ids = am.getAppWidgetIds(ComponentName(app, WidgetSaldo::class.java))
+            if (ids.isEmpty()) return
+            CoroutineScope(Dispatchers.IO).launch { runCatching { pintar(app, am, ids) } }
+        }
+
+        fun datos(saldo: String?, bono: String?, estado: EstadoRecarga?, ultimaMs: Long?, zona: ZoneId = ZoneId.systemDefault()) = DatosWidget(
+            saldo = principalDe(TipoConsulta.SALDO, saldo)?.cantidad?.texto() ?: "—",
+            bono = principalDe(TipoConsulta.BONO, bono)?.cantidad?.texto() ?: "—",
+            recarga = when (estado) {
+                is EstadoRecarga.Bloqueada -> "Recarga después del ${FECHA_CORTA.format(estado.posteriorA)}" + if (estado.estimado) " (estimado)" else ""
+                is EstadoRecarga.Disponible -> "Ya puedes recargar" + if (estado.estimado) " (estimado)" else ""
+                is EstadoRecarga.SinInterpretar -> "Fecha de recarga por confirmar"
+                null -> "Abre ARVIKO para consultar"
+            },
+            actualizado = ultimaMs?.let { "Consultado el " + HORA.format(Instant.ofEpochMilli(it).atZone(zona)) } ?: "Sin consultas todavía",
+        )
+
+        private suspend fun pintar(c: Context, am: AppWidgetManager, ids: IntArray) {
+            val subId = Sims.elegida(c, Sims.lista(c))?.subId ?: -1
+            val ultimas = BaseConnect.de(c).consultas().ultimas(subId).first().associateBy { it.tipo }
+            val saldo = ultimas[TipoConsulta.SALDO.name]
+            val bono = ultimas[TipoConsulta.BONO.name]
+            val d = datos(saldo?.respuesta, bono?.respuesta, AvisoRecarga.estadoActual(c),
+                listOfNotNull(saldo?.fechaMs, bono?.fechaMs).maxOrNull())
+            val abrir = c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
+                PendingIntent.getActivity(c, 2, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+            }
+            val v = RemoteViews(c.packageName, R.layout.widget_saldo).apply {
+                setTextViewText(R.id.widget_saldo, d.saldo)
+                setTextViewText(R.id.widget_bono, d.bono)
+                setTextViewText(R.id.widget_recarga, d.recarga)
+                setTextViewText(R.id.widget_actualizado, d.actualizado)
+                abrir?.let { setOnClickPendingIntent(R.id.widget_raiz, it) }
+            }
+            ids.forEach { am.updateAppWidget(it, v) }
+        }
+    }
+}

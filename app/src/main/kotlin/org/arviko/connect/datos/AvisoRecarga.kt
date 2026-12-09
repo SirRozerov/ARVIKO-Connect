@@ -1,0 +1,109 @@
+package org.arviko.connect.datos
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.arviko.connect.R
+import org.arviko.connect.core.model.TipoConsulta
+import org.arviko.connect.core.parser.EstadoRecarga
+import org.arviko.connect.core.parser.Recarga
+import org.arviko.connect.telefonia.Sims
+import org.arviko.connect.ui.estadoRecarga
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * Aviso el día en que se puede volver a recargar (lo pide la persona en Ajustes). La fecha sale de
+ * la última respuesta de *222*732# o, sin ella, del cálculo con las recargas apuntadas. Una alarma
+ * inexacta de Android a las 9:00 de ese día: sin servicio en segundo plano, sin consultas USSD solas.
+ */
+object AvisoRecarga {
+    private const val CANAL = "recarga"
+    private const val ID = 7302
+    private fun prefs(c: Context) = c.getSharedPreferences("avisos", Context.MODE_PRIVATE)
+
+    fun activo(c: Context) = prefs(c).getBoolean("recarga", false)
+
+    fun activar(c: Context, si: Boolean) {
+        prefs(c).edit().putBoolean("recarga", si).apply()
+        reprogramar(c)
+    }
+
+    /** Las 9:00 del día [desde], en la hora del teléfono. */
+    fun momento(desde: LocalDate, zona: ZoneId = ZoneId.systemDefault()): Long =
+        desde.atTime(9, 0).atZone(zona).toInstant().toEpochMilli()
+
+    /** Vuelve a calcular la alarma (tras una consulta, una recarga apuntada, un cambio de SIM o al encender). */
+    fun reprogramar(c: Context) {
+        val app = c.applicationContext
+        CoroutineScope(Dispatchers.IO).launch { runCatching { programar(app) } }
+    }
+
+    private fun intencion(c: Context) = PendingIntent.getBroadcast(c, 0, Intent(c, AvisoRecargaReceptor::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    suspend fun programar(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        val pi = intencion(c)
+        val estado = if (activo(c)) estadoActual(c) else null
+        if (estado is EstadoRecarga.Bloqueada) am.set(AlarmManager.RTC_WAKEUP, momento(estado.desde), pi) else am.cancel(pi)
+    }
+
+    /** Lo que se sabe ahora de la próxima recarga para la SIM elegida. */
+    suspend fun estadoActual(c: Context): EstadoRecarga? {
+        val subId = Sims.elegida(c, Sims.lista(c))?.subId ?: -1
+        val dao = BaseConnect.de(c).consultas()
+        val respuesta = dao.ultimas(subId).first().firstOrNull { it.tipo == TipoConsulta.PROXIMA_RECARGA.name }?.respuesta
+        val recargas = dao.recargas(subId).first().map { Recarga(LocalDate.ofEpochDay(it.diaEpoca), it.importeCup) }
+        return estadoRecarga(respuesta, recargas, LocalDate.now())
+    }
+
+    fun notificar(c: Context) {
+        val nm = NotificationManagerCompat.from(c)
+        if (!activo(c) || !nm.areNotificationsEnabled()) return
+        if (Build.VERSION.SDK_INT >= 26) {
+            c.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CANAL, "Día de recarga", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Te avisa el día en que ya puedes volver a recargar"
+                },
+            )
+        }
+        val abrir = c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
+            PendingIntent.getActivity(c, 1, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+        }
+        val n = NotificationCompat.Builder(c, CANAL)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle("Ya puedes recargar")
+            .setContentText("Desde hoy ETECSA te deja recargar de nuevo.")
+            .setAutoCancel(true).setContentIntent(abrir)
+            .build()
+        try { nm.notify(ID, n) } catch (_: SecurityException) { }
+    }
+}
+
+/** Suena la alarma del día de recarga. */
+class AvisoRecargaReceptor : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) = AvisoRecarga.notificar(c)
+}
+
+/** Al encender el teléfono Android borra las alarmas: se vuelve a poner la del día de recarga. */
+class ArranqueReceptor : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        if (i.action != Intent.ACTION_BOOT_COMPLETED) return
+        val fin = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try { runCatching { AvisoRecarga.programar(c.applicationContext) } } finally { fin.finish() }
+        }
+    }
+}

@@ -66,6 +66,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
         }
 
         Bloque("Alertas", Iconos.Info) {
+            InterruptorDiaRecarga()
             Interruptor("Saldo bajo", "Avisar si baja de 50 CUP.", alertaSaldo) { alertaSaldo = it }
             Interruptor("Bono a punto de vencer", "Avisar 2 días antes.", alertaBono) { alertaBono = it }
         }
@@ -201,3 +202,23 @@ private fun CodigosDeCompra() {
     }
 }
 
+/** Aviso del día de recarga: de verdad (se guarda y programa la alarma). Pide notificaciones al encenderlo. */
+@Composable
+private fun InterruptorDiaRecarga() {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    var activo by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.AvisoRecarga.activo(contexto)) }
+    val permiso = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { concedido ->
+        activo = concedido
+        org.arviko.connect.datos.AvisoRecarga.activar(contexto, concedido)
+    }
+    Interruptor("Día de recarga", "Te aviso por la mañana del día en que ya puedes volver a recargar.", activo) { si ->
+        if (si && android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(contexto,
+                android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            permiso.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            activo = si
+            org.arviko.connect.datos.AvisoRecarga.activar(contexto, si)
+        }
+    }
+}

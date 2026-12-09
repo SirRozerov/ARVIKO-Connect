@@ -37,7 +37,9 @@ import org.arviko.connect.core.designsystem.EstadoMascota
 import org.arviko.connect.datos.ConsultaGuardada
 import org.arviko.connect.datos.RecargaApuntada
 import org.arviko.connect.datos.RepositorioConsultas
+import org.arviko.connect.datos.AvisoRecarga
 import org.arviko.connect.telefonia.RespuestaUssd
+import org.arviko.connect.widget.WidgetSaldo
 import org.arviko.connect.telefonia.Sim
 import org.arviko.connect.telefonia.Sims
 import org.arviko.connect.telefonia.abrirMarcador
@@ -79,7 +81,13 @@ class Telefonia internal constructor(
     val puedeListarSims get() = Sims.puedeListar(contexto)
 
     fun refrescarSims() { sims = Sims.lista(contexto); sim = Sims.elegida(contexto, sims) }
-    fun elegir(s: Sim) { Sims.elegir(contexto, s); sim = s }
+    fun elegir(s: Sim) { Sims.elegir(contexto, s); sim = s; alCambiarDatos() }
+
+    /** Widget y aviso de recarga siguen a los datos guardados. */
+    private fun alCambiarDatos() {
+        WidgetSaldo.actualizar(contexto)
+        AvisoRecarga.reprogramar(contexto)
+    }
 
     fun consultar(tipo: TipoConsulta, codigo: String) = consultarSeguidas(listOf(tipo to codigo))
 
@@ -103,6 +111,7 @@ class Telefonia internal constructor(
             is RespuestaUssd.Correcta -> {
                 mascota = EstadoMascota.EXITO
                 resultado = ResultadoConsulta(tipo, true, mensajeConsulta(tipo, r.texto), r.texto)
+                alCambiarDatos()
             }
             is RespuestaUssd.Fallida -> {
                 mascota = EstadoMascota.ERROR
@@ -126,8 +135,8 @@ class Telefonia internal constructor(
     @Composable fun recargas(): State<List<RecargaApuntada>> =
         remember(sim) { repo.recargas(sim?.subId ?: -1) }.collectAsState(emptyList())
 
-    fun anotarRecarga(dia: LocalDate, importe: Long) = alcance.launch { repo.anotarRecarga(sim?.subId ?: -1, dia, importe) }
-    fun borrarRecarga(id: Long) = alcance.launch { repo.borrarRecarga(id) }
+    fun anotarRecarga(dia: LocalDate, importe: Long) = alcance.launch { repo.anotarRecarga(sim?.subId ?: -1, dia, importe); alCambiarDatos() }
+    fun borrarRecarga(id: Long) = alcance.launch { repo.borrarRecarga(id); alCambiarDatos() }
 }
 
 /** Aviso tras una consulta: [mensaje] arriba; [respuesta] (de ETECSA, o el motivo del error) con un toque. */

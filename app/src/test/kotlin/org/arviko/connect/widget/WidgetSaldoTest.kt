@@ -1,0 +1,65 @@
+package org.arviko.connect.widget
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.RemoteViews
+import org.arviko.connect.R
+import org.arviko.connect.core.parser.EstadoRecarga
+import org.arviko.connect.datos.AvisoRecarga
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "es-w400dp-h800dp-xhdpi")
+class WidgetSaldoTest {
+    private val zona = ZoneId.of("America/Havana")
+
+    @Test fun textosConDatos() {
+        val ms = LocalDate.of(2026, 12, 9).atTime(10, 30).atZone(zona).toInstant().toEpochMilli()
+        val d = WidgetSaldo.datos("Saldo: 250.00 CUP.", "Bono: 120.00 CUP vence 20-12-26.",
+            EstadoRecarga.Bloqueada(LocalDate.of(2026, 12, 27), estimado = false), ms, zona)
+        assertEquals(DatosWidget("250,00 CUP", "120,00 CUP", "Recarga después del 27 dic", "Consultado el 9 dic, 10:30"), d)
+    }
+
+    @Test fun sinDatosNoInventa() {
+        assertEquals(DatosWidget("—", "—", "Abre ARVIKO para consultar", "Sin consultas todavía"), WidgetSaldo.datos(null, null, null, null))
+    }
+
+    @Test fun avisoALas9DelDiaSiguiente() {
+        val e = EstadoRecarga.Bloqueada(LocalDate.of(2026, 12, 27), estimado = false)
+        assertEquals(LocalDate.of(2026, 12, 28).atTime(9, 0).atZone(zona).toInstant().toEpochMilli(), AvisoRecarga.momento(e.desde, zona))
+    }
+
+    /** Dibuja el widget tal como sale en la pantalla de inicio (capturas/widget.png). Datos inventados. */
+    @Test fun captura() {
+        val c = RuntimeEnvironment.getApplication()
+        val d = WidgetSaldo.datos("Saldo: 250.00 CUP.", "Bono: 120.00 CUP vence 20-12-26.",
+            EstadoRecarga.Bloqueada(LocalDate.of(2026, 12, 27), estimado = false),
+            LocalDate.of(2026, 12, 9).atTime(10, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        val rv = RemoteViews(c.packageName, R.layout.widget_saldo).apply {
+            setTextViewText(R.id.widget_saldo, d.saldo); setTextViewText(R.id.widget_bono, d.bono)
+            setTextViewText(R.id.widget_recarga, d.recarga); setTextViewText(R.id.widget_actualizado, d.actualizado)
+        }
+        val v = rv.apply(c, FrameLayout(c))
+        val densidad = c.resources.displayMetrics.density
+        val ancho = (320 * densidad).toInt()
+        val alto = (140 * densidad).toInt()
+        v.measure(View.MeasureSpec.makeMeasureSpec(ancho, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(alto, View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, ancho, alto)
+        val bmp = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).apply { drawColor(0xFF3A3F5C.toInt()); v.draw(this) }
+        val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
+        File(dir, "widget.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
