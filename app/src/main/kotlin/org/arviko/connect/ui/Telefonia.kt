@@ -166,7 +166,14 @@ class Telefonia internal constructor(
      * abrirlos cuenta como operación (abren la ventana). Devuelve el aviso, o null si se abrió.
      */
     fun marcarMenuDinero(codigo: String, ahora: Long = System.currentTimeMillis()): String? {
-        if (ventanaAbierta(ahora)) return textoVentana
+        val motivo = when {
+            enCurso != null -> "Espera a que termine la consulta en curso."
+            transfiriendo -> "Hay una transferencia en marcha. Termínala primero."
+            ventanaAbierta(ahora) -> textoVentana
+            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
+            else -> null
+        }
+        if (motivo != null) return motivo
         abrirVentana(ahora)
         abrirMarcador(contexto, codigo)
         return null
@@ -266,7 +273,8 @@ class Telefonia internal constructor(
     fun cambiarClave(vieja: CharArray, nueva: CharArray): Boolean {
         val codigo = codigoCambioClave(vieja, nueva)
         vieja.fill('0'); nueva.fill('0')
-        if (codigo == null || enCurso != null || transfiriendo || ventanaAbierta()) return false
+        if (codigo == null || enCurso != null || transfiriendo || ventanaAbierta() ||
+            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0) return false
         org.arviko.connect.telefonia.marcarCompra(contexto, codigo, sim?.subId, "cambio de clave")
         return true
     }
