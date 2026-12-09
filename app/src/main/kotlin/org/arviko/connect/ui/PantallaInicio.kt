@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -118,7 +119,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
             .mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } }
         t?.consultarSeguidas(lista); Unit
     }
-    var abierta by rememberSaveable { mutableStateOf<String?>("planes") }
+    var abierta by rememberSaveable { mutableStateOf<String?>(null) }
     var comprando by remember { mutableStateOf<String?>(null) }
     val tocarFavorito: (String) -> Unit = { id ->
         Favoritos.consulta(id)?.let(consultar)
@@ -128,28 +129,16 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
-        Encabezado("Tu línea", subtitulo = "Toca y ARVIKO pregunta a ETECSA por ti")
+        Encabezado("Tu línea", subtitulo = "Toca un dato y ARVIKO pregunta a ETECSA")
         if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
         PanelLinea(ultimas, recargas, t?.enCurso, t?.mascota, actualizarTodo,
-            { consultar(TipoConsulta.PROXIMA_RECARGA) }, Modifier.aparecer(0))
+            { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
         TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1))
-        Acciones(t?.enCurso, Modifier.aparecer(1)) { a ->
-            when (a) {
-                Accion.SALDO -> consultar(TipoConsulta.SALDO)
-                Accion.BONO -> consultar(TipoConsulta.BONO)
-                Accion.DATOS -> consultar(TipoConsulta.DATOS)
-                Accion.FECHA -> consultar(TipoConsulta.PROXIMA_RECARGA)
-                Accion.TRANSFERIR, Accion.RECARGAR -> abierta = "recarga"
-            }
-        }
-        Seccion("Mis planes", Iconos.Datos, abierta == "planes", { abierta = if (abierta == "planes") null else "planes" }, Modifier.aparecer(2)) {
-            MisPlanes(ultimas, t?.enCurso, consultar)
-        }
         Seccion("Llamadas", Iconos.Llamar, abierta == "llamadas", { abierta = if (abierta == "llamadas") null else "llamadas" }, Modifier.aparecer(3)) {
             Llamadas { prefijo -> t?.marcar(prefijo) }
         }
-        Seccion("Recarga y transferencia", Iconos.Transferir, abierta == "recarga", { abierta = if (abierta == "recarga") null else "recarga" }, Modifier.aparecer(4)) {
+        Seccion("Transferir y recargar", Iconos.Transferir, abierta == "recarga", { abierta = if (abierta == "recarga") null else "recarga" }, Modifier.aparecer(4)) {
             RecargaYTransferencia(
                 simTexto = t?.sim?.let { if ((t.sims.size) > 1) "SIM ${it.ranura} · ${it.nombre}" else it.nombre } ?: "tu SIM",
                 abrirMenuTransferir = { codigos["menu_transferencias"]?.let { t?.marcar(it.codigo) } },
@@ -171,7 +160,13 @@ private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irACom
     val lista = Favoritos.lista(contexto)
     var editar by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+    if (lista.isEmpty()) {
+        // Sin favoritos no ocupa sitio: solo un enlace discreto.
+        TextButton(onClick = { editar = true }, modifier = modifier.heightIn(min = 48.dp)) {
+            Icon(Iconos.Estrella, null, tint = ConnectTheme.estado.aviso, modifier = Modifier.size(18.dp))
+            Text("Elegir favoritos", modifier = Modifier.padding(start = 8.dp))
+        }
+    } else Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Iconos.Estrella, null, tint = ConnectTheme.estado.aviso, modifier = Modifier.size(20.dp))
@@ -292,6 +287,16 @@ private fun SalidaError(r: ResultadoConsulta, color: Color, cerrar: () -> Unit) 
 
 /* ---------- Panel de la línea ---------- */
 
+/** Un dato del panel se toca para preguntar a ETECSA (con efecto de pulsación). */
+@Composable
+private fun Modifier.tocable(activo: Boolean, relleno: Boolean = true, alTocar: () -> Unit): Modifier {
+    val toque = remember { MutableInteractionSource() }
+    return this.clip(RoundedCornerShape(16.dp)).rebote(toque)
+        .clickable(enabled = activo, interactionSource = toque, indication = androidx.compose.material3.ripple(),
+            role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Consultar", onClick = alTocar)
+        .then(if (relleno) Modifier.padding(horizontal = 6.dp, vertical = 4.dp) else Modifier)
+}
+
 @Composable
 private fun PanelLinea(
     ultimas: Map<String, ConsultaGuardada>,
@@ -300,6 +305,7 @@ private fun PanelLinea(
     mascota: EstadoMascota?,
     actualizar: () -> Unit,
     consultarFecha: () -> Unit,
+    consultar: (TipoConsulta) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
@@ -336,17 +342,18 @@ private fun PanelLinea(
             }
             Row(verticalAlignment = Alignment.Top) {
                 Indicador("Saldo", principalDe(TipoConsulta.SALDO, saldo?.respuesta)?.cantidad, saldo, ahora,
-                    venceDe(TipoConsulta.SALDO, saldo), Modifier.weight(1f))
+                    venceDe(TipoConsulta.SALDO, saldo), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.SALDO) })
                 Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(84.dp).background(c.outlineVariant))
                 Indicador("Bono", principalDe(TipoConsulta.BONO, bono?.respuesta)?.cantidad, bono, ahora,
-                    venceDe(TipoConsulta.BONO, bono), Modifier.weight(1f))
+                    venceDe(TipoConsulta.BONO, bono), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.BONO) })
             }
             // Lo que queda de los planes (de la última consulta de cada uno).
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Datos" to TipoConsulta.DATOS, "Minutos" to TipoConsulta.VOZ, "SMS" to TipoConsulta.SMS).forEach { (titulo, tipo) ->
                     val consulta = ultimas[tipo.name]
                     val p = principalDe(tipo, consulta?.respuesta)
-                    Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)) {
+                    Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).tocable(enCurso == null, relleno = false) { consultar(tipo) }) {
                         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp).semantics(mergeDescendants = true) {}) {
                             Text(titulo, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)
                             Text(p?.cantidad?.texto() ?: if (consulta != null) "Sin plan" else "—", style = MaterialTheme.typography.titleMedium,
@@ -382,7 +389,7 @@ private fun venceDe(tipo: TipoConsulta, c: ConsultaGuardada?): LocalDate? = prin
 private fun Indicador(titulo: String, valor: Cantidad?, consulta: ConsultaGuardada?, ahora: Long, vence: LocalDate?, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(titulo.uppercase(), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, letterSpacing = MaterialTheme.typography.labelMedium.letterSpacing * 2)
+        Text(titulo, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
         when {
             valor is Cantidad.Dinero -> Row(verticalAlignment = Alignment.Bottom) {
                 CifraAnimada(cantidadTexto(valor.centimos / 100.0), MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = CIFRAS), FontWeight.Bold)
@@ -429,51 +436,6 @@ private fun ChipRecarga(estado: EstadoRecarga?, hoy: LocalDate, estimado: Boolea
     }
 }
 
-/* ---------- Acciones ---------- */
-
-private enum class Accion(val titulo: String, val icono: ImageVector, val tipo: TipoConsulta?) {
-    SALDO("Saldo", Iconos.Saldo, TipoConsulta.SALDO),
-    BONO("Bono", Iconos.Bono, TipoConsulta.BONO),
-    DATOS("Datos", Iconos.Datos, TipoConsulta.DATOS),
-    FECHA("Fecha de recarga", Iconos.Reloj, TipoConsulta.PROXIMA_RECARGA),
-    TRANSFERIR("Transferir", Iconos.Transferir, null),
-    RECARGAR("Recargar", Iconos.Recargar, null),
-}
-
-@Composable
-private fun Acciones(enCurso: TipoConsulta?, modifier: Modifier = Modifier, alPulsar: (Accion) -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Accion.entries.chunked(3).forEach { fila ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                fila.forEach { a -> BotonAccion(a, a.tipo != null && a.tipo == enCurso, enCurso != null && a.tipo != null, Modifier.weight(1f)) { alPulsar(a) } }
-            }
-        }
-    }
-}
-
-/** Botón redondo: se hunde al pulsar, gira un aro mientras ETECSA responde. */
-@Composable
-private fun BotonAccion(a: Accion, consultando: Boolean, ocupado: Boolean, modifier: Modifier, alPulsar: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val toque = remember { MutableInteractionSource() }
-    val fondo by animateColorAsState(if (consultando) c.primary else c.primaryContainer, label = "fondo")
-    val icono by animateColorAsState(if (consultando) c.onPrimary else c.onPrimaryContainer, label = "icono")
-    Surface(onClick = alPulsar, enabled = !ocupado || consultando, shape = RoundedCornerShape(24.dp), color = c.surfaceContainer,
-        interactionSource = toque, modifier = modifier.heightIn(min = 104.dp).rebote(toque)
-            .semantics { role = Role.Button; if (consultando) stateDescription = "Consultando" }) {
-        Column(Modifier.padding(vertical = 14.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Surface(color = fondo, contentColor = icono, shape = CircleShape, modifier = Modifier.size(48.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(a.icono, contentDescription = null, modifier = Modifier.size(24.dp)) }
-                }
-                if (consultando) CircularProgressIndicator(Modifier.size(48.dp), color = c.secondary, strokeWidth = 3.dp)
-            }
-            Text(a.titulo, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-        }
-    }
-}
-
 /* ---------- Secciones que se abren ---------- */
 
 @Composable
@@ -495,57 +457,6 @@ private fun Seccion(titulo: String, icono: ImageVector, abierta: Boolean, altern
             AnimatedVisibility(abierta, enter = if (sinAnimaciones()) fadeIn(tween(0)) else expandVertically() + fadeIn(),
                 exit = if (sinAnimaciones()) fadeOut(tween(0)) else shrinkVertically() + fadeOut()) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { contenido() }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MisPlanes(ultimas: Map<String, ConsultaGuardada>, enCurso: TipoConsulta?, consultar: (TipoConsulta) -> Unit) {
-    val planes = listOf(
-        Triple("Datos", Iconos.Datos, TipoConsulta.DATOS), Triple("Minutos", Iconos.Llamar, TipoConsulta.VOZ),
-        Triple("SMS", Iconos.Info, TipoConsulta.SMS), Triple("Plan Amigo", Iconos.Bono, TipoConsulta.AMIGOS),
-    )
-    val ahora = System.currentTimeMillis()
-    // Con letra grande, una columna: así «Consultar» no se parte.
-    val porFila = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f) 1 else 2
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        planes.chunked(porFila).forEach { fila ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                fila.forEach { (titulo, icono, tipo) ->
-                    val consulta = ultimas[tipo.name]
-                    val valor = principalDe(tipo, consulta?.respuesta)
-                    PlanMedidor(titulo, icono, valor?.cantidad?.texto() ?: if (consulta != null) "Ver aviso" else "Consultar",
-                        listOfNotNull(valor?.vence?.let { "vence ${FECHA_CORTA.format(it)}" }, consulta?.let { antiguedad(it.fechaMs, ahora) }).joinToString(" · "),
-                        tieneValor = valor != null, consultando = enCurso == tipo, ocupado = enCurso != null, modifier = Modifier.weight(1f)) { consultar(tipo) }
-                }
-            }
-        }
-        Text("Tocar un plan pregunta a ETECSA y lo pone al día.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** Plan con un aro que se llena al tener dato y da vueltas mientras se consulta. */
-@Composable
-private fun PlanMedidor(titulo: String, icono: ImageVector, valor: String, detalle: String, tieneValor: Boolean,
-    consultando: Boolean, ocupado: Boolean, modifier: Modifier, alPulsar: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val lleno by animateFloatAsState(if (tieneValor) 1f else 0f, if (sinAnimaciones()) tween(0) else tween(700), label = "aro")
-    val toque = remember { MutableInteractionSource() }
-    Surface(onClick = alPulsar, enabled = !ocupado, color = c.surfaceContainerHigh, shape = RoundedCornerShape(20.dp), interactionSource = toque,
-        modifier = modifier.heightIn(min = 96.dp).rebote(toque)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                if (consultando) CircularProgressIndicator(Modifier.size(44.dp), color = c.secondary, strokeWidth = 3.dp)
-                else CircularProgressIndicator(progress = { lleno }, modifier = Modifier.size(44.dp), color = c.secondary,
-                    trackColor = c.surfaceContainerHighest, strokeWidth = 3.dp)
-                Icon(icono, contentDescription = null, modifier = Modifier.size(20.dp), tint = c.primary)
-            }
-            Column(Modifier.padding(start = 10.dp).semantics(mergeDescendants = true) {}) {
-                Text(titulo, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-                Text(valor, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.SemiBold)
-                if (detalle.isNotEmpty()) Text(detalle, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
         }
     }
@@ -628,6 +539,11 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
         }
         OutlinedTextField(monto, { monto = it.filter(Char::isDigit).take(6) }, label = { Text("Monto en CUP") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("25", "50", "100", "200").forEach { m ->
+                FilterChip(selected = monto == m, onClick = { monto = m }, label = { Text("$m CUP") }, modifier = Modifier.heightIn(min = 48.dp))
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(guardarFrecuente, role = Role.Checkbox) { guardarFrecuente = it }) {
             Checkbox(guardarFrecuente, onCheckedChange = null)

@@ -57,6 +57,11 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             }
         }
 
+        // Lo que antes estaba en «Móvil».
+        Historial()
+        TuRed()
+        MensajesEtecsa()
+
         Bloque("Permisos", Iconos.Candado) {
             EstadoPermisos()
         }

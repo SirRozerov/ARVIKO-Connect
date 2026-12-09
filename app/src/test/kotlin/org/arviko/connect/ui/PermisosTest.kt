@@ -51,7 +51,7 @@ class PermisosTest {
         File(dir, "7-permisos-oscuro.png").outputStream().use { regla.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         regla.onNodeWithText("Ahora no").performScrollTo().performClick()
         regla.waitForIdle()
-        regla.onNodeWithText("Toca y ARVIKO", substring = true).assertExists()
+        regla.onNodeWithText("Toca un dato y ARVIKO", substring = true).assertExists()
         assertTrue(PrimerArranque.hecho(RuntimeEnvironment.getApplication()))
     }
 

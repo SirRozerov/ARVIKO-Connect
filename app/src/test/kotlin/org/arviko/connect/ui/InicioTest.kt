@@ -161,7 +161,7 @@ class InicioTest {
     @Test fun transferenciaPideResumenAntes() {
         preparar()
         regla.mainClock.autoAdvance = true
-        regla.onNodeWithText("Transferir").performClick()
+        regla.onNodeWithText("Transferir y recargar").performClick()
         regla.waitForIdle()
         regla.mainClock.autoAdvance = false
         regla.onNodeWithText("Número Cubacel").performScrollTo().performTextInput("+53 5123 4523")

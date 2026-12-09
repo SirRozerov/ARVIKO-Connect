@@ -36,19 +36,25 @@ class CapturasTest {
         }
     }
 
-    @Test @Config(qualifiers = "+h1750dp") fun inicioOscuro() = capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Toca y ARVIKO")
-    @Test @Config(qualifiers = "+h1750dp") fun inicioClaro() = capturar("1-inicio", Pestana.INICIO, ModoTema.CLARO, "Toca y ARVIKO")
-    @Test @Config(qualifiers = "+h1900dp") fun movilOscuro() = capturar("4-movil", Pestana.MOVIL, ModoTema.OSCURO, "Saldo principal")
-    @Test @Config(qualifiers = "+h1900dp") fun movilClaro() = capturar("4-movil", Pestana.MOVIL, ModoTema.CLARO, "Saldo principal")
+    @Test @Config(qualifiers = "+h1750dp") fun inicioOscuro() = capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Toca un dato y ARVIKO")
+    @Test @Config(qualifiers = "+h1750dp") fun inicioClaro() = capturar("1-inicio", Pestana.INICIO, ModoTema.CLARO, "Toca un dato y ARVIKO")
     @Test @Config(qualifiers = "+h1500dp") fun nautaOscuro() = capturar("5-nauta", Pestana.NAUTA, ModoTema.OSCURO, "Añade tu cuenta Nauta")
     @Test @Config(qualifiers = "+h1500dp") fun nautaClaro() = capturar("5-nauta", Pestana.NAUTA, ModoTema.CLARO, "Añade tu cuenta Nauta")
     @Test @Config(qualifiers = "+h6000dp") fun comprarOscuro() = capturar("2-comprar", Pestana.COMPRAR, ModoTema.OSCURO, "Revisado el 09-12-2026")
     @Test @Config(qualifiers = "+h6000dp") fun comprarClaro() = capturar("2-comprar", Pestana.COMPRAR, ModoTema.CLARO, "Revisado el 09-12-2026")
-    @Test @Config(qualifiers = "+h2150dp") fun ajustesOscuro() = capturar("3-ajustes", Pestana.MAS, ModoTema.OSCURO, "no es una app oficial de ETECSA")
-    @Test @Config(qualifiers = "+h2150dp") fun ajustesClaro() = capturar("3-ajustes", Pestana.MAS, ModoTema.CLARO, "no es una app oficial de ETECSA")
+    @Test @Config(qualifiers = "+h3600dp") fun ajustesOscuro() = capturar("3-ajustes", Pestana.MAS, ModoTema.OSCURO, "no es una app oficial de ETECSA")
+    @Test @Config(qualifiers = "+h3600dp") fun ajustesClaro() = capturar("3-ajustes", Pestana.MAS, ModoTema.CLARO, "no es una app oficial de ETECSA")
     // Letra grande con la letra de Android al 130 %: nada debe cortarse.
     @Test @Config(qualifiers = "+h2600dp", fontScale = 1.3f) fun inicioLetraGrande() =
-        capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Toca y ARVIKO", letraGrande = true)
+        capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Toca un dato y ARVIKO", letraGrande = true)
     @Test @Config(qualifiers = "+h8000dp", fontScale = 1.3f) fun comprarLetraGrande() =
         capturar("2-comprar", Pestana.COMPRAR, ModoTema.CLARO, "Revisado el", letraGrande = true)
+    @Test @Config(qualifiers = "+h3600dp") fun ajustesNegroPuro() {
+        regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true, negroPuro = true)) }
+        regla.waitForIdle()
+        val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
+        File(dir, "3-ajustes-negro-puro.png").outputStream().use {
+            regla.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
 }

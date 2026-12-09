@@ -90,7 +90,7 @@ class HistorialTest {
         }
         RepositorioConsultas.ponerParaPruebas(RepositorioConsultas(base.consultas(), { _, _ -> RespuestaUssd.Correcta("") },
             comprasDao = base.compras()))
-        regla.setContent { ConnectApp(Pestana.MOVIL, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Compra: Combinado 6 GB").fetchSemanticsNodes().isNotEmpty() }
         regla.onNodeWithText("Compras 360 CUP").assertExists()
         regla.onNodeWithText("+360 CUP").assertExists()

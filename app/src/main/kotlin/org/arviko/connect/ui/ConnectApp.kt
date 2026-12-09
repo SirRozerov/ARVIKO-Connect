@@ -51,7 +51,6 @@ import org.arviko.connect.core.designsystem.Mascota
 
 enum class Pestana(val titulo: String, val icono: ImageVector) {
     INICIO("Inicio", Iconos.Inicio),
-    MOVIL("Móvil", Iconos.Movil),
     COMPRAR("Comprar", Iconos.Comprar),
     NAUTA("Nauta", Iconos.Wifi),
     MAS("Más", Iconos.Mas),
@@ -88,7 +87,6 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
                 Pestana.INICIO -> PantallaInicio({ pestana = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.COMPRAR -> PantallaComprar(interior, margen)
                 Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it; AparienciaGuardada.guardar(contexto, it) }, margen.verticalScroll(rememberScrollState()).padding(interior))
-                Pestana.MOVIL -> PantallaMovil(margen.verticalScroll(rememberScrollState()).padding(interior)) { pestana = it }
                 Pestana.NAUTA -> PantallaNauta(margen.verticalScroll(rememberScrollState()).padding(interior))
             } }
         }
