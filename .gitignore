@@ -12,3 +12,4 @@ keystore.properties
 connect-firma.*
 # Capturas de prueba de las pantallas (se generan, no se guardan)
 capturas/
+capturas-mejoras/

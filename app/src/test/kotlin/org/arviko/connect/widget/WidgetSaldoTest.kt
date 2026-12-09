@@ -68,6 +68,30 @@ class WidgetSaldoTest {
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         File(dir, "widget.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+
+    /** El widget pequeño tal como sale (capturas-mejoras/5-widget-mini.png). Datos inventados. */
+    @Test fun capturaMini() {
+        val c = RuntimeEnvironment.getApplication()
+        val rv = RemoteViews(c.packageName, R.layout.widget_mini).apply {
+            setTextViewText(R.id.mini_saldo, "250 CUP"); setTextViewText(R.id.mini_linea, "Datos: 1,9 GB · vence 24 dic")
+        }
+        val v = rv.apply(c, FrameLayout(c))
+        val densidad = c.resources.displayMetrics.density
+        val ancho = (160 * densidad).toInt(); val alto = (64 * densidad).toInt()
+        v.measure(View.MeasureSpec.makeMeasureSpec(ancho, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(alto, View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, ancho, alto)
+        val bmp = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).apply { drawColor(0xFF3A3F5C.toInt()); v.draw(this) }
+        val dir = File(System.getProperty("capturas.dir")?.let { "$it/../capturas-mejoras" } ?: "build/capturas-mejoras").apply { mkdirs() }
+        File(dir, "5-widget-mini.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun elPequenoEnsenaDatosOLaRecarga() {
+        val sinDatos = WidgetSaldo.datos("Saldo: 250.00 CUP.", null, EstadoRecarga.Disponible(estimado = false), null, ZoneId.of("America/Havana"))
+        assertEquals("Ya puedes recargar", WidgetSaldo.lineaMini(sinDatos))
+        val conDatos = sinDatos.copy(datos = "Datos: 2 GB")
+        assertEquals("Datos: 2 GB", WidgetSaldo.lineaMini(conDatos))
+    }
 }
 
 class AlertasTest {
@@ -102,10 +126,4 @@ class RedTest {
         assertEquals("Señal: no disponible", org.arviko.connect.ui.textoNivel(null))
     }
 
-    @Test fun elPequenoEnsenaDatosOLaRecarga() {
-        val sinDatos = WidgetSaldo.datos("Saldo: 250.00 CUP.", null, EstadoRecarga.Disponible(estimado = false), null, ZoneId.of("America/Havana"))
-        assertEquals("Ya puedes recargar", WidgetSaldo.lineaMini(sinDatos))
-        val conDatos = sinDatos.copy(datos = "Datos: 2 GB")
-        assertEquals("Datos: 2 GB", WidgetSaldo.lineaMini(conDatos))
-    }
 }
