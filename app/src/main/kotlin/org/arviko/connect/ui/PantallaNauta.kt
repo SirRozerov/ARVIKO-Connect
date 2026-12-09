@@ -271,7 +271,7 @@ private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Mod
         Row(horizontalArrangement = Arrangement.spacedBy(e.s)) {
             TipoCuenta.entries.forEach { t ->
                 FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text(if (t == TipoCuenta.WIFI) "Wi-Fi" else "Hogar") },
-                    modifier = Modifier.heightIn(min = 40.dp))
+                    modifier = Modifier.heightIn(min = 48.dp))
             }
         }
         Text("La contraseña se cifra con la llave segura de Android y no sale de este teléfono.",
@@ -322,7 +322,7 @@ private fun NautaHogar(hogar: MiNautaHogar?, repo: RepositorioNauta?) {
             Text("Tu plan", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = e.s))
             planes.forEach { p ->
                 FilterChip(selected = elegido == p.id, onClick = { elegido = p.id },
-                    label = { Text("${p.nombre} · ${precioTexto(p.precio)} CUP") }, modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp))
+                    label = { Text("${p.nombre} · ${precioTexto(p.precio)} CUP") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
             }
             OutlinedTextField(dia, { dia = it.filter(Char::isDigit).take(2) }, label = { Text("Día del mes en que pagas (1 a 31)") },
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())

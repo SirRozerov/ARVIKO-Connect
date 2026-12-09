@@ -139,13 +139,13 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(e.s)) {
             item { Column {
                 Encabezado("Comprar planes", subtitulo = "Revisado el ${fechaCorta(catalogo.revisado)}")
-                Text("Elige un plan y pulsa «Contratar»: ARVIKO te lleva al menú oficial y ETECSA te pide confirmar. ARVIKO nunca compra por ti.",
+                Text("Elige un plan y pulsa «Contratar». ETECSA te preguntará «Marque 1 para confirmar»: solo se compra si confirmas tú.",
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 if (t != null) Column(Modifier.padding(top = e.s)) { ElegirSim(t) }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
                     FiltroPlan.entries.forEach { f ->
                         FilterChip(selected = f == filtro, onClick = { filtro = f }, label = { Text(f.titulo) },
-                            modifier = Modifier.heightIn(min = 40.dp))
+                            modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
             } }
@@ -288,7 +288,8 @@ private fun TarjetaPlan(plan: Plan, elegida: Boolean, alElegir: () -> Unit, modi
                     Text(plan.moneda.name, style = MaterialTheme.typography.labelMedium, color = c.secondary, fontWeight = FontWeight.Bold)
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Envuelve en varias líneas: con letra grande no se esconde nada a la derecha.
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 plan.contenido.resumen().forEach { Etiqueta(it, c.primaryContainer, c.onPrimaryContainer) }
                 Etiqueta(plan.vigenciaDias?.let { if (it == 1) "1 día" else "$it días" } ?: "Vigencia: consulta ETECSA",
                     c.surfaceContainerHighest, c.onSurfaceVariant)

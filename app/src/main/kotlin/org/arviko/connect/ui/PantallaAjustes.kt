@@ -219,7 +219,7 @@ private fun AlertasDeSaldo() {
     if (saldo) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         org.arviko.connect.datos.Alertas.UMBRALES.forEach { u ->
             androidx.compose.material3.FilterChip(selected = umbral == u, onClick = { umbral = u; org.arviko.connect.datos.Alertas.ponerUmbral(c, u) },
-                label = { Text("$u CUP") }, modifier = Modifier.heightIn(min = 40.dp))
+                label = { Text("$u CUP") }, modifier = Modifier.heightIn(min = 48.dp))
         }
     }
     Interruptor("Paquetes por vencer", "Te aviso ${org.arviko.connect.datos.Alertas.DIAS_ANTES} días antes de que venzan tus datos, bono, minutos o SMS.", paquetes) {

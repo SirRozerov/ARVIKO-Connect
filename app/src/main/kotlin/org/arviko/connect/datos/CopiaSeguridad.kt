@@ -115,7 +115,7 @@ object CopiaSeguridad {
     /** Borra todo lo de ARVIKO en este teléfono (no toca nada de ETECSA). */
     fun borrarTodo(c: Context) {
         BaseConnect.de(c).clearAllTables()
-        listOf("avisos", "favoritos", "sesion_nauta", "sesion_nauta_directa").forEach {
+        listOf("avisos", "favoritos", "sesion_nauta", "sesion_nauta_directa", "apariencia").forEach {
             c.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply()
         }
         runCatching { androidx.core.content.pm.ShortcutManagerCompat.removeAllDynamicShortcuts(c) }

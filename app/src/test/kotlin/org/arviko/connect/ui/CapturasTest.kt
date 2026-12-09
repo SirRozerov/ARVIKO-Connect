@@ -26,12 +26,12 @@ import java.io.File
 class CapturasTest {
     @get:Rule val regla = createComposeRule()
 
-    private fun capturar(nombre: String, pestana: Pestana, modo: ModoTema, textoEsperado: String) {
-        regla.setContent { ConnectApp(pestana, AjustesApariencia(modo = modo, reducirAnimaciones = true)) }
+    private fun capturar(nombre: String, pestana: Pestana, modo: ModoTema, textoEsperado: String, letraGrande: Boolean = false) {
+        regla.setContent { ConnectApp(pestana, AjustesApariencia(modo = modo, reducirAnimaciones = true, letraGrande = letraGrande)) }
         regla.waitForIdle()
         regla.onNodeWithText(textoEsperado, substring = true).assertExists()
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
-        File(dir, "$nombre-${modo.name.lowercase()}.png").outputStream().use {
+        File(dir, "$nombre-${modo.name.lowercase()}${if (letraGrande) "-letra-grande" else ""}.png").outputStream().use {
             regla.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
@@ -46,4 +46,9 @@ class CapturasTest {
     @Test @Config(qualifiers = "+h6000dp") fun comprarClaro() = capturar("2-comprar", Pestana.COMPRAR, ModoTema.CLARO, "Revisado el 09-12-2026")
     @Test @Config(qualifiers = "+h2150dp") fun ajustesOscuro() = capturar("3-ajustes", Pestana.MAS, ModoTema.OSCURO, "no es una app oficial de ETECSA")
     @Test @Config(qualifiers = "+h2150dp") fun ajustesClaro() = capturar("3-ajustes", Pestana.MAS, ModoTema.CLARO, "no es una app oficial de ETECSA")
+    // Letra grande con la letra de Android al 130 %: nada debe cortarse.
+    @Test @Config(qualifiers = "+h2600dp", fontScale = 1.3f) fun inicioLetraGrande() =
+        capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Toca y ARVIKO", letraGrande = true)
+    @Test @Config(qualifiers = "+h8000dp", fontScale = 1.3f) fun comprarLetraGrande() =
+        capturar("2-comprar", Pestana.COMPRAR, ModoTema.CLARO, "Revisado el", letraGrande = true)
 }

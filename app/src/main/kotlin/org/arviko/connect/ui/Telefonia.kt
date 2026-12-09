@@ -226,10 +226,10 @@ fun ElegirSim(t: Telefonia) {
         t.sims.forEach { s ->
             FilterChip(selected = s.subId == t.sim?.subId, onClick = { t.elegir(s) },
                 label = { Text(if (t.sims.size > 1) "SIM ${s.ranura} · ${s.nombre}" else s.nombre) },
-                modifier = Modifier.heightIn(min = 40.dp))
+                modifier = Modifier.heightIn(min = 48.dp))
         }
         if (t.hayVariasRanuras && !t.puedeListarSims) {
-            TextButton(onClick = { permiso.launch(Manifest.permission.READ_PHONE_STATE) }, modifier = Modifier.heightIn(min = 40.dp)) {
+            TextButton(onClick = { permiso.launch(Manifest.permission.READ_PHONE_STATE) }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Ver mis dos SIM")
             }
         }

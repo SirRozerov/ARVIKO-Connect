@@ -127,7 +127,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         Encabezado("Tu línea", subtitulo = "Toca y ARVIKO pregunta a ETECSA por ti")
-        if (t != null && t.sims.size > 1) ElegirSim(t)
+        if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
         PanelLinea(ultimas, recargas, t?.enCurso, t?.mascota, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, Modifier.aparecer(0))
@@ -489,8 +489,10 @@ private fun MisPlanes(ultimas: Map<String, ConsultaGuardada>, enCurso: TipoConsu
         Triple("SMS", Iconos.Info, TipoConsulta.SMS), Triple("Plan Amigo", Iconos.Bono, TipoConsulta.AMIGOS),
     )
     val ahora = System.currentTimeMillis()
+    // Con letra grande, una columna: así «Consultar» no se parte.
+    val porFila = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f) 1 else 2
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        planes.chunked(2).forEach { fila ->
+        planes.chunked(porFila).forEach { fila ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 fila.forEach { (titulo, icono, tipo) ->
                     val consulta = ultimas[tipo.name]
@@ -592,7 +594,7 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
                 verticalAlignment = Alignment.CenterVertically) {
                 frecuentes.forEach { d ->
                     FilterChip(selected = numeroCubacel(numero) == d.numero, onClick = { numero = d.numero; alias = d.alias },
-                        label = { Text(d.alias.ifBlank { numeroOculto(d.numero) }) }, modifier = Modifier.heightIn(min = 40.dp))
+                        label = { Text(d.alias.ifBlank { numeroOculto(d.numero) }) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
                 TextButton(onClick = { gestionando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
             }

@@ -65,6 +65,7 @@ enum class Pestana(val titulo: String, val icono: ImageVector) {
 @Composable
 fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: AjustesApariencia = AjustesApariencia(), primerArranque: Boolean = false) {
     var pestana by rememberSaveable { mutableStateOf(pestanaInicial) }
+    val contexto = androidx.compose.ui.platform.LocalContext.current
     var apariencia by rememberSaveable(stateSaver = GuardadoApariencia) { mutableStateOf(aparienciaInicial) }
     var verPermisos by rememberSaveable { mutableStateOf(primerArranque) }
     // Un atajo del icono lleva a Inicio, que lo atiende.
@@ -86,12 +87,25 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
             }) { actual -> when (actual) {
                 Pestana.INICIO -> PantallaInicio({ pestana = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.COMPRAR -> PantallaComprar(interior, margen)
-                Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
+                Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it; AparienciaGuardada.guardar(contexto, it) }, margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.MOVIL -> PantallaMovil(margen.verticalScroll(rememberScrollState()).padding(interior)) { pestana = it }
                 Pestana.NAUTA -> PantallaNauta(margen.verticalScroll(rememberScrollState()).padding(interior))
             } }
         }
     } }
+}
+
+/** Tema, letra grande y animaciones se recuerdan al cerrar la app. */
+object AparienciaGuardada {
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("apariencia", android.content.Context.MODE_PRIVATE)
+    fun leer(c: android.content.Context): AjustesApariencia = prefs(c).let { p ->
+        AjustesApariencia(
+            runCatching { org.arviko.connect.core.designsystem.ModoTema.valueOf(p.getString("modo", null)!!) }
+                .getOrDefault(org.arviko.connect.core.designsystem.ModoTema.SISTEMA),
+            p.getBoolean("reducir", false), p.getBoolean("letra", false))
+    }
+    fun guardar(c: android.content.Context, a: AjustesApariencia) =
+        prefs(c).edit().putString("modo", a.modo.name).putBoolean("reducir", a.reducirAnimaciones).putBoolean("letra", a.letraGrande).apply()
 }
 
 private val GuardadoApariencia = androidx.compose.runtime.saveable.Saver<AjustesApariencia, List<Any>>(
