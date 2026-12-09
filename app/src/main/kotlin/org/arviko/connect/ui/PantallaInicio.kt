@@ -504,7 +504,8 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
     var monto by rememberSaveable { mutableStateOf("") }
     // PIN: solo en memoria (remember, NO rememberSaveable: no va al estado guardado de Android).
     var pin by remember { mutableStateOf("") }
-    var codigo by rememberSaveable { mutableStateOf("") }
+    // Código de la tarjeta: como el PIN, solo en memoria.
+    var codigo by remember { mutableStateOf("") }
     var resumen by rememberSaveable { mutableStateOf<String?>(null) }
     var anotando by rememberSaveable { mutableStateOf(false) }
     var alias by rememberSaveable { mutableStateOf("") }
@@ -604,16 +605,15 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
         "recargar" -> HojaResumen(
             titulo = "Revisa la recarga",
             lineas = listOf("Código terminado en ${codigo.takeLast(4)}", "En $simTexto"),
-            nota = "Se abrirá el menú oficial de recargas de ETECSA con el código copiado: pégalo cuando te lo pida. ARVIKO no guarda el código.",
-            confirmar = "Recargar",
+            nota = "ARVIKO envía el código a ETECSA y te enseña la respuesta. El código no se guarda." +
+                if (!TRANSFERENCIA_VERIFICADA) " Es una función nueva: si ETECSA contesta algo raro, cuéntanoslo." else "",
+            confirmar = "Recargar ahora",
             alCerrar = { resumen = null },
         ) {
-            // Marcado como sensible: Android no lo enseña en la vista previa del portapapeles.
-            val clip = ClipData.newPlainText("Código de recarga", codigo).apply {
-                description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+            val clave = codigo.toCharArray(); codigo = ""; resumen = null
+            if (telefonia == null || !telefonia.recargar(clave)) {
+                android.widget.Toast.makeText(contexto, "Espera un poco antes de volver a intentarlo.", android.widget.Toast.LENGTH_LONG).show()
             }
-            contexto.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
-            codigo = ""; resumen = null; abrirMenuRecarga()
         }
     }
     if (anotando) DialogoAnotarRecarga({ anotando = false }) { dia, importe -> alAnotar(dia, importe); anotando = false }

@@ -34,3 +34,24 @@ fun interpretarTransferencia(respuesta: String, montoCup: Long, numeroOculto: St
         else -> ResultadoTransferencia(false, "ETECSA respondió", "Lee su respuesta. ARVIKO no vuelve a intentarlo solo.", respuesta)
     }
 }
+
+/** Recarga con tarjeta: *662*CÓDIGO# (plantilla del catálogo). Solo cifras. SIN VERIFICAR en campo. */
+fun codigoRecarga(codigo: CharArray): String? {
+    if (codigo.size !in 10..20 || codigo.any { !it.isDigit() }) return null
+    return "*662*${String(codigo)}#"
+}
+
+fun interpretarRecarga(respuesta: String): ResultadoTransferencia {
+    val sms = ParserSms.leer(respuesta)
+    val t = Normalizer.normalize(respuesta, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
+    return when {
+        listOf("invalid", "incorrect", "no valid", "utilizad", "usad").any { it in t } ->
+            ResultadoTransferencia(false, "ETECSA no aceptó el código", "Revisa las cifras de la tarjeta.", respuesta)
+        "monto de recarga permitido" in t || "puede recargar" in t ->
+            ResultadoTransferencia(false, "Ya llegaste al tope de recarga", "ETECSA dice:", respuesta)
+        sms.tipo == ParserSms.Tipo.RECARGA || "recarga" in t && ("exito" in t || "satisfactori" in t || "ha recibido" in t) ->
+            ResultadoTransferencia(true, sms.importeCentimos?.let { "Recargaste ${cup(it)} CUP" } ?: "Recarga hecha",
+                sms.saldoCentimos?.let { "Tu saldo ahora: ${cup(it)} CUP" }, respuesta)
+        else -> ResultadoTransferencia(false, "ETECSA respondió", "Lee su respuesta. ARVIKO no vuelve a intentarlo solo.", respuesta)
+    }
+}

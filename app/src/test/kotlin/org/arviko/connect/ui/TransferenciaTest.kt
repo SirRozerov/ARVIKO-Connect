@@ -32,4 +32,13 @@ class TransferenciaTest {
         assertTrue(esErrorTemporal("ERROR TEMPORAL. Intente más tarde"))
         assertFalse(esErrorTemporal("Saldo: 8.96 CUP. Linea activa hasta 2027-10-23"))
     }
+
+    @Test fun recarga() {
+        assertEquals("*662*1234567890123456#", codigoRecarga("1234567890123456".toCharArray()))
+        assertNull(codigoRecarga("12345".toCharArray()))
+        assertNull(codigoRecarga("1234567890#23456".toCharArray()))
+        assertEquals("Ya llegaste al tope de recarga", interpretarRecarga("Usted alcanzo el monto de recarga permitido en 30 dias (360 CUP)").titulo)
+        assertEquals("ETECSA no aceptó el código", interpretarRecarga("Tarjeta invalida").titulo)
+        assertFalse(interpretarRecarga("Algo nuevo").exito)
+    }
 }

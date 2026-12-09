@@ -179,10 +179,16 @@ object CargadorCatalogo {
     fun desdeJson(texto: String): Catalogo = json.decodeFromString(Catalogo.serializer(), texto)
 
     /** Catálogo incluido en el módulo (en la app irá en assets). */
-    fun incluido(): Catalogo {
+    /**
+     * El catálogo que viene con la app. Se lee y analiza UNA sola vez (antes, cada pantalla lo volvía a
+     * leer del APK en el hilo principal: era lo que más frenaba al cambiar de pestaña en móviles modestos).
+     */
+    fun incluido(): Catalogo = cache
+
+    private val cache: Catalogo by lazy {
         val texto = checkNotNull(CargadorCatalogo::class.java.getResource("/catalogo.json")) {
             "catalogo.json no está en el classpath"
         }.readText()
-        return desdeJson(texto)
+        desdeJson(texto)
     }
 }

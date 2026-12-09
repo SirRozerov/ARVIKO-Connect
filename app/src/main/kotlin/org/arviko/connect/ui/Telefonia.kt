@@ -176,6 +176,37 @@ class Telefonia internal constructor(
         return true
     }
 
+    /**
+     * Recarga con el código de la tarjeta, enviado por la SIM elegida. El código solo vive en memoria y
+     * se borra; nunca se guarda ni se reintenta. Si ETECSA confirma importe, se apunta la recarga.
+     */
+    fun recargar(codigo: CharArray, ahora: Long = System.currentTimeMillis()): Boolean {
+        val ussd = codigoRecarga(codigo)
+        codigo.fill('0')
+        if (ussd == null || transfiriendo || ahora - ultimaTransferenciaMs < 30_000) return false
+        ultimaTransferenciaMs = ahora
+        transfiriendo = true; mascota = EstadoMascota.CARGANDO
+        val subId = sim?.subId ?: -1
+        alcance.launch {
+            val r = repo.transferir(subId, ussd)
+            transfiriendo = false
+            val res = when (r) {
+                is RespuestaUssd.Correcta -> interpretarRecarga(r.texto)
+                is RespuestaUssd.Fallida -> ResultadoTransferencia(false, "No se pudo enviar", r.motivo, "")
+                RespuestaUssd.SinPermiso -> ResultadoTransferencia(false, "Falta el permiso «Teléfono»",
+                    "Dalo en Ajustes → Permisos para recargar desde ARVIKO.", "")
+            }
+            resultadoTransferencia = res
+            mascota = if (res.exito) EstadoMascota.EXITO else EstadoMascota.ERROR
+            val importe = (r as? RespuestaUssd.Correcta)?.let { org.arviko.connect.core.parser.ParserSms.leer(it.texto).importeCentimos }
+            if (res.exito && importe != null && importe >= 100) {
+                repo.anotarRecarga(subId, java.time.LocalDate.now(), importe / 100); alCambiarDatos()
+            }
+            delay(3500); if (enCurso == null) mascota = null
+        }
+        return true
+    }
+
     /** Momento de la última compra enviada: evita el doble toque (una compra cada 30 s). */
     var ultimaCompraMs by mutableStateOf(0L); private set
 
