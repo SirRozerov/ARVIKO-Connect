@@ -48,13 +48,14 @@ fun leerSmsEtecsa(c: Context, ahora: Long = System.currentTimeMillis()): List<Sm
     runCatching {
         c.contentResolver.query(Telephony.Sms.Inbox.CONTENT_URI, arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
             "${Telephony.Sms.DATE} >= ?", arrayOf(desde.toString()), "${Telephony.Sms.DATE} DESC")?.use { cur ->
-            while (cur.moveToNext() && salida.size < 20) {
+            while (cur.moveToNext() && salida.size < 40) {
                 if (!ParserSms.esDeEtecsa(cur.getString(0))) continue
-                salida += SmsLeido(cur.getLong(2), ParserSms.leer(cur.getString(1).orEmpty().take(500)))
+                val sms = ParserSms.leer(cur.getString(1).orEmpty().take(500))
+                if (sms.mostrar) salida += SmsLeido(cur.getLong(2), sms)
             }
         }
     }
-    return salida
+    return ParserSms.sinRepetidos(salida) { it.sms.texto }.take(20)
 }
 
 @Composable
@@ -93,13 +94,14 @@ fun MensajesEtecsa(modifier: Modifier = Modifier) {
             else -> l.forEachIndexed { i, s ->
                 if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = col.outlineVariant)
                 Column {
-                    Text(listOfNotNull(s.sms.tipo.titulo, s.sms.importeCentimos?.let { "${cup(it)} CUP" }, s.sms.datos)
+                    Text(listOfNotNull(s.sms.tipo.titulo, s.sms.plan, s.sms.importeCentimos?.let { "${cup(it)} CUP" },
+                        s.sms.saldoCentimos?.let { "saldo ${cup(it)} CUP" }, s.sms.fecha?.let { "${it.dayOfMonth}-${it.monthValue}-${it.year}" })
                         .joinToString(" · ") + " — " + formato.format(Date(s.fechaMs)), style = MaterialTheme.typography.titleSmall)
                     Text(s.sms.texto, style = MaterialTheme.typography.bodySmall, color = col.onSurfaceVariant, maxLines = 3)
                 }
             }
         }
-        Text("Lectura en pruebas: si algo sale mal clasificado, el texto original está debajo.",
+        Text("Las promociones de ETECSA no se muestran. Si algo sale mal clasificado, el texto original está debajo.",
             style = MaterialTheme.typography.labelSmall, color = col.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
     }
 }
