@@ -37,8 +37,8 @@ class CapturasTest {
         }
     }
 
-    @Test @Config(qualifiers = "+h1750dp") fun inicioOscuro() = capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "toca un dato y ARVIKO")
-    @Test @Config(qualifiers = "+h1750dp") fun inicioClaro() = capturar("1-inicio", Pestana.INICIO, ModoTema.CLARO, "toca un dato y ARVIKO")
+    @Test @Config(qualifiers = "+h1750dp") fun inicioOscuro() = capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Tu línea hoy")
+    @Test @Config(qualifiers = "+h1750dp") fun inicioClaro() = capturar("1-inicio", Pestana.INICIO, ModoTema.CLARO, "Tu línea hoy")
     @Test @Config(qualifiers = "+h1500dp") fun nautaOscuro() = capturar("5-nauta", Pestana.NAUTA, ModoTema.OSCURO, "Añade tu cuenta Nauta")
     @Test @Config(qualifiers = "+h1500dp") fun nautaClaro() = capturar("5-nauta", Pestana.NAUTA, ModoTema.CLARO, "Añade tu cuenta Nauta")
     @Test @Config(qualifiers = "+h6000dp") fun comprarOscuro() = capturar("2-comprar", Pestana.COMPRAR, ModoTema.OSCURO, "Revisado el 09-12-2026")
@@ -47,7 +47,7 @@ class CapturasTest {
     @Test @Config(qualifiers = "+h3600dp") fun ajustesClaro() = capturar("3-ajustes", Pestana.MAS, ModoTema.CLARO, "no es una app oficial de ETECSA")
     // Letra grande con la letra de Android al 130 %: nada debe cortarse.
     @Test @Config(qualifiers = "+h2600dp", fontScale = 1.3f) fun inicioLetraGrande() =
-        capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "toca un dato y ARVIKO", letraGrande = true)
+        capturar("1-inicio", Pestana.INICIO, ModoTema.OSCURO, "Tu línea hoy", letraGrande = true)
     @Test @Config(qualifiers = "+h8000dp", fontScale = 1.3f) fun comprarLetraGrande() =
         capturar("2-comprar", Pestana.COMPRAR, ModoTema.CLARO, "Revisado el", letraGrande = true)
     @Test @Config(qualifiers = "+h3600dp") fun ajustesNegroPuro() {

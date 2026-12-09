@@ -1,5 +1,10 @@
 package org.arviko.connect.ui
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -77,7 +82,7 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
             bottomBar = { BarraInferior(pestana) { pestana = it } },
         ) { relleno ->
             val e = ConnectTheme.espaciado
-            val margen = Modifier.fillMaxSize().statusBarsPadding()
+            val margen = Modifier.fillMaxSize().halo(apariencia.negroPuro).statusBarsPadding()
             val interior = PaddingValues(start = e.l, end = e.l, top = e.l, bottom = relleno.calculateBottomPadding() + e.l)
             // Cambio de pestaña: fundido corto (nada si las animaciones están quitadas).
             val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
@@ -119,23 +124,45 @@ private val GuardadoApariencia = androidx.compose.runtime.saveable.Saver<Ajustes
 @Composable
 private fun BarraInferior(actual: Pestana, alElegir: (Pestana) -> Unit) {
     val c = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Surface(Modifier.fillMaxWidth().widthIn(max = 520.dp), shape = RoundedCornerShape(50), color = c.surfaceContainerHigh,
-            shadowElevation = 6.dp) {
-            Row(Modifier.padding(6.dp).selectableGroup(), horizontalArrangement = Arrangement.SpaceEvenly) {
+    val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+    // Pastilla flotante translúcida (sin desenfoque: barato en gama baja); la pestaña activa, en degradado azul.
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Surface(Modifier.fillMaxWidth().widthIn(max = 520.dp), shape = RoundedCornerShape(50), color = c.surfaceContainer.copy(alpha = 0.94f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), shadowElevation = 10.dp) {
+            Row(Modifier.padding(6.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Pestana.entries.forEach { p ->
                     val elegida = p == actual
-                    Surface(color = if (elegida) c.primaryContainer else c.surfaceContainerHigh,
-                        contentColor = if (elegida) c.onPrimaryContainer else c.onSurfaceVariant, shape = RoundedCornerShape(50),
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                            .selectable(elegida, role = Role.Tab, onClick = { alElegir(p) })) {
+                    val fondo by androidx.compose.animation.core.animateFloatAsState(if (elegida) 1f else 0f,
+                        if (quieta) androidx.compose.animation.core.snap() else tween(220), label = "pestaña")
+                    Box(Modifier.weight(1f).heightIn(min = 54.dp)
+                        .then(if (fondo > 0f) Modifier.shadow((6 * fondo).dp, RoundedCornerShape(50), ambientColor = org.arviko.connect.core.designsystem.Marca.Azul,
+                            spotColor = org.arviko.connect.core.designsystem.Marca.Azul) else Modifier)
+                        .clip(RoundedCornerShape(50))
+                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(org.arviko.connect.core.designsystem.Marca.Azul,
+                            org.arviko.connect.core.designsystem.Marca.AzulClaro)), alpha = fondo)
+                        .selectable(elegida, role = Role.Tab, onClick = { alElegir(p) }), contentAlignment = Alignment.Center) {
+                        val color = if (elegida) androidx.compose.ui.graphics.Color.White else c.onSurfaceVariant
                         Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(p.icono, contentDescription = null, modifier = Modifier.size(22.dp))
-                            Text(p.titulo, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            Icon(p.icono, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                            Text(p.titulo, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1,
+                                fontWeight = if (elegida) androidx.compose.ui.text.font.FontWeight.Bold else null)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** Halo azul suave arriba a la izquierda (estilo ARVIKO); sin halo en negro puro. Solo dibuja: no recompone. */
+@Composable
+private fun Modifier.halo(negroPuro: Boolean): Modifier {
+    val c = MaterialTheme.colorScheme
+    if (negroPuro) return this
+    val oscuro = c.background.luminance() < 0.2f
+    val tono = org.arviko.connect.core.designsystem.Marca.Azul.copy(alpha = if (oscuro) 0.35f else 0.12f)
+    return drawBehind {
+        drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(tono, androidx.compose.ui.graphics.Color.Transparent),
+            center = androidx.compose.ui.geometry.Offset(size.width * 0.05f, 0f), radius = size.width * 0.95f))
     }
 }

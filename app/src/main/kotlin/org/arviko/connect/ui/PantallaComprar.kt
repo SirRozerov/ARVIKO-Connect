@@ -1,5 +1,7 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.luminance
 import org.arviko.connect.core.designsystem.Marca
 import androidx.compose.foundation.selection.selectableGroup
@@ -149,7 +151,11 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
                 if (t != null) Column(Modifier.padding(top = e.s)) { ElegirSim(t) }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
                     FiltroPlan.entries.forEach { f ->
-                        FilterChip(selected = f == filtro, onClick = { filtro = f }, label = { Text(f.titulo) },
+                        // Filtro activo en crema con texto marino (estilo ARVIKO).
+                        FilterChip(selected = f == filtro, onClick = { filtro = f }, label = { Text(f.titulo, fontWeight = if (f == filtro) FontWeight.Bold else null) },
+                            shape = RoundedCornerShape(50),
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CREMA, selectedLabelColor = MARINO, containerColor = c.surfaceContainer),
                             modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
@@ -280,12 +286,13 @@ private fun TarjetaGrupo(titulo: String, planes: List<Plan>, elegido: String?, e
     val c = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
     val plan = planes.firstOrNull { it.id == elegido }
-    Surface(shape = RoundedCornerShape(28.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(28.dp), color = c.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(e.l)) {
             // Cada tipo con su color e icono, para reconocerlo de un vistazo.
             val (icono, tono) = estiloCategoria(planes.firstOrNull()?.categoria)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = e.s)) {
-                IconoEnCaja(icono, tono.copy(alpha = 0.22f), tono, 40.dp)
+                CajaIcono(icono, tono, 40.dp)
                 Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }.padding(start = 12.dp))
             }
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -298,11 +305,18 @@ private fun TarjetaGrupo(titulo: String, planes: List<Plan>, elegido: String?, e
             Row(Modifier.fillMaxWidth().padding(top = e.m), verticalAlignment = Alignment.CenterVertically) {
                 if (plan != null) BotonFavorito(Favoritos.dePlan(plan.id), plan.nombre)
                 val toque = remember { MutableInteractionSource() }
-                Button(onClick = { plan?.let(comprar) }, enabled = plan != null, interactionSource = toque,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).rebote(toque).semantics {
+                Button(onClick = { plan?.let(comprar) }, enabled = plan != null, interactionSource = toque, shape = RoundedCornerShape(50),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        contentColor = androidx.compose.ui.graphics.Color.White, disabledContainerColor = c.surfaceContainerHighest),
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).rebote(toque)
+                        .then(if (plan != null) Modifier.shadow(10.dp, RoundedCornerShape(50), ambientColor = Marca.Azul, spotColor = Marca.Azul)
+                            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Marca.Azul, Marca.AzulClaro)), RoundedCornerShape(50))
+                            else Modifier).semantics {
                         contentDescription = plan?.let { "Comprar ${it.nombre} por ${precioTexto(it.precio)} CUP" } ?: "Comprar: elige un paquete primero"
                     }) {
-                    Text(plan?.let { "Comprar · ${precioTexto(it.precio)} CUP" } ?: "Elige un paquete", style = MaterialTheme.typography.titleSmall)
+                    Text(plan?.let { "Comprar · ${precioTexto(it.precio)} CUP" } ?: "Elige un paquete", style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -314,31 +328,24 @@ private fun TarjetaGrupo(titulo: String, planes: List<Plan>, elegido: String?, e
 private fun OpcionPlan(p: Plan, elegida: Boolean, elegir: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
-    val fondo by androidx.compose.animation.animateColorAsState(if (elegida) c.primaryContainer else c.surfaceContainerHigh,
+    val fondo by androidx.compose.animation.animateColorAsState(if (elegida) Marca.AzulClaro.copy(alpha = 0.16f) else c.surfaceContainerHigh,
         if (quieta) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180), label = "opcion")
-    val borde = if (elegida) c.primary else androidx.compose.ui.graphics.Color.Transparent
     val toque = remember { MutableInteractionSource() }
     Surface(shape = RoundedCornerShape(18.dp), color = fondo,
-        border = androidx.compose.foundation.BorderStroke(2.dp, borde),
+        border = androidx.compose.foundation.BorderStroke(if (elegida) 2.dp else 1.dp, if (elegida) Marca.AzulClaro else c.outlineVariant),
         modifier = Modifier.fillMaxWidth().rebote(toque)
             .selectable(elegida, interactionSource = toque, indication = androidx.compose.material3.ripple(),
                 role = androidx.compose.ui.semantics.Role.RadioButton, onClick = elegir)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.RadioButton(elegida, onClick = null)
+            androidx.compose.material3.RadioButton(elegida, onClick = null,
+                colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = Marca.AzulClaro))
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                // Etiqueta de ARVIKO (no de ETECSA) para orientar a quien no sabe cuál elegir.
-                if (p.id in MAS_ELEGIDOS) Surface(color = Marca.Oro.copy(alpha = 0.22f), shape = RoundedCornerShape(50),
-                    modifier = Modifier.padding(bottom = 4.dp)) {
-                    Text("El más elegido", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1,
-                        color = if (c.surface.luminance() < 0.5f) Marca.Oro else c.onSurface,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-                }
                 Text(p.nombre, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 val detalle = (p.contenido.resumen() + listOfNotNull(p.vigenciaDias?.let { if (it == 1) "1 día" else "$it días" })).joinToString(" · ")
                 Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(precioTexto(p.precio), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
+                Text(precioTexto(p.precio), style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.ExtraBold)
                 Text("CUP", style = MaterialTheme.typography.labelSmall, color = c.secondary, fontWeight = FontWeight.Bold)
             }
         }
@@ -434,8 +441,8 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
     }
 }
 
-/** Planes con la etiqueta «El más elegido» (orientación de ARVIKO, no dato de ETECSA). */
-internal val MAS_ELEGIDOS = setOf("comb-360")
+private val CREMA = androidx.compose.ui.graphics.Color(0xFFEAF1FF)
+private val MARINO = androidx.compose.ui.graphics.Color(0xFF020F4F)
 
 @Composable
 private fun estiloCategoria(cat: org.arviko.connect.core.catalog.CategoriaPlan?): Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color> {

@@ -192,4 +192,52 @@ class NautaTest {
             org.junit.Assert.assertEquals("Cerrar sesión", n.actions.single().title.toString())
         } finally { limpiar() }
     }
+
+    /** Datos inventados: una cuenta Nauta (Wi-Fi ETECSA) y una Nauta Hogar en la misma lista. */
+    private fun dosCuentas() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val dao = org.arviko.connect.datos.BaseConnect.de(app).cuentas()
+        kotlinx.coroutines.runBlocking {
+            dao.guardar(org.arviko.connect.datos.CuentaNauta("a", "prueba1@nauta.com.cu", "Móvil", org.arviko.connect.datos.TipoCuenta.WIFI, ByteArray(12), ByteArray(16)))
+            dao.guardar(org.arviko.connect.datos.CuentaNauta("h", "casa.prueba@nauta.com.cu", "Casa", org.arviko.connect.datos.TipoCuenta.HOGAR, ByteArray(12), ByteArray(16)))
+        }
+    }
+
+    private fun selector(modo: org.arviko.connect.core.designsystem.ModoTema, nombre: String) {
+        dosCuentas()
+        regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(modo, reducirAnimaciones = true)) }
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Casa").fetchSemanticsNodes().isNotEmpty() }
+        // Una sola pantalla: sin pestañas «Wi-Fi | Hogar»; el tipo sale en cada cuenta.
+        regla.onNodeWithText("Hogar").assertDoesNotExist()
+        regla.onNodeWithText("Nauta Hogar").assertExists()
+        regla.onNodeWithText("Wi-Fi ETECSA").assertExists()
+        capturar(nombre)
+    }
+
+    @Test fun unSoloSelectorOscuro() = selector(org.arviko.connect.core.designsystem.ModoTema.OSCURO, "nauta-un-solo-selector-oscuro")
+    @Test fun unSoloSelectorClaro() = selector(org.arviko.connect.core.designsystem.ModoTema.CLARO, "nauta-un-solo-selector-claro")
+
+    @Test fun agregarCuentaEligeElTipo() {
+        regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(org.arviko.connect.core.designsystem.ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.onNodeWithText("+ Agregar cuenta").performClick()
+        regla.onNodeWithText("Nauta (Wi-Fi ETECSA)").assertExists()
+        regla.onNodeWithText("Nauta Hogar").performClick()
+        regla.waitForIdle()
+        capturar("agregar-cuenta-tipo-oscuro")
+        regla.onNodeWithText("Cancelar").performClick()
+    }
+
+    @Test fun conectadoHogar() {
+        try {
+            dosCuentas()
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            app.getSharedPreferences("sesion_nauta_directa", android.content.Context.MODE_PRIVATE).edit().clear()
+                .putString("cuenta", "h").putString("alias", "Casa").commit()
+            org.arviko.connect.datos.ContadorSesion.iniciar(app, System.currentTimeMillis() - 754_000)
+            regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(org.arviko.connect.core.designsystem.ModoTema.OSCURO, reducirAnimaciones = true)) }
+            regla.waitUntil(5_000) { regla.onAllNodesWithText("Nauta Hogar").fetchSemanticsNodes().isNotEmpty() }
+            regla.onNodeWithText("casa.prueba@nauta.com.cu").assertExists()
+            capturar("conectado-hogar-oscuro")
+        } finally { limpiar() }
+    }
 }

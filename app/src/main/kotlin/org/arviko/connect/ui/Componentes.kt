@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,12 +46,13 @@ fun Bloque(titulo: String, icono: ImageVector?, modifier: Modifier = Modifier, c
     val quieta = sinAnimaciones()
     Surface(
         modifier.fillMaxWidth().then(if (quieta) Modifier else Modifier.animateContentSize()),
-        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.padding(ConnectTheme.espaciado.l)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(bottom = ConnectTheme.espaciado.s)) {
-                if (icono != null) Icon(icono, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                if (icono != null) CajaIcono(icono, MaterialTheme.colorScheme.primary, 36.dp)
                 Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             }
             contenido()
@@ -75,5 +77,13 @@ fun Etiqueta(texto: String, fondo: Color, color: Color, icono: ImageVector? = nu
 fun IconoEnCaja(icono: ImageVector, fondo: Color, color: Color, tamano: Dp = 44.dp) {
     Surface(color = fondo, contentColor = color, shape = RoundedCornerShape(14.dp), modifier = Modifier.size(tamano)) {
         Box(contentAlignment = Alignment.Center) { Icon(icono, contentDescription = null, modifier = Modifier.size(tamano * 0.5f)) }
+    }
+}
+
+/** Icono en caja tintada (estilo premium ARVIKO): el color al 16 % de fondo y el icono en su color. */
+@Composable
+fun CajaIcono(icono: ImageVector, color: Color, tamano: Dp = 36.dp) {
+    Box(Modifier.size(tamano).background(color.copy(alpha = 0.16f), RoundedCornerShape(tamano * 0.32f)), contentAlignment = Alignment.Center) {
+        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(tamano * 0.55f))
     }
 }

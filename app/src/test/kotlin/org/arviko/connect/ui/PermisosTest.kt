@@ -58,7 +58,7 @@ class PermisosTest {
         regla.onNodeWithText("¡Todo listo!").assertExists()
         regla.onNodeWithText("Ir a Inicio").performScrollTo().performClick()
         regla.waitForIdle()
-        regla.onNodeWithText("toca un dato y ARVIKO", substring = true).assertExists()
+        regla.onNodeWithText("Tu línea hoy").assertExists()
         assertTrue(PrimerArranque.hecho(RuntimeEnvironment.getApplication()))
     }
 

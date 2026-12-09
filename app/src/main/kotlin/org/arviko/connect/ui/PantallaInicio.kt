@@ -1,5 +1,13 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.luminance
+import org.arviko.connect.core.designsystem.Marca
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -143,25 +151,41 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     // Un atajo del icono: se atiende una vez.
     LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
 
+    var hoja by rememberSaveable { mutableStateOf<String?>(null) }
+    var editarFavoritos by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
-        Encabezado(saludo(java.time.LocalTime.now().hour), subtitulo = "Tu línea · toca un dato y ARVIKO pregunta a ETECSA")
+        // Encabezado premium: saludo pequeño y «Tu línea hoy» grande; la SIM en pastilla.
+        Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+            Text(saludo(java.time.LocalTime.now().hour), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tu línea hoy", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        }
         if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
         PanelLinea(ultimas, recargas, t?.compras()?.value.orEmpty(), t?.enCurso, t?.mascota, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
-        TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1))
-        Seccion("Llamadas", Iconos.Llamar, Modifier.aparecer(3)) {
-            Llamadas { codigo -> t?.llamar(codigo) }
+        val fechaRecarga = ultimas[TipoConsulta.PROXIMA_RECARGA.name]
+        AccesosRapidos(
+            recarga = estadoRecarga(fechaRecarga?.respuesta, recargas.map { Recarga(LocalDate.ofEpochDay(it.diaEpoca), it.importeCup) }, LocalDate.now()),
+            estimado = fechaRecarga == null,
+            consultarFecha = { consultar(TipoConsulta.PROXIMA_RECARGA) },
+            abrir = { hoja = it }, irA = irA, editar = { editarFavoritos = true }, modifier = Modifier.aparecer(1))
+        TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, editarFavoritos, { editarFavoritos = it }, Modifier.aparecer(2))
+        TarjetaNauta({ irA(Pestana.NAUTA) }, Modifier.aparecer(3))
+    }
+    // Transferir, recargar y llamar: en hojas compactas, no en formularios largos en Inicio.
+    hoja?.let { cual ->
+        HojaInicio(alCerrar = { hoja = null }) {
+            when (cual) {
+                "llamadas" -> { TituloHoja("Llamadas", Iconos.Llamar); Llamadas { codigo -> t?.llamar(codigo) } }
+                else -> RecargaYTransferencia(
+                    parte = cual,
+                    simTexto = t?.sim?.let { if ((t.sims.size) > 1) "SIM ${it.ranura} · ${it.nombre}" else it.nombre } ?: "tu SIM",
+                    abrirMenuTransferir = { codigos["menu_transferencias"]?.let { t?.marcar(it.codigo) } },
+                    abrirMenuRecarga = { codigos["menu_recarga"]?.let { t?.marcar(it.codigo) } },
+                    alAnotar = { dia, importe -> t?.anotarRecarga(dia, importe) },
+                )
+            }
         }
-        Seccion("Transferir y recargar", Iconos.Transferir, Modifier.aparecer(4)) {
-            RecargaYTransferencia(
-                simTexto = t?.sim?.let { if ((t.sims.size) > 1) "SIM ${it.ranura} · ${it.nombre}" else it.nombre } ?: "tu SIM",
-                abrirMenuTransferir = { codigos["menu_transferencias"]?.let { t?.marcar(it.codigo) } },
-                abrirMenuRecarga = { codigos["menu_recarga"]?.let { t?.marcar(it.codigo) } },
-                alAnotar = { dia, importe -> t?.anotarRecarga(dia, importe) },
-            )
-        }
-        TarjetaNauta({ irA(Pestana.NAUTA) }, Modifier.aparecer(5))
     }
     comprando?.let { DialogoComprarPlan(it) { comprando = null } }
 }
@@ -176,24 +200,20 @@ object AutoActualizar {
 /* ---------- Favoritos ---------- */
 
 @Composable
-private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irAComprar: () -> Unit, modifier: Modifier = Modifier) {
+private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irAComprar: () -> Unit, editar: Boolean,
+    alEditar: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val contexto = androidx.compose.ui.platform.LocalContext.current
     @Suppress("UNUSED_VARIABLE") val v = Favoritos.version
     val lista = Favoritos.lista(contexto)
-    var editar by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
-    if (lista.isEmpty()) {
-        // Sin favoritos no ocupa sitio: solo un enlace discreto.
-        TextButton(onClick = { editar = true }, modifier = modifier.heightIn(min = 48.dp)) {
-            Icon(Iconos.Estrella, null, tint = ConnectTheme.estado.aviso, modifier = Modifier.size(18.dp))
-            Text("Elegir favoritos", modifier = Modifier.padding(start = 8.dp))
-        }
-    } else Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+    // Sin favoritos no ocupa sitio: se eligen con «Editar» de Accesos rápidos.
+    if (lista.isNotEmpty()) Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Iconos.Estrella, null, tint = ConnectTheme.estado.aviso, modifier = Modifier.size(20.dp))
                 Text("Tus favoritos", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                TextButton(onClick = { editar = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (lista.isEmpty()) "Elegir" else "Editar") }
+                TextButton(onClick = { alEditar(true) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
             }
             if (lista.isEmpty()) {
                 Text("Fija tus consultas y planes de siempre: salen aquí y al mantener pulsado el icono de ARVIKO.",
@@ -210,7 +230,7 @@ private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irACom
             }
         }
     }
-    if (editar) AlertDialog(onDismissRequest = { editar = false },
+    if (editar) AlertDialog(onDismissRequest = { alEditar(false) },
         title = { Text("Tus favoritos") },
         text = { Column {
             Text("Consultas", style = MaterialTheme.typography.labelLarge)
@@ -231,8 +251,8 @@ private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irACom
                 }
             }
         } },
-        confirmButton = { TextButton(onClick = { editar = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") } },
-        dismissButton = { TextButton(onClick = { editar = false; irAComprar() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ir a Comprar") } })
+        confirmButton = { TextButton(onClick = { alEditar(false) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") } },
+        dismissButton = { TextButton(onClick = { alEditar(false); irAComprar() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ir a Comprar") } })
 }
 
 private fun idDe(tipo: TipoConsulta) = when (tipo) {
@@ -342,18 +362,42 @@ private fun PanelLinea(
     fun queda(tipo: TipoConsulta, valor: Cantidad?) = fraccionQueda(tipo, valor, compras, apuntadas, planes)
     val brillo by animateColorAsState(if (enCurso != null) c.primary.copy(alpha = 0.28f) else c.primary.copy(alpha = 0.14f), label = "brillo")
 
-    Surface(shape = RoundedCornerShape(30.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.background(Brush.verticalGradient(listOf(brillo, Color.Transparent))).padding(18.dp),
+    // Tarjeta héroe: degradado ARVIKO a 140° con halo cian en la esquina y sombra azul. Texto blanco (AA sobre el azul).
+    Box(modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(30.dp), ambientColor = Marca.Azul, spotColor = Marca.Azul)
+        .clip(RoundedCornerShape(30.dp)).background(HERO).drawBehind {
+            drawCircle(Brush.radialGradient(listOf(CIAN_HALO.copy(alpha = 0.45f), Color.Transparent),
+                center = androidx.compose.ui.geometry.Offset(size.width, 0f), radius = size.width * 0.6f),
+                radius = size.width * 0.6f, center = androidx.compose.ui.geometry.Offset(size.width, 0f))
+        }) {
+        Column(Modifier.background(Brush.verticalGradient(listOf(brillo, Color.Transparent))).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val contexto = androidx.compose.ui.platform.LocalContext.current
             val umbral = remember { org.arviko.connect.datos.Alertas.umbralCup(contexto) }
             val animo = animoSaldo(saldo?.respuesta, umbral)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val vSaldo = principalDe(TipoConsulta.SALDO, saldo?.respuesta)?.cantidad
+            Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text("Tu línea hoy", style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant)
+                    Surface(color = Color.White.copy(alpha = 0.14f), shape = CircleShape) {
+                        Text(saldo?.let { "Actualizado " + antiguedad(it.fechaMs, ahora) } ?: if (enCurso != null) "Preguntando a ETECSA…" else "Sin consultar todavía",
+                            style = MaterialTheme.typography.labelMedium, color = Color.White, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
+                    Text("Saldo principal", style = MaterialTheme.typography.labelLarge, color = BLANCO_70, modifier = Modifier.padding(top = 12.dp))
+                    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.tocable(enCurso == null) { consultar(TipoConsulta.SALDO) }) {
+                        when {
+                            vSaldo is Cantidad.Dinero -> {
+                                CifraAnimada(cantidadTexto(vSaldo.centimos / 100.0), MaterialTheme.typography.displayMedium.copy(
+                                    fontSize = 44.sp, lineHeight = 48.sp, color = Color.White, fontFeatureSettings = CIFRAS), FontWeight.ExtraBold)
+                                Text(" ${vSaldo.moneda}", style = MaterialTheme.typography.titleSmall, color = BLANCO_70, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(bottom = 8.dp))
+                            }
+                            enCurso != null -> Destello(Modifier.width(150.dp).height(44.dp), claro = true)
+                            else -> Text("— CUP", style = MaterialTheme.typography.displayMedium.copy(fontSize = 44.sp, lineHeight = 48.sp),
+                                color = BLANCO_70, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
                     fraseAnimo(animo, umbral)?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
-                            color = if (animo == Animo.PREOCUPADO) ConnectTheme.estado.aviso else ConnectTheme.estado.bien)
+                            color = if (animo == Animo.PREOCUPADO) Marca.Oro else CIAN_HALO)
                     }
                 }
                 // key: al cambiar el ánimo la animación vuelve a empezar (salta de alegría o se preocupa).
@@ -365,49 +409,53 @@ private fun PanelLinea(
                     }, tamano = 64.dp)
                 }
             }
-            Row(verticalAlignment = Alignment.Top) {
-                val vSaldo = principalDe(TipoConsulta.SALDO, saldo?.respuesta)?.cantidad
-                Indicador("Saldo", vSaldo, saldo, ahora,
-                    venceDe(TipoConsulta.SALDO, saldo), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.SALDO) },
-                    queda(TipoConsulta.SALDO, vSaldo), cargando = enCurso != null)
-                Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(84.dp).background(c.outlineVariant))
-                Indicador("Bono", principalDe(TipoConsulta.BONO, bono?.respuesta)?.cantidad, bono, ahora,
-                    venceDe(TipoConsulta.BONO, bono), Modifier.weight(1f).tocable(enCurso == null) { consultar(TipoConsulta.BONO) },
-                    cargando = enCurso != null)
+            // Bono: una línea, tocable.
+            val vBono = principalDe(TipoConsulta.BONO, bono?.respuesta)?.cantidad
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.1f))
+                .tocable(enCurso == null) { consultar(TipoConsulta.BONO) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Iconos.Bono, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Text("Bono", style = MaterialTheme.typography.labelLarge, color = BLANCO_70, modifier = Modifier.padding(start = 8.dp))
+                Spacer(Modifier.weight(1f))
+                Text(vBono?.texto() ?: if (bono != null) "Ver aviso" else "Toca para ver", style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = CIFRAS),
+                    color = Color.White, fontWeight = FontWeight.Bold)
+                venceDe(TipoConsulta.BONO, bono)?.let { Text(" · vence ${FECHA_CORTA.format(it)}", style = MaterialTheme.typography.labelMedium, color = BLANCO_70) }
             }
-            // Lo que queda de los planes (de la última consulta de cada uno).
+            // Datos, Voz y SMS: aros de color en mini tarjetas translúcidas.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Datos" to TipoConsulta.DATOS, "Minutos" to TipoConsulta.VOZ, "SMS" to TipoConsulta.SMS).forEach { (titulo, tipo) ->
+                listOf(Triple("Datos", TipoConsulta.DATOS, CIAN_HALO), Triple("Minutos", TipoConsulta.VOZ, TURQUESA_ARO),
+                    Triple("SMS", TipoConsulta.SMS, Marca.Oro)).forEach { (titulo, tipo, tono) ->
                     val (p, consulta) = recursoDe(tipo, saldo, ultimas[tipo.name])
-                    Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.weight(1f).tocable(enCurso == null, relleno = false) { consultar(tipo) }) {
-                        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp).semantics(mergeDescendants = true) {},
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.09f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
+                        .tocable(enCurso == null, relleno = false) { consultar(tipo) }) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp).semantics(mergeDescendants = true) {},
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(titulo, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)
-                            // Aro de lo que queda frente a lo último comprado; sin referencia, aro neutro.
+                            Text(titulo, style = MaterialTheme.typography.labelMedium, color = BLANCO_70, maxLines = 1)
                             val fr = queda(tipo, p?.cantidad)
                             AroQueda(fr, p != null, icono = when (tipo) { TipoConsulta.DATOS -> Iconos.Datos; TipoConsulta.VOZ -> Iconos.Llamar; else -> Iconos.Mensaje },
-                                modifier = Modifier.padding(vertical = 6.dp))
-                            if (p == null && enCurso != null) Destello(Modifier.width(56.dp).height(20.dp))
-                            else Text(p?.cantidad?.texto() ?: if (consulta != null) "Sin plan" else "—", style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                tono = tono, modifier = Modifier.padding(vertical = 6.dp))
+                            if (p == null && enCurso != null) Destello(Modifier.width(56.dp).height(20.dp), claro = true)
+                            else Text(p?.cantidad?.texto() ?: if (consulta != null) "Sin plan" else "—", style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = CIFRAS),
+                                color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             Text(p?.vence?.let { "vence ${FECHA_CORTA.format(it)}" } ?: consulta?.let { antiguedad(it.fechaMs, ahora) } ?: "Toca para ver",
-                                style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 2,
+                                style = MaterialTheme.typography.labelSmall, color = BLANCO_70, maxLines = 2,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                 }
             }
-            ChipRecarga(recarga, hoy, fecha == null, consultarFecha)
-            // Consultas sueltas: para quien solo quiere ver una cosa sin «Actualizar todo».
+            // Consultas sueltas y «Actualizar todo», integradas en la tarjeta.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Triple("Saldo", Iconos.Saldo) { consultar(TipoConsulta.SALDO) },
                     Triple("Bono", Iconos.Bono) { consultar(TipoConsulta.BONO) },
                     Triple("Recarga", Iconos.Recargar, consultarFecha)).forEach { (texto, icono, accion) ->
-                    androidx.compose.material3.FilledTonalButton(onClick = accion, enabled = enCurso == null,
+                    Button(onClick = accion, enabled = enCurso == null, shape = CircleShape,
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.16f), contentColor = Color.White,
+                            disabledContainerColor = Color.White.copy(alpha = 0.08f), disabledContentColor = Color.White.copy(alpha = 0.5f)),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        androidx.compose.material3.Icon(icono, null, Modifier.size(18.dp))
+                        Icon(icono, null, Modifier.size(18.dp))
                         Text(texto, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
@@ -416,19 +464,124 @@ private fun PanelLinea(
             AnimatedVisibility(enCurso != null, enter = if (quieta) fadeIn(tween(0)) else expandVertically() + fadeIn(),
                 exit = if (quieta) fadeOut(tween(0)) else shrinkVertically() + fadeOut()) {
                 Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Text("Consultando a ETECSA…", style = MaterialTheme.typography.labelLarge, color = c.primary)
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp), color = c.primary, trackColor = c.surfaceContainerHighest)
+                    Text("Consultando a ETECSA…", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp), color = CIAN_HALO, trackColor = Color.White.copy(alpha = 0.2f))
                 }
             }
             val toque = remember { MutableInteractionSource() }
-            OutlinedButton(onClick = actualizar, enabled = enCurso == null, interactionSource = toque,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque)) {
+            Button(onClick = actualizar, enabled = enCurso == null, interactionSource = toque, shape = CircleShape,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MARINO_HERO,
+                    disabledContainerColor = Color.White.copy(alpha = 0.3f), disabledContentColor = MARINO_HERO.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).rebote(toque)) {
                 Icon(Iconos.Reloj, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Actualizar todo", modifier = Modifier.padding(start = 8.dp))
+                Text("Actualizar todo", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
 }
+
+private val MARINO_HERO = Color(0xFF020F4F)
+private val CIAN_HALO = Color(0xFF1BFBFD)
+private val TURQUESA_ARO = Color(0xFF5EF0E6)
+private val BLANCO_70 = Color(0xFFD3DEFF)
+/** Degradado de 140° #0A6CFF → #0743B8 → #020F4F (aprox. con un lineal en diagonal). */
+private val HERO = Brush.linearGradient(listOf(Color(0xFF0A6CFF), Color(0xFF0743B8), MARINO_HERO),
+    start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(900f, 1300f))
+
+/* ---------- Accesos rápidos (rejilla bento) ---------- */
+
+@Composable
+private fun AccesosRapidos(recarga: EstadoRecarga?, estimado: Boolean, consultarFecha: () -> Unit, abrir: (String) -> Unit,
+    irA: (Pestana) -> Unit, editar: () -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Accesos rápidos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).semantics { heading() })
+            TextButton(onClick = editar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
+        }
+        val accesos = listOf(
+            Acceso("Transferir", "Saldo a otro número", Iconos.Transferir, Marca.AzulClaro) { abrir("transferir") },
+            Acceso("Recargar", "Con tarjeta o anotar", Iconos.Recargar, ConnectTheme.estado.bien) { abrir("recargar") },
+            Acceso("Comprar planes", "Datos, voz y SMS", Iconos.Comprar, c.secondary) { irA(Pestana.COMPRAR) },
+            Acceso("Nauta", "Conéctate al Wi-Fi", Iconos.Wifi, CIAN_ACCESO(c)) { irA(Pestana.NAUTA) },
+            Acceso("Llamadas", "*99 y número oculto", Iconos.Llamar, Marca.Oro) { abrir("llamadas") },
+            Acceso("Favoritos", "Tus atajos", Iconos.Estrella, c.tertiary, editar),
+        )
+        accesos.chunked(2).forEach { fila ->
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                fila.forEach { a -> TarjetaAcceso(a, Modifier.weight(1f).fillMaxHeight()) }
+            }
+        }
+        TarjetaRecarga(recarga, estimado, consultarFecha)
+    }
+}
+
+private class Acceso(val titulo: String, val detalle: String, val icono: ImageVector, val tono: Color, val accion: () -> Unit)
+
+@Composable
+private fun CIAN_ACCESO(c: androidx.compose.material3.ColorScheme) = if (c.background.luminance() < 0.2f) CIAN_HALO else Color(0xFF007C86)
+
+@Composable
+private fun TarjetaAcceso(a: Acceso, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val toque = remember { MutableInteractionSource() }
+    Surface(onClick = a.accion, interactionSource = toque, shape = RoundedCornerShape(22.dp), color = c.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = modifier.heightIn(min = 96.dp).rebote(toque)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CajaIcono(a.icono, a.tono, 36.dp)
+            Column {
+                Text(a.titulo, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(a.detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Tarjeta ancha: «Puedes recargar desde el dd-mm · te faltan N días» (o la pregunta, si no se sabe). */
+@Composable
+private fun TarjetaRecarga(estado: EstadoRecarga?, estimado: Boolean, consultar: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val est = ConnectTheme.estado
+    val hoy = LocalDate.now()
+    val (titulo, detalle, tono) = when (estado) {
+        is EstadoRecarga.Bloqueada -> Triple("Puedes recargar desde el ${FECHA_CORTA.format(estado.posteriorA.plusDays(1))}",
+            textosRecarga(estado, hoy).second!!.replaceFirstChar { it.uppercase() } + if (estado.estimado) " (estimado)" else "", est.aviso)
+        is EstadoRecarga.Disponible -> Triple("Ya puedes recargar", if (estado.estimado) "Estimado con tus recargas anotadas" else "Según ETECSA", est.bien)
+        else -> Triple("¿Cuándo puedo recargar?", "Toca para saberlo", c.primary)
+    }
+    val toque = remember { MutableInteractionSource() }
+    Surface(onClick = consultar, interactionSource = toque, shape = RoundedCornerShape(22.dp), color = c.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).rebote(toque)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            CajaIcono(Iconos.Recargar, tono, 40.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(titulo, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Hoja inferior compacta de Inicio. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun HojaInicio(alCerrar: () -> Unit, contenido: @Composable () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = alCerrar,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) { contenido() }
+    }
+}
+
+@Composable
+private fun TituloHoja(titulo: String, icono: ImageVector) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+        CajaIcono(icono, MaterialTheme.colorScheme.primary, 40.dp)
+        Text(titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp).semantics { heading() })
+    }
+}
+
 
 private fun venceDe(tipo: TipoConsulta, c: ConsultaGuardada?): LocalDate? = principalDe(tipo, c?.respuesta)?.vence
 
@@ -586,7 +739,7 @@ private fun FilaLlamada(titulo: String, detalle: String, icono: ImageVector, alP
 /* ---------- Recarga y transferencia ---------- */
 
 @Composable
-private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> Unit, abrirMenuRecarga: () -> Unit,
+private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTransferir: () -> Unit, abrirMenuRecarga: () -> Unit,
     alAnotar: (LocalDate, Long) -> Unit) {
     val c = MaterialTheme.colorScheme
     val telefonia = LocalTelefonia.current
@@ -612,7 +765,8 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
     val cup = monto.toLongOrNull()?.takeIf { it in 1..100_000 }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Transferir saldo", style = MaterialTheme.typography.titleSmall)
+      if (parte == "transferir") {
+        TituloHoja("Transferir saldo", Iconos.Transferir)
         if (frecuentes.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -665,10 +819,13 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
                 android.widget.Toast.makeText(contexto, "Revisa las claves (4 a 8 cifras) o espera a que termine la consulta.", android.widget.Toast.LENGTH_LONG).show()
         }
 
-        // Recarga con tarjeta: su propia tarjeta pequeña.
-        Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Recargar con tarjeta", style = MaterialTheme.typography.titleSmall)
+      } else {
+        // Recarga con tarjeta.
+        TituloHoja("Recargar", Iconos.Recargar)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            run {
+                Text("Con el código de la tarjeta. Solo se usa para esta recarga: no se guarda.", style = MaterialTheme.typography.bodySmall,
+                    color = c.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(codigo, { codigo = it.filter(Char::isDigit).take(20) }, label = { Text("Código") }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -680,6 +837,7 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
                 TextButton(onClick = { anotando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Anotar una recarga que ya hice") }
             }
         }
+      }
     }
 
     telefonia?.resultadoTransferencia?.let { r ->
@@ -835,30 +993,30 @@ internal fun saludo(hora: Int) = when (hora) {
 
 /** Hueco que brilla suave mientras llega la respuesta (quieto con «Reducir animaciones»). */
 @Composable
-internal fun Destello(modifier: Modifier = Modifier) {
+internal fun Destello(modifier: Modifier = Modifier, claro: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val quieta = sinAnimaciones()
     val a = if (quieta) 0.5f else androidx.compose.animation.core.rememberInfiniteTransition(label = "destello").animateFloat(0.25f, 0.6f,
         androidx.compose.animation.core.infiniteRepeatable(tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "a").value
-    Box(modifier.graphicsLayer { alpha = a }.background(c.onSurfaceVariant.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+    Box(modifier.graphicsLayer { alpha = a }.background((if (claro) Color.White else c.onSurfaceVariant).copy(alpha = 0.35f), RoundedCornerShape(8.dp))
         .semantics { contentDescription = "Cargando" })
 }
 
 /** Aro de lo que queda: color de la marca (ámbar si queda poco); gris si no hay con qué comparar. */
 @Composable
-private fun AroQueda(fraccion: Float?, conValor: Boolean, icono: ImageVector, modifier: Modifier = Modifier) {
+private fun AroQueda(fraccion: Float?, conValor: Boolean, icono: ImageVector, tono: Color, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val quieta = sinAnimaciones()
     val f by androidx.compose.animation.core.animateFloatAsState(fraccion ?: if (conValor) 1f else 0f,
         if (quieta) androidx.compose.animation.core.snap() else tween(700), label = "aro")
     val color = when {
-        fraccion == null -> c.outline
-        fraccion < 0.25f -> ConnectTheme.estado.aviso
-        else -> c.secondary
+        fraccion == null -> Color.White.copy(alpha = 0.55f)
+        fraccion < 0.25f -> Marca.Oro
+        else -> tono
     }
     Box(modifier.size(52.dp).semantics { fraccion?.let { stateDescription = "Queda el ${(it * 100).toInt()} %" } }, contentAlignment = Alignment.Center) {
         androidx.compose.material3.CircularProgressIndicator(progress = { f }, modifier = Modifier.fillMaxSize(), color = color,
-            trackColor = c.outlineVariant.copy(alpha = 0.5f), strokeWidth = 5.dp, gapSize = 0.dp)
+            trackColor = Color.White.copy(alpha = 0.16f), strokeWidth = 5.dp, gapSize = 0.dp)
         androidx.compose.material3.Icon(icono, null, tint = color, modifier = Modifier.size(20.dp))
     }
 }

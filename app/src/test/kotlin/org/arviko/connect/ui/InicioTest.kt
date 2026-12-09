@@ -85,7 +85,8 @@ class InicioTest {
         preparar()
         regla.onNodeWithText("¿Cuándo puedo recargar?", substring = true).assertExists()
         // Saldo, Bono, Datos, Minutos y SMS.
-        regla.onAllNodesWithText("Toca para ver").fetchSemanticsNodes().let { check(it.size == 5) { "${it.size}" } }
+        regla.onAllNodesWithText("Toca para ver").fetchSemanticsNodes().let { check(it.size == 4) { "${it.size}" } } // Bono, Datos, Minutos y SMS
+        regla.onNodeWithText("— CUP").assertExists()
         // Ningún código USSD a la vista.
         check(regla.onAllNodesWithText("*222", substring = true).fetchSemanticsNodes().isEmpty())
         guardar("vacio")
@@ -154,7 +155,7 @@ class InicioTest {
         esperarTexto("Podrás recargar después del 27 de diciembre")
         regla.onNodeWithText("Cerrar").performClick()
         repeat(10) { avanzar() }
-        esperarTexto("Recarga después del 27 dic")
+        esperarTexto("Puedes recargar desde el 28 dic")
         regla.onNodeWithText("250,00").assertExists()
         guardar("panel")
     }
@@ -163,6 +164,10 @@ class InicioTest {
         preparar()
         regla.mainClock.autoAdvance = true
         regla.waitForIdle()
+        regla.mainClock.autoAdvance = false
+        regla.onNodeWithText("Saldo a otro número").performScrollTo().performClick()
+        regla.mainClock.autoAdvance = true
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Número Cubacel").fetchSemanticsNodes().isNotEmpty() }
         regla.mainClock.autoAdvance = false
         regla.onNodeWithText("Número Cubacel").performScrollTo().performTextInput("+53 5123 4523")
         regla.onNodeWithText("Monto CUP").performTextInput("100")

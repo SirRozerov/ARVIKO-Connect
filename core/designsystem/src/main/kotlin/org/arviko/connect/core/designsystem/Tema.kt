@@ -76,13 +76,14 @@ private val Oscuro = darkColorScheme(
     secondary = Color(0xFF5EF0E6), onSecondary = Color(0xFF00302C),
     secondaryContainer = Color(0xFF1F4B5E), onSecondaryContainer = Color(0xFFA6FFF2),
     tertiary = Color(0xFFFFD38A), onTertiary = Color(0xFF3A2600),
-    background = Color(0xFF0B1026), onBackground = Color(0xFFF3F1FF),
-    surface = Color(0xFF0B1026), onSurface = Color(0xFFF3F1FF),
-    surfaceVariant = Color(0xFF1F2852), onSurfaceVariant = Color(0xFFA9B1D6),
-    surfaceContainerLowest = Color(0xFF070B1C), surfaceContainerLow = Color(0xFF111839),
-    surfaceContainer = Color(0xFF161D3F), surfaceContainerHigh = Color(0xFF1F2852),
-    surfaceContainerHighest = Color(0xFF283265),
-    outline = Color(0xFF3C4675), outlineVariant = Color(0xFF2A3359),
+    // Premium ARVIKO (9 dic 2026): fondo casi negro azulado, tarjetas #0B1226 con borde fino #18223F.
+    background = Color(0xFF01020B), onBackground = Color(0xFFF3F1FF),
+    surface = Color(0xFF01020B), onSurface = Color(0xFFF3F1FF),
+    surfaceVariant = Color(0xFF18223F), onSurfaceVariant = Color(0xFFA9B4D9),
+    surfaceContainerLowest = Color(0xFF000105), surfaceContainerLow = Color(0xFF070C1B),
+    surfaceContainer = Color(0xFF0B1226), surfaceContainerHigh = Color(0xFF111A33),
+    surfaceContainerHighest = Color(0xFF18223F),
+    outline = Color(0xFF34406B), outlineVariant = Color(0xFF18223F),
     error = Color(0xFFFF8A8A), onError = Color(0xFF3A0000),
     errorContainer = Color(0xFF4A1620), onErrorContainer = Color(0xFFFFDAD6),
 )
@@ -93,13 +94,14 @@ private val Claro = lightColorScheme(
     secondary = Color(0xFF007C86), onSecondary = Color.White,
     secondaryContainer = Color(0xFFDFF7F2), onSecondaryContainer = Color(0xFF0E5E55),
     tertiary = Color(0xFFB06A00), onTertiary = Color.White,
-    background = Color(0xFFFFF7EE), onBackground = Color(0xFF22264A),
-    surface = Color(0xFFFFF7EE), onSurface = Color(0xFF22264A),
-    surfaceVariant = Color(0xFFEEF2FF), onSurfaceVariant = Color(0xFF4C5174),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFFBF6),
-    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEEF2FF),
-    surfaceContainerHighest = Color(0xFFE3E9FB),
-    outline = Color(0xFFC8D0E6), outlineVariant = Color(0xFFE1E6F2),
+    // Claro premium: fondo azul muy pálido, tarjetas blancas con borde fino.
+    background = Color(0xFFF4F7FF), onBackground = Color(0xFF14183A),
+    surface = Color(0xFFF4F7FF), onSurface = Color(0xFF14183A),
+    surfaceVariant = Color(0xFFE8EEFD), onSurfaceVariant = Color(0xFF4A5275),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF9FBFF),
+    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEEF2FD),
+    surfaceContainerHighest = Color(0xFFE2E9FA),
+    outline = Color(0xFFB9C4E0), outlineVariant = Color(0xFFDCE3F4),
     error = Color(0xFFC62828), onError = Color.White,
     errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
 )
@@ -137,7 +139,7 @@ data class Espaciado(
 /** Inter (licencia OFL, docs/licencias/Inter-OFL.txt): fuente variable, un solo archivo con todos los pesos. */
 @OptIn(ExperimentalTextApi::class)
 val Inter = FontFamily(
-    listOf(400 to FontWeight.Normal, 500 to FontWeight.Medium, 600 to FontWeight.SemiBold, 700 to FontWeight.Bold).map { (w, peso) ->
+    listOf(400 to FontWeight.Normal, 500 to FontWeight.Medium, 600 to FontWeight.SemiBold, 700 to FontWeight.Bold, 800 to FontWeight.ExtraBold).map { (w, peso) ->
         Font(R.font.inter, peso, variationSettings = FontVariation.Settings(FontVariation.weight(w)))
     }
 )
@@ -150,8 +152,11 @@ private fun tipografia(): Typography {
     fun TextStyle.inter(peso: FontWeight? = null, espacio: Double? = null) =
         copy(fontFamily = Inter, fontWeight = peso ?: fontWeight, letterSpacing = espacio?.sp ?: letterSpacing)
     return t.copy(
-        displaySmall = t.displaySmall.inter(FontWeight.SemiBold, -0.5),
-        headlineMedium = t.headlineMedium.inter(FontWeight.SemiBold, -0.4),
+        displayLarge = t.displayLarge.inter(FontWeight.ExtraBold, -1.2),
+        displayMedium = t.displayMedium.inter(FontWeight.ExtraBold, -1.0),
+        displaySmall = t.displaySmall.inter(FontWeight.ExtraBold, -0.8),
+        headlineLarge = t.headlineLarge.inter(FontWeight.Bold, -0.6),
+        headlineMedium = t.headlineMedium.inter(FontWeight.Bold, -0.5),
         headlineSmall = t.headlineSmall.inter(FontWeight.SemiBold, -0.3),
         titleLarge = t.titleLarge.inter(FontWeight.SemiBold, -0.2),
         titleMedium = t.titleMedium.inter(FontWeight.Medium),

@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import org.arviko.connect.core.designsystem.Marca
 import androidx.compose.animation.core.animateFloat
@@ -92,7 +93,6 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-private enum class SubNauta(val titulo: String) { WIFI("Wi-Fi"), HOGAR("Hogar") }
 
 /** Cuenta que se está editando (null = cerrada; id null = nueva). */
 private data class Edicion(val id: String?, val usuario: String, val alias: String, val tipo: TipoCuenta)
@@ -109,7 +109,6 @@ fun PantallaNauta(modifier: Modifier = Modifier) {
     val repo = remember { if (vista) null else RepositorioNauta.de(contexto) }
     val cuentas by remember { repo?.cuentas ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val hogar by remember { repo?.hogar ?: flowOf(null) }.collectAsState(null)
-    var sub by rememberSaveable { mutableStateOf(SubNauta.WIFI) }
     var edicion by remember { mutableStateOf<Edicion?>(null) }
     val e = ConnectTheme.espaciado
 
@@ -119,20 +118,24 @@ fun PantallaNauta(modifier: Modifier = Modifier) {
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
-        Encabezado("Nauta", subtitulo = "Wi-Fi y Nauta Hogar")
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SubNauta.entries.forEachIndexed { i, s ->
-                SegmentedButton(selected = sub == s, onClick = { sub = s }, shape = SegmentedButtonDefaults.itemShape(i, SubNauta.entries.size)) {
-                    Text(s.titulo)
-                }
-            }
-        }
-        when (sub) {
-            SubNauta.WIFI -> NautaWifi(cuentas, repo, { edicion = it })
-            SubNauta.HOGAR -> NautaHogar(hogar, repo)
-        }
+        // Una sola pantalla: las cuentas Nauta (Wi-Fi ETECSA) y Nauta Hogar entran por el mismo portal oficial.
+        Encabezado("Nauta", subtitulo = "Wi-Fi ETECSA y Nauta Hogar")
+        NautaWifi(cuentas, repo, { edicion = it }, hogar)
     }
 }
+
+/** Red Wi-Fi actual si Android deja leer su nombre (sin permiso de ubicación suele no dejar): HOGAR, WIFI o null. */
+private fun redActual(c: Context): TipoCuenta? = runCatching {
+    @Suppress("DEPRECATION")
+    val ssid = c.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)?.connectionInfo?.ssid.orEmpty().trim('"')
+    when {
+        ssid.startsWith("nauta_hogar", ignoreCase = true) -> TipoCuenta.HOGAR
+        ssid.equals("WIFI_ETECSA", ignoreCase = true) || ssid.startsWith("WIFI_ETECSA", ignoreCase = true) -> TipoCuenta.WIFI
+        else -> null
+    }
+}.getOrNull()
+
+internal fun nombreTipo(t: TipoCuenta) = if (t == TipoCuenta.HOGAR) "Nauta Hogar" else "Wi-Fi ETECSA"
 
 private val catalogo by lazy { CargadorCatalogo.incluido() }
 private fun url(id: String, otra: String) = catalogo.urlsOficiales.firstOrNull { it.id == id }?.url ?: otra
@@ -149,13 +152,15 @@ private fun guardarUltima(c: Context, id: String) = c.getSharedPreferences("naut
  * enseña el tiempo y «Cerrar sesión». Editar o borrar: mantener pulsada la cuenta. Lo demás, en «Más opciones».
  */
 @Composable
-private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, editar: (Edicion) -> Unit) {
+private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, editar: (Edicion) -> Unit, hogar: MiNautaHogar?) {
     val c = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
     val contexto = LocalContext.current
     val sesion = rememberSesionDirecta()
     var elegida by rememberSaveable { mutableStateOf(ultimaCuenta(contexto)) }
-    val usables = cuentas.filter { it.tipo == TipoCuenta.WIFI || it.tipo == TipoCuenta.HOGAR }
+    // Si se sabe la red (nauta_Hogar_* o WIFI_ETECSA), primero las cuentas de ese tipo.
+    val red = remember { redActual(contexto) }
+    val usables = cuentas.filter { it.tipo == TipoCuenta.WIFI || it.tipo == TipoCuenta.HOGAR }.sortedBy { if (red != null && it.tipo == red) 0 else 1 }
     val actual = usables.firstOrNull { it.id == elegida } ?: usables.firstOrNull()
     var borrando by remember { mutableStateOf<CuentaNauta?>(null) }
     var conectando by remember { mutableStateOf<CuentaNauta?>(null) }
@@ -167,8 +172,10 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
     val alcance = rememberCoroutineScope()
 
     if (sesion.cuenta != null) {
-        EstadoSesionDirecta(sesion, usables.firstOrNull { it.id == sesion.id }?.usuario, Modifier.aparecer(0))
-    } else Bloque("Conectarte al Wi-Fi", Iconos.Wifi, Modifier.aparecer(0)) {
+        val enSesion = usables.firstOrNull { it.id == sesion.id }
+        EstadoSesionDirecta(sesion, enSesion?.usuario, red ?: enSesion?.tipo, Modifier.aparecer(0))
+    } else Bloque(when (red) { TipoCuenta.HOGAR -> "Conectarte · Nauta Hogar"; TipoCuenta.WIFI -> "Conectarte · Wi-Fi ETECSA"; else -> "Conectarte" },
+        if (red == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, Modifier.aparecer(0)) {
         if (usables.isEmpty()) {
             // Sin cuentas: la misma pantalla, con un hueco para la primera cuenta.
             androidx.compose.material3.Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(20.dp),
@@ -203,12 +210,14 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
                         Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(40.dp).background(if (si) c.primary else c.secondaryContainer, CircleShape),
                                 contentAlignment = Alignment.Center) {
-                                androidx.compose.material3.Icon(Iconos.Wifi, null, tint = if (si) c.onPrimary else c.onSecondaryContainer,
+                                androidx.compose.material3.Icon(if (cuenta.tipo == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, null,
+                                    tint = if (si) c.onPrimary else c.onSecondaryContainer,
                                     modifier = Modifier.size(22.dp))
                             }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(cuenta.alias.ifBlank { "Cuenta Nauta" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                                 Text(usuarioOculto(cuenta.usuario), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                                Text(nombreTipo(cuenta.tipo), style = MaterialTheme.typography.labelSmall, color = c.secondary, fontWeight = FontWeight.SemiBold)
                                 if (!cuenta.tieneContrasena) Text("Sin contraseña: mantén pulsado para añadirla", style = MaterialTheme.typography.labelSmall,
                                     color = ConnectTheme.estado.aviso)
                             }
@@ -248,6 +257,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
         }
         if (sesion.cuenta == null) ContadorDeSesion()
         Autocompletado()
+        NautaHogar(hogar, repo)
     }
 
     conectando?.let { cuenta ->
@@ -346,10 +356,24 @@ private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Mod
             singleLine = true, visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(e.s)) {
-            TipoCuenta.entries.forEach { t ->
-                FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text(if (t == TipoCuenta.WIFI) "Wi-Fi" else "Hogar") },
-                    modifier = Modifier.heightIn(min = 48.dp))
+        Text("Tipo de cuenta", style = MaterialTheme.typography.labelLarge)
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(e.s)) {
+            listOf(Triple(TipoCuenta.WIFI, "Nauta (Wi-Fi ETECSA)", "Para las zonas Wi-Fi públicas (WIFI_ETECSA)."),
+                Triple(TipoCuenta.HOGAR, "Nauta Hogar", "Para la Wi-Fi de tu casa (nauta_Hogar_…).")).forEach { (t, titulo, frase) ->
+                val si = tipo == t
+                androidx.compose.material3.Surface(shape = RoundedCornerShape(18.dp),
+                    color = if (si) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = androidx.compose.foundation.BorderStroke(if (si) 2.dp else 1.dp, if (si) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).selectable(si, role = Role.RadioButton) { tipo = t }) {
+                    Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CajaIcono(if (t == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, MaterialTheme.colorScheme.primary, 36.dp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(titulo, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Text(frase, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        androidx.compose.material3.RadioButton(si, onClick = null)
+                    }
+                }
             }
         }
         Text("La contraseña se cifra con la llave segura de Android y no sale de este teléfono.",
@@ -375,10 +399,12 @@ private fun NautaHogar(hogar: MiNautaHogar?, repo: RepositorioNauta?) {
     val e = ConnectTheme.espaciado
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
-    val planes = remember { catalogo.planes.filter { it.categoria == CategoriaPlan.HOGAR } }
+    val planes = remember { catalogo.planes.filter { it.categoria == CategoriaPlan.HOGAR && it.verificado } }
     var editando by rememberSaveable { mutableStateOf(false) }
 
-    Bloque("Mi Nauta Hogar", Iconos.Inicio, Modifier.aparecer(0)) {
+    Bloque("Nauta Hogar: pagar y consultar", Iconos.Inicio) {
+        Text("Las horas y los planes de Nauta Hogar se pagan en Transfermóvil o en Servicios en Línea, no en ARVIKO.",
+            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(bottom = e.s))
         Etiqueta("Datos introducidos por ti", c.surfaceContainerHighest, c.onSurfaceVariant, Iconos.Info)
         val plan = planes.firstOrNull { it.id == hogar?.planId }
         if (!editando && plan != null) {
@@ -476,7 +502,7 @@ private fun rememberSesionDirecta(): SesionDirecta {
 }
 
 @Composable
-private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, modifier: Modifier = Modifier) {
+private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCuenta?, modifier: Modifier = Modifier) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
@@ -534,7 +560,7 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, modifier: Mo
                 Text("Tiempo restante no disponible", style = MaterialTheme.typography.labelMedium, color = BLANCO_SUAVE,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
             }
-            TarjetaCuenta(s.cuenta.orEmpty(), usuario, s.inicio, Modifier.padding(top = 16.dp))
+            TarjetaCuenta(s.cuenta.orEmpty(), usuario, s.inicio, red, Modifier.padding(top = 16.dp))
         }
     }
 
@@ -636,13 +662,16 @@ private fun MascotaFlotando(quieta: Boolean) {
 
 /** Cuenta conectada (sin contraseña) y pastillas: desde qué hora, tipo de cuenta y velocidad aproximada. */
 @Composable
-private fun TarjetaCuenta(alias: String, usuario: String?, inicio: Long?, modifier: Modifier = Modifier) {
+private fun TarjetaCuenta(alias: String, usuario: String?, inicio: Long?, red: TipoCuenta?, modifier: Modifier = Modifier) {
     androidx.compose.material3.Surface(color = BLANCO.copy(alpha = 0.08f), shape = RoundedCornerShape(22.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, BLANCO.copy(alpha = 0.12f)), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).background(CIAN.copy(alpha = 0.16f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Iconos.Wifi, null, tint = CIAN, modifier = Modifier.size(22.dp))
+                // Avatar en degradado ARVIKO con la inicial del alias.
+                Box(Modifier.size(44.dp).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(CIAN, Marca.AzulClaro, Marca.Azul)),
+                    androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    Text(alias.trim().firstOrNull()?.uppercase() ?: "N", color = MARINO, fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleMedium)
                 }
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(alias.ifBlank { "Tu cuenta" }, color = BLANCO, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -653,7 +682,8 @@ private fun TarjetaCuenta(alias: String, usuario: String?, inicio: Long?, modifi
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 inicio?.let { Pastilla("Desde " + java.time.format.DateTimeFormatter.ofPattern("HH:mm")
                     .format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()))) }
-                Pastilla(usuario?.let { org.arviko.connect.datos.UsuarioNauta.tipo(it) } ?: "Wi-Fi ETECSA")
+                Pastilla(nombreTipo(red ?: TipoCuenta.WIFI))
+                usuario?.let { org.arviko.connect.datos.UsuarioNauta.tipo(it) }?.let { Pastilla(it) }
                 Velocidad()
             }
         }
