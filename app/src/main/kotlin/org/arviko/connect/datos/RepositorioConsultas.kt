@@ -12,7 +12,12 @@ class RepositorioConsultas(
     private val enviar: suspend (subId: Int, codigo: String) -> RespuestaUssd,
     private val reloj: () -> Long = System::currentTimeMillis,
     private val comprasDao: ComprasDao? = null,
+    /** Igual que [enviar] pero SIN reintento: una transferencia nunca se repite sola. */
+    private val enviarSinReintento: suspend (subId: Int, codigo: String) -> RespuestaUssd = enviar,
 ) {
+    /** Envía el código de transferencia (lleva el PIN): no se guarda en ningún sitio. */
+    suspend fun transferir(subId: Int, codigo: String): RespuestaUssd = enviarSinReintento(subId, codigo)
+
     fun ultimas(subId: Int): Flow<List<ConsultaGuardada>> = dao.ultimas(subId)
     fun historial(subId: Int, n: Int = 200): Flow<List<ConsultaGuardada>> = dao.historial(subId, n)
     fun compras(subId: Int): Flow<List<CompraApuntada>> = comprasDao?.todas(subId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
@@ -24,6 +29,8 @@ class RepositorioConsultas(
         if (r is RespuestaUssd.Correcta) dao.guardar(ConsultaGuardada(subId = subId, tipo = tipo.name, codigo = codigo, respuesta = r.texto, fechaMs = reloj()))
         return r
     }
+
+    suspend fun limpiarErrores() = dao.borrarErrores()
 
     suspend fun ultima(subId: Int, tipo: TipoConsulta): ConsultaGuardada? = dao.ultima(subId, tipo.name)
 
@@ -39,7 +46,8 @@ class RepositorioConsultas(
         fun de(c: Context): RepositorioConsultas = unico ?: synchronized(this) {
             unico ?: MotorUssd(c.applicationContext).let { m ->
                 RepositorioConsultas(BaseConnect.de(c).consultas(), { s, cod -> m.enviar(s.takeIf { it >= 0 }, cod) },
-                    comprasDao = BaseConnect.de(c).compras())
+                    comprasDao = BaseConnect.de(c).compras(),
+                    enviarSinReintento = { s, cod -> m.enviar(s.takeIf { it >= 0 }, cod, reintentar = false) })
             }.also { unico = it }
         }
 

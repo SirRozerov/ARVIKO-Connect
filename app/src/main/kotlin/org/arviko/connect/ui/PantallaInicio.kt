@@ -112,7 +112,9 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         codigos[idDe(tipo)]?.let { t?.consultar(tipo, it.codigo) }
     }
     val actualizarTodo: () -> Unit = {
-        val lista = listOf(TipoConsulta.SALDO, TipoConsulta.BONO, TipoConsulta.PROXIMA_RECARGA)
+        // En cola: el motor deja al menos 5 s entre cada código para que ETECSA no conteste «Error Temporal».
+        val lista = listOf(TipoConsulta.SALDO, TipoConsulta.BONO, TipoConsulta.DATOS, TipoConsulta.VOZ, TipoConsulta.SMS,
+            TipoConsulta.PROXIMA_RECARGA)
             .mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } }
         t?.consultarSeguidas(lista); Unit
     }
@@ -338,6 +340,22 @@ private fun PanelLinea(
                 Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(84.dp).background(c.outlineVariant))
                 Indicador("Bono", principalDe(TipoConsulta.BONO, bono?.respuesta)?.cantidad, bono, ahora,
                     venceDe(TipoConsulta.BONO, bono), Modifier.weight(1f))
+            }
+            // Lo que queda de los planes (de la última consulta de cada uno).
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Datos" to TipoConsulta.DATOS, "Minutos" to TipoConsulta.VOZ, "SMS" to TipoConsulta.SMS).forEach { (titulo, tipo) ->
+                    val consulta = ultimas[tipo.name]
+                    val p = principalDe(tipo, consulta?.respuesta)
+                    Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)) {
+                        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp).semantics(mergeDescendants = true) {}) {
+                            Text(titulo, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)
+                            Text(p?.cantidad?.texto() ?: if (consulta != null) "Sin plan" else "—", style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold, maxLines = 2)
+                            Text(p?.vence?.let { "vence ${FECHA_CORTA.format(it)}" } ?: consulta?.let { antiguedad(it.fechaMs, ahora) } ?: "Sin consultar",
+                                style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 2)
+                        }
+                    }
+                }
             }
             ChipRecarga(recarga, hoy, fecha == null, consultarFecha)
             val quieta = sinAnimaciones()
@@ -573,6 +591,8 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
     val contexto = LocalContext.current
     var numero by rememberSaveable { mutableStateOf("") }
     var monto by rememberSaveable { mutableStateOf("") }
+    // PIN: solo en memoria (remember, NO rememberSaveable: no va al estado guardado de Android).
+    var pin by remember { mutableStateOf("") }
     var codigo by rememberSaveable { mutableStateOf("") }
     var resumen by rememberSaveable { mutableStateOf<String?>(null) }
     var anotando by rememberSaveable { mutableStateOf(false) }
@@ -615,9 +635,16 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
         }
         if (guardarFrecuente) OutlinedTextField(alias, { alias = it.take(30) }, label = { Text("Nombre (opcional)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8) }, label = { Text("PIN de transferencia") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            supportingText = { Text("ARVIKO no lo guarda: se borra al terminar.") }, modifier = Modifier.fillMaxWidth())
         val toque = remember { MutableInteractionSource() }
-        Button(onClick = { resumen = "transferir" }, enabled = destino != null && cup != null, interactionSource = toque,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque)) { Text("Revisar transferencia") }
+        val enviando = telefonia?.transfiriendo == true
+        Button(onClick = { resumen = "transferir" }, enabled = destino != null && cup != null && pin.length in 4..8 && !enviando,
+            interactionSource = toque, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque)) {
+            Text(if (enviando) "Transfiriendo…" else "Revisar transferencia")
+        }
+        TextButton(onClick = abrirMenuTransferir, modifier = Modifier.heightIn(min = 48.dp)) { Text("¿No tienes PIN? Créalo en el menú de ETECSA") }
 
         HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 6.dp))
         Text("Recargar con tarjeta", style = MaterialTheme.typography.titleSmall)
@@ -630,12 +657,22 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
         TextButton(onClick = { anotando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Anotar una recarga que ya hice") }
     }
 
+    telefonia?.resultadoTransferencia?.let { r ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { telefonia.resultadoTransferencia = null },
+            title = { Text(r.titulo) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                r.detalle?.let { Text(it) }
+                if (!r.exito && r.respuesta.isNotBlank()) Text("«${r.respuesta}»", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            } },
+            confirmButton = { TextButton(onClick = { telefonia.resultadoTransferencia = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Entendido") } })
+    }
     when (resumen) {
         "transferir" -> if (destino != null && cup != null) HojaResumen(
             titulo = "Revisa la transferencia",
             lineas = listOf("Vas a transferir $cup CUP a ${numeroOculto(destino)}", "Desde $simTexto"),
-            nota = "Se abrirá el menú oficial de transferencias de ETECSA: allí confirmas el número, el monto y escribes tu PIN. ARVIKO no ve ni guarda tu PIN.",
-            confirmar = "Transferir $cup CUP",
+            nota = "ARVIKO envía la transferencia a ETECSA con tu PIN y te enseña la respuesta. El PIN no se guarda." +
+                if (!TRANSFERENCIA_VERIFICADA) " Es una función nueva: si ETECSA contesta algo raro, cuéntanoslo." else "",
+            confirmar = "Transferir $cup CUP ahora",
             alCerrar = { resumen = null },
             extra = if (guardarFrecuente) {
                 { Text("Se guardará en frecuentes" + alias.trim().let { if (it.isNotEmpty()) " como «$it»" else "" } + ".",
@@ -643,9 +680,10 @@ private fun RecargaYTransferencia(simTexto: String, abrirMenuTransferir: () -> U
             } else null,
         ) {
             if (guardarFrecuente) alcance.launch { agenda.anotar(destino, alias) }
-            // Al registro de gastos, solo con el número oculto.
-            telefonia?.apuntarTransferencia(numeroOculto(destino), cup * 100)
-            resumen = null; abrirMenuTransferir()
+            val clave = pin.toCharArray(); pin = ""; resumen = null
+            if (telefonia == null || !telefonia.transferir(destino, cup, clave)) {
+                android.widget.Toast.makeText(contexto, "Espera un poco antes de otra transferencia.", android.widget.Toast.LENGTH_LONG).show()
+            }
         }
         "recargar" -> HojaResumen(
             titulo = "Revisa la recarga",

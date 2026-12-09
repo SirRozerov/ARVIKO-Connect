@@ -139,10 +139,41 @@ class Telefonia internal constructor(
 
     fun marcar(codigo: String) = abrirMarcador(contexto, codigo)
 
-    /** Transferencia que la persona lanza (se confirma luego en el menú de ETECSA): solo el número oculto. */
-    fun apuntarTransferencia(numeroOculto: String, centimos: Long) = alcance.launch {
-        repo.apuntarCompra(org.arviko.connect.datos.CompraApuntada(subId = sim?.subId ?: -1, productoId = TRANSFERENCIA,
-            nombre = "Transferencia a $numeroOculto", centimos = centimos, fechaMs = System.currentTimeMillis()))
+    var transfiriendo by mutableStateOf(false); private set
+    var resultadoTransferencia by mutableStateOf<ResultadoTransferencia?>(null)
+    private var ultimaTransferenciaMs = 0L
+
+    /**
+     * Envía la transferencia por la SIM elegida. El PIN solo vive en [pin] y se borra al terminar:
+     * nunca va a disco, historial, copia ni registro. Un intento por toque y como mucho uno cada 30 s.
+     * Sin permiso «Teléfono», devuelve false (la pantalla ofrece el menú oficial).
+     */
+    fun transferir(numero: String, montoCup: Long, pin: CharArray, ahora: Long = System.currentTimeMillis()): Boolean {
+        val codigo = codigoTransferencia(numero, pin, montoCup)
+        pin.fill('0')
+        if (codigo == null || transfiriendo || ahora - ultimaTransferenciaMs < 30_000) return false
+        ultimaTransferenciaMs = ahora
+        transfiriendo = true; mascota = EstadoMascota.CARGANDO
+        val subId = sim?.subId ?: -1
+        val oculto = numeroOculto(numero)
+        alcance.launch {
+            val r = repo.transferir(subId, codigo)
+            transfiriendo = false
+            resultadoTransferencia = when (r) {
+                is RespuestaUssd.Correcta -> interpretarTransferencia(r.texto, montoCup, oculto)
+                is RespuestaUssd.Fallida -> ResultadoTransferencia(false, "No se pudo enviar", r.motivo, "")
+                RespuestaUssd.SinPermiso -> ResultadoTransferencia(false, "Falta el permiso «Teléfono»",
+                    "Dalo en Ajustes → Permisos para transferir desde ARVIKO.", "")
+            }
+            val ok = resultadoTransferencia?.exito == true
+            mascota = if (ok) EstadoMascota.EXITO else EstadoMascota.ERROR
+            if (ok) {
+                repo.apuntarCompra(org.arviko.connect.datos.CompraApuntada(subId = subId, productoId = TRANSFERENCIA,
+                    nombre = "Transferencia a $oculto", centimos = montoCup * 100, fechaMs = ahora))
+            }
+            delay(3500); if (enCurso == null) mascota = null
+        }
+        return true
     }
 
     /** Momento de la última compra enviada: evita el doble toque (una compra cada 30 s). */
@@ -199,6 +230,10 @@ fun ConTelefonia(contenido: @Composable () -> Unit) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     val t = remember { Telefonia(contexto, RepositorioConsultas.de(contexto), alcance) }
+    // Borra los «Error Temporal» que versiones anteriores guardaron como si fueran datos.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { RepositorioConsultas.de(contexto).limpiarErrores() } }
+    }
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         val p = t.pendiente; t.pendiente = null
         if (p != null) {

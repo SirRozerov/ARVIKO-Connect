@@ -44,18 +44,20 @@ class InicioTest {
     private val respuestas = mapOf(
         "*222#" to "Saldo: 250.00 CUP. Linea activa hasta 15-01-27.",
         "*222*266#" to "Bono: 120.00 CUP vence 20-12-26.",
+        "*234*1*51234523*1234*100#" to "Usted ha transferido 100 CUP al numero 51234523. Saldo principal 150.0 CUP, linea activa hasta 2027-10-23",
         "*222*732#" to "Ud ha alcanzado el monto de recarga permitido de 360 CUP. Puede recargar posterior al dia 27-12-26",
     )
 
     private var fallo: RespuestaUssd.Fallida? = null
+    private lateinit var base: BaseConnect
 
     private fun preparar(espera: CompletableDeferred<Unit>? = null) {
-        val base = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), BaseConnect::class.java).allowMainThreadQueries().build()
+        base = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), BaseConnect::class.java).allowMainThreadQueries().build()
         RepositorioDestinatarios.ponerParaPruebas(RepositorioDestinatarios(base.destinatarios()))
         RepositorioConsultas.ponerParaPruebas(RepositorioConsultas(base.consultas(), { _, codigo ->
             espera?.await()
             fallo ?: RespuestaUssd.Correcta(respuestas[codigo] ?: "Respuesta de prueba")
-        }))
+        }, comprasDao = base.compras()))
         regla.mainClock.autoAdvance = false
         regla.setContent { ConnectApp(Pestana.INICIO, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
         avanzar()
@@ -81,7 +83,8 @@ class InicioTest {
     @Test fun reposoSinDatosNoInventaNada() {
         preparar()
         regla.onNodeWithText("¿Cuándo puedo recargar?", substring = true).assertExists()
-        regla.onAllNodesWithText("Sin consultar").fetchSemanticsNodes().let { check(it.size == 2) }
+        // Saldo, Bono, Datos, Minutos y SMS.
+        regla.onAllNodesWithText("Sin consultar").fetchSemanticsNodes().let { check(it.size == 5) { "${it.size}" } }
         // Ningún código USSD a la vista.
         check(regla.onAllNodesWithText("*222", substring = true).fetchSemanticsNodes().isEmpty())
         guardar("vacio")
@@ -132,6 +135,18 @@ class InicioTest {
         Favoritos.alternar(c, "c:SALDO"); Favoritos.alternar(c, "p:comb-360")
     }
 
+    @Test fun etecsaOcupadaNoBorraElUltimoSaldo() {
+        preparar()
+        regla.onNodeWithText("Saldo").performClick()
+        esperarTexto("Tu saldo es de 250,00 CUP")
+        regla.onNodeWithText("Cerrar").performClick()
+        repeat(40) { avanzar() }
+        fallo = RespuestaUssd.Fallida(org.arviko.connect.telefonia.ETECSA_OCUPADA)
+        regla.onNodeWithText("Saldo").performClick()
+        esperarTexto("ETECSA está ocupada")
+        regla.onNodeWithText("250,00").assertExists()
+    }
+
     @Test fun actualizarTodoLlenaElPanel() {
         preparar()
         regla.onNodeWithText("Actualizar todo").performClick()
@@ -152,14 +167,27 @@ class InicioTest {
         regla.onNodeWithText("Número Cubacel").performScrollTo().performTextInput("+53 5123 4523")
         regla.onNodeWithText("Monto en CUP").performTextInput("100")
         regla.onNodeWithText("Nombre (opcional)").performScrollTo().performTextInput("Mamá")
+        regla.onNodeWithText("PIN de transferencia").performScrollTo().performTextInput("1234")
         regla.onNodeWithText("Revisar transferencia").performScrollTo().performClick()
         esperarTexto("Vas a transferir 100 CUP a 5*****23")
-        regla.onNodeWithText("Transferir 100 CUP", substring = false).assertExists()
+        regla.onNodeWithText("Transferir 100 CUP ahora", substring = false).assertExists()
         regla.onNodeWithText("Se guardará en frecuentes como «Mamá».").assertExists()
         guardar("resumen-transferencia", regla.onNode(isDialog()))
-        regla.onNodeWithText("Transferir 100 CUP", substring = false).performClick()
-        // Queda en frecuentes: la próxima vez, dos toques.
+        regla.onNodeWithText("Transferir 100 CUP ahora", substring = false).performClick()
+        // ARVIKO la envía y traduce la respuesta de ETECSA.
+        esperarTexto("Transferiste 100 CUP a 5*****23")
+        regla.onNodeWithText("Tu saldo ahora: 150 CUP").assertExists()
+        guardar("transferencia-hecha", regla.onNode(isDialog()))
+        regla.onNodeWithText("Entendido").performClick()
         repeat(20) { avanzar() }
+        // El PIN no queda en ningún sitio: ni en consultas ni en el registro (que solo lleva el número oculto).
+        kotlinx.coroutines.runBlocking {
+            check(base.consultas().todasRecargas().isEmpty())
+            val compras = base.compras().lista()
+            check(compras.single().nombre == "Transferencia a 5*****23") { compras.toString() }
+            check(compras.none { "1234" in it.nombre || "1234" in it.productoId })
+        }
+        // Queda en frecuentes: la próxima vez, dos toques.
         check(regla.onAllNodesWithText("Mamá", substring = false).fetchSemanticsNodes().size == 2) // el campo y la ficha nueva
         guardar("frecuentes")
     }

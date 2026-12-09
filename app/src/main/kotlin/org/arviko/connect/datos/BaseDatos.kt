@@ -71,6 +71,10 @@ interface ConsultasDao {
     fun ultimas(subId: Int): Flow<List<ConsultaGuardada>>
 
     /** La última respuesta guardada de un tipo (antes de la consulta nueva, para comparar). */
+    /** Respuestas «Error Temporal» que versiones anteriores guardaron como dato. */
+    @Query("DELETE FROM consultas WHERE LENGTH(respuesta) < 120 AND (LOWER(respuesta) LIKE '%error temporal%' OR LOWER(respuesta) LIKE '%intente mas tarde%')")
+    suspend fun borrarErrores(): Int
+
     @Query("SELECT * FROM consultas WHERE subId = :subId AND tipo = :tipo ORDER BY id DESC LIMIT 1")
     suspend fun ultima(subId: Int, tipo: String): ConsultaGuardada?
 

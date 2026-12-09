@@ -28,6 +28,20 @@ sealed interface RespuestaUssd {
 enum class Salida { REINTENTAR, MARCADOR, AJUSTES_RED, NINGUNA }
 
 /** Cubacel (ETECSA): código de país y red 368-01. */
+/**
+ * ETECSA contesta a veces «Error Temporal» (sobre todo con consultas muy seguidas). Llega como
+ * respuesta normal, así que hay que reconocerla para no guardarla como dato.
+ */
+fun esErrorTemporal(texto: String): Boolean {
+    val t = java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase().trim()
+    return t.length < 120 && ("error temporal" in t || "intente mas tarde" in t || "servicio no disponible" in t)
+}
+
+/** Separación mínima entre dos códigos a ETECSA por la misma SIM, y espera antes del único reintento. */
+const val SEPARACION_MS = 5_000L
+const val ESPERA_REINTENTO_MS = 8_000L
+const val ETECSA_OCUPADA = "ETECSA está ocupada ahora mismo. Prueba otra vez en un minuto."
+
 fun esCubacel(operador: String?): Boolean = operador.isNullOrEmpty() || operador.startsWith("36801")
 
 /**
@@ -37,6 +51,7 @@ fun esCubacel(operador: String?): Boolean = operador.isNullOrEmpty() || operador
  */
 class MotorUssd(private val contexto: Context) {
     private val colas = ConcurrentHashMap<Int, Mutex>()
+    private val ultimoEnvio = ConcurrentHashMap<Int, Long>()
 
     fun tienePermiso() = contexto.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
 
@@ -46,21 +61,42 @@ class MotorUssd(private val contexto: Context) {
         return audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
     }
 
-    suspend fun enviar(subId: Int?, codigo: String): RespuestaUssd {
+    /**
+     * Envía un código por la SIM elegida. Una sola petición a la vez por SIM y al menos 5 s entre dos.
+     * Si ETECSA contesta «Error Temporal», se reintenta UNA vez a los 8 s (solo si [reintentar]: nunca
+     * en transferencias), y si vuelve a pasar se devuelve un fallo con mensaje claro.
+     */
+    suspend fun enviar(subId: Int?, codigo: String, reintentar: Boolean = true): RespuestaUssd {
         if (!tienePermiso()) return RespuestaUssd.SinPermiso
-        return colas.getOrPut(subId ?: -1) { Mutex() }.withLock {
-            if (enLlamada()) return@withLock RespuestaUssd.Fallida("Hay una llamada en curso. Termínala y vuelve a intentarlo.")
-            val base = contexto.getSystemService(TelephonyManager::class.java)
-                ?: return@withLock RespuestaUssd.Fallida("Este teléfono no tiene línea móvil.", Salida.NINGUNA)
-            val tm = if (subId != null && subId >= 0) base.createForSubscriptionId(subId) else base
-            antesDeEnviar(tm)?.let { return@withLock it }
-            val r = withTimeoutOrNull(30_000) {
-                suspendCancellableCoroutine<RespuestaUssd> { cont -> pedir(tm, codigo, cont) }
-            } ?: RespuestaUssd.Fallida("ETECSA no respondió en 30 segundos. Prueba otra vez en un momento.")
-            if (r is RespuestaUssd.Fallida && !esCubacel(tm.simOperator))
-                RespuestaUssd.Fallida("Esta SIM no parece de Cubacel (ETECSA). Las consultas de ARVIKO solo funcionan con Cubacel.", Salida.NINGUNA)
-            else r
+        val clave = subId ?: -1
+        return colas.getOrPut(clave) { Mutex() }.withLock {
+            var r = enviarUnaVez(subId, codigo, clave)
+            if (reintentar && r is RespuestaUssd.Correcta && esErrorTemporal(r.texto)) {
+                kotlinx.coroutines.delay(ESPERA_REINTENTO_MS)
+                r = enviarUnaVez(subId, codigo, clave)
+            }
+            if (r is RespuestaUssd.Correcta && esErrorTemporal(r.texto)) RespuestaUssd.Fallida(ETECSA_OCUPADA) else r
         }
+    }
+
+    private suspend fun enviarUnaVez(subId: Int?, codigo: String, clave: Int): RespuestaUssd {
+        val espera = (ultimoEnvio[clave] ?: 0L) + SEPARACION_MS - android.os.SystemClock.elapsedRealtime()
+        if (espera > 0) kotlinx.coroutines.delay(espera)
+        try { return enviarAhora(subId, codigo) } finally { ultimoEnvio[clave] = android.os.SystemClock.elapsedRealtime() }
+    }
+
+    private suspend fun enviarAhora(subId: Int?, codigo: String): RespuestaUssd {
+        if (enLlamada()) return RespuestaUssd.Fallida("Hay una llamada en curso. Termínala y vuelve a intentarlo.")
+        val base = contexto.getSystemService(TelephonyManager::class.java)
+            ?: return RespuestaUssd.Fallida("Este teléfono no tiene línea móvil.", Salida.NINGUNA)
+        val tm = if (subId != null && subId >= 0) base.createForSubscriptionId(subId) else base
+        antesDeEnviar(tm)?.let { return it }
+        val r = withTimeoutOrNull(30_000) {
+            suspendCancellableCoroutine<RespuestaUssd> { cont -> pedir(tm, codigo, cont) }
+        } ?: RespuestaUssd.Fallida("ETECSA no respondió en 30 segundos. Prueba otra vez en un momento.")
+        return if (r is RespuestaUssd.Fallida && !esCubacel(tm.simOperator))
+            RespuestaUssd.Fallida("Esta SIM no parece de Cubacel (ETECSA). Las consultas de ARVIKO solo funcionan con Cubacel.", Salida.NINGUNA)
+        else r
     }
 
     /** Sin SIM o en modo avión no tiene sentido esperar 30 s: se dice ya y cómo arreglarlo. */
