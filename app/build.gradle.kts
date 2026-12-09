@@ -4,7 +4,12 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
+
+// Esquemas de la base de datos en el repositorio: sirven para revisar y probar las migraciones.
+room { schemaDirectory("$projectDir/schemas") }
 
 android {
     namespace = "org.arviko.connect"
@@ -75,6 +80,8 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.core.ktx)
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
 
     // Pruebas de pantallas y capturas en la computadora con Robolectric (sin teléfono ni emulador).
     // No van en el APK de publicación.

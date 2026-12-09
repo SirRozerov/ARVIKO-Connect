@@ -48,6 +48,7 @@ fun CodigoUssd.nombre(): String = when (id) {
     "sms" -> "SMS"
     "amigos" -> "Plan Amigos"
     "validacion" -> "Validación"
+    "proxima_recarga" -> "Próxima recarga"
     "menu_planes" -> "Menú de planes"
     "menu_transferencias" -> "Menú de transferencias"
     "menu_recarga" -> "Recargar con código"

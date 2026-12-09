@@ -8,6 +8,7 @@
     {"id": "voz", "codigo": "*222*869#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
     {"id": "sms", "codigo": "*222*767#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
     {"id": "amigos", "codigo": "*222*264#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
+    {"id": "proxima_recarga", "codigo": "*222*732#", "tipo": "CONSULTA", "fuente_url": "https://www.etecsa.cu", "fuente_fecha": "2026-12-09", "verificado_campo": true},
     {"id": "validacion", "codigo": "*222*468#", "tipo": "CONSULTA", "fuente_url": "https://www.directoriocubano.info/noticias/codigos-ussd-mas-usados-en-cuba-que-debes-conocer/", "fuente_fecha": "2018-01-01"},
     {"id": "menu_planes", "codigo": "*133#", "tipo": "MENU", "fuente_url": "https://www.mincom.gob.cu/es/printpdf/6703", "fuente_fecha": "2025-05-30"},
     {"id": "menu_transferencias", "codigo": "*234#", "tipo": "MENU", "fuente_url": "https://help.fonoma.com/es/articles/11345908-extra-services-and-savings-options-for-mobile-users", "fuente_fecha": "2026-01-14"},
@@ -59,6 +60,7 @@
   ],
   "urls_oficiales": [
     {"id": "portal_nauta", "nombre": "Portal de usuario Nauta", "url": "https://www.nauta.cu"},
+    {"id": "portal_wifi", "nombre": "Ventana oficial de conexión Nauta", "url": "https://secure.etecsa.net:8443"},
     {"id": "etecsa", "nombre": "ETECSA", "url": "https://www.etecsa.cu"},
     {"id": "etecsa_planes", "nombre": "Planes, bolsas y paquetes", "url": "https://www.etecsa.cu/es/paquetes-bolsas"},
     {"id": "etecsa_hogar", "nombre": "Nauta Hogar", "url": "https://www.etecsa.cu/es/internet/nauta-hogar"}

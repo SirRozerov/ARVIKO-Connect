@@ -1,0 +1,71 @@
+package org.arviko.connect.datos
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import org.arviko.connect.R
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * Contador de la sesión Nauta abierta en la ventana oficial. Lo arranca la persona («He iniciado
+ * sesión»): ARVIKO no sabe cuándo entra porque no inicia la sesión por ella. Mientras corre hay una
+ * notificación fija con un cronómetro de Android (sin servicio en segundo plano: no gasta batería).
+ */
+object ContadorSesion {
+    private const val CANAL = "sesion_nauta"
+    private const val ID = 7301
+    private const val CLAVE = "inicio_ms"
+
+    private fun prefs(c: Context) = c.getSharedPreferences("sesion_nauta", Context.MODE_PRIVATE)
+
+    /** Cuándo empezó (milisegundos de reloj), o null si no hay sesión contada. */
+    fun inicio(c: Context): Long? = prefs(c).getLong(CLAVE, 0L).takeIf { it > 0 }
+
+    fun iniciar(c: Context, ahora: Long = System.currentTimeMillis()) {
+        prefs(c).edit().putLong(CLAVE, ahora).apply()
+        notificar(c, ahora)
+    }
+
+    fun terminar(c: Context) {
+        prefs(c).edit().remove(CLAVE).apply()
+        NotificationManagerCompat.from(c).cancel(ID)
+    }
+
+    private fun notificar(c: Context, inicio: Long) {
+        val nm = NotificationManagerCompat.from(c)
+        if (!nm.areNotificationsEnabled()) return
+        if (Build.VERSION.SDK_INT >= 26) {
+            c.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CANAL, "Sesión Nauta", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Tiempo que llevas conectado a Nauta"
+                },
+            )
+        }
+        val abrir = c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
+            PendingIntent.getActivity(c, 0, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+        }
+        val n = NotificationCompat.Builder(c, CANAL)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle("Sesión Nauta abierta")
+            .setContentText("Recuerda cerrarla en la ventana oficial.")
+            .setWhen(inicio).setShowWhen(true).setUsesChronometer(true)
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setContentIntent(abrir)
+            .build()
+        try { nm.notify(ID, n) } catch (_: SecurityException) { /* sin permiso: el contador sigue en la app */ }
+    }
+}
+
+/** Próximo día de pago de Nauta Hogar: si el mes no tiene ese día (31 en abril), el último del mes. */
+fun proximoPago(hoy: LocalDate, dia: Int): LocalDate {
+    fun en(m: YearMonth) = m.atDay(dia.coerceAtMost(m.lengthOfMonth()))
+    val este = en(YearMonth.from(hoy))
+    return if (!este.isBefore(hoy)) este else en(YearMonth.from(hoy).plusMonths(1))
+}

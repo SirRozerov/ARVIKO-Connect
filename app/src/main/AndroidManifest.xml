@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Sin permisos por ahora. allowBackup=false: los datos del usuario no viajan a copias de seguridad.
+  Permisos: solo POST_NOTIFICATIONS (contador de la sesión Nauta; se pide al activarlo). allowBackup=false: los datos del usuario no viajan a copias de seguridad.
   Sin tráfico de red sin cifrar.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"

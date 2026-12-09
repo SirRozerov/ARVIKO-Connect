@@ -85,7 +85,7 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
                 Pestana.COMPRAR -> PantallaComprar(interior, margen)
                 Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
                 Pestana.MOVIL -> PantallaMovil(margen.verticalScroll(rememberScrollState()).padding(interior))
-                Pestana.NAUTA -> PantallaPronto(pestana, margen.padding(interior))
+                Pestana.NAUTA -> PantallaNauta(margen.verticalScroll(rememberScrollState()).padding(interior))
             } }
         }
     }
@@ -95,16 +95,6 @@ private val GuardadoApariencia = androidx.compose.runtime.saveable.Saver<Ajustes
     save = { listOf(it.modo.name, it.reducirAnimaciones, it.letraGrande) },
     restore = { AjustesApariencia(org.arviko.connect.core.designsystem.ModoTema.valueOf(it[0] as String), it[1] as Boolean, it[2] as Boolean) },
 )
-
-@Composable
-private fun PantallaPronto(pestana: Pestana, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Mascota(EstadoMascota.VACIO, tamano = 120.dp)
-        Text(pestana.titulo, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
-        Text("Esta pantalla llegará en la próxima etapa.", style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    }
-}
 
 @Composable
 private fun BarraInferior(actual: Pestana, alElegir: (Pestana) -> Unit) {

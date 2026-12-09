@@ -1,0 +1,331 @@
+package org.arviko.connect.ui
+
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import org.arviko.connect.core.catalog.CargadorCatalogo
+import org.arviko.connect.core.catalog.CategoriaPlan
+import org.arviko.connect.core.designsystem.CIFRAS
+import org.arviko.connect.core.designsystem.ConnectTheme
+import org.arviko.connect.core.designsystem.EstadoMascota
+import org.arviko.connect.core.designsystem.Iconos
+import org.arviko.connect.core.designsystem.Mascota
+import org.arviko.connect.datos.ContadorSesion
+import org.arviko.connect.datos.CuentaNauta
+import org.arviko.connect.datos.MiNautaHogar
+import org.arviko.connect.datos.RepositorioNauta
+import org.arviko.connect.datos.TipoCuenta
+import org.arviko.connect.datos.UsuarioNauta
+import org.arviko.connect.datos.proximoPago
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+private enum class SubNauta(val titulo: String) { WIFI("Wi-Fi"), HOGAR("Hogar") }
+
+/** Cuenta que se está editando (null = cerrada; id null = nueva). */
+private data class Edicion(val id: String?, val usuario: String, val alias: String, val tipo: TipoCuenta)
+
+/**
+ * Nauta: cuentas guardadas (contraseña cifrada), acceso a la ventana oficial y al Portal Nauta,
+ * contador de la sesión y «Mi Nauta Hogar». ARVIKO no inicia sesión por ti (todavía): abre la
+ * ventana oficial de ETECSA.
+ */
+@Composable
+fun PantallaNauta(modifier: Modifier = Modifier) {
+    val contexto = LocalContext.current
+    val vista = LocalInspectionMode.current
+    val repo = remember { if (vista) null else RepositorioNauta.de(contexto) }
+    val cuentas by remember { repo?.cuentas ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    val hogar by remember { repo?.hogar ?: flowOf(null) }.collectAsState(null)
+    var sub by rememberSaveable { mutableStateOf(SubNauta.WIFI) }
+    var edicion by remember { mutableStateOf<Edicion?>(null) }
+    val e = ConnectTheme.espaciado
+
+    edicion?.let { ed ->
+        FormularioCuenta(ed, repo, modifier) { edicion = null }
+        return
+    }
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
+        Encabezado("Nauta", subtitulo = "Wi-Fi y Nauta Hogar")
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SubNauta.entries.forEachIndexed { i, s ->
+                SegmentedButton(selected = sub == s, onClick = { sub = s }, shape = SegmentedButtonDefaults.itemShape(i, SubNauta.entries.size)) {
+                    Text(s.titulo)
+                }
+            }
+        }
+        when (sub) {
+            SubNauta.WIFI -> NautaWifi(cuentas, repo, { edicion = it })
+            SubNauta.HOGAR -> NautaHogar(hogar, repo)
+        }
+    }
+}
+
+private val catalogo by lazy { CargadorCatalogo.incluido() }
+private fun url(id: String, otra: String) = catalogo.urlsOficiales.firstOrNull { it.id == id }?.url ?: otra
+
+fun abrirWeb(c: Context, url: String) {
+    try {
+        c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        // Sin navegador: no hay nada que abrir.
+    }
+}
+
+@Composable
+private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, editar: (Edicion) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val e = ConnectTheme.espaciado
+    val contexto = LocalContext.current
+
+    Bloque("Conectarte", Iconos.Wifi, Modifier.aparecer(0)) {
+        Text("Inicia sesión en la ventana oficial de ETECSA. ARVIKO no ve tu contraseña allí.",
+            style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+        Button(onClick = { abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443")) },
+            modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Abrir ventana oficial") }
+        OutlinedButton(onClick = { abrirWeb(contexto, url("portal_nauta", "https://www.nauta.cu")) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Gestionar en el Portal Nauta") }
+    }
+
+    ContadorDeSesion(Modifier.aparecer(1))
+
+    Bloque("Tus cuentas", Iconos.Candado, Modifier.aparecer(2)) {
+        if (cuentas.isEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(vertical = e.s), horizontalAlignment = Alignment.CenterHorizontally) {
+                Mascota(EstadoMascota.VACIO, tamano = 96.dp)
+                Text("Aún no has guardado ninguna cuenta Nauta.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                Text("La contraseña se guarda cifrada y solo en este teléfono.", style = MaterialTheme.typography.bodySmall,
+                    color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
+        var borrando by remember { mutableStateOf<CuentaNauta?>(null) }
+        val alcance = rememberCoroutineScope()
+        cuentas.forEach { cuenta ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(cuenta.alias, style = MaterialTheme.typography.bodyLarge)
+                    Text(cuenta.usuario, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        Etiqueta(if (UsuarioNauta.nacional(cuenta.usuario)) "Nacional" else "Internacional", c.primaryContainer, c.onPrimaryContainer)
+                        Etiqueta(if (cuenta.tipo == TipoCuenta.HOGAR) "Hogar" else "Wi-Fi", c.surfaceContainerHighest, c.onSurfaceVariant)
+                        if (!cuenta.tieneContrasena) Etiqueta("Sin contraseña", ConnectTheme.estado.avisoFondo, ConnectTheme.estado.aviso)
+                    }
+                }
+                TextButton(onClick = { editar(Edicion(cuenta.id, cuenta.usuario, cuenta.alias, cuenta.tipo)) },
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
+                TextButton(onClick = { borrando = cuenta }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Borrar", color = c.error) }
+            }
+        }
+        Button(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
+            modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Añadir cuenta") }
+        borrando?.let { cuenta ->
+            AlertDialog(onDismissRequest = { borrando = null },
+                title = { Text("¿Borrar «${cuenta.alias}»?") },
+                text = { Text("Se borra de este teléfono con su contraseña. Tu cuenta en ETECSA no cambia.") },
+                confirmButton = { TextButton(onClick = { alcance.launch { repo?.borrar(cuenta.id) }; borrando = null }) {
+                    Text("Borrar", color = c.error)
+                } },
+                dismissButton = { TextButton(onClick = { borrando = null }) { Text("Cancelar") } })
+        }
+    }
+}
+
+/** «He iniciado sesión» → cronómetro en la app y notificación fija con el tiempo. */
+@Composable
+private fun ContadorDeSesion(modifier: Modifier = Modifier) {
+    val contexto = LocalContext.current
+    val vista = LocalInspectionMode.current
+    var inicio by remember { mutableStateOf(if (vista) null else ContadorSesion.inicio(contexto)) }
+    var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val empezar = { ContadorSesion.iniciar(contexto); inicio = ContadorSesion.inicio(contexto) }
+    val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { empezar() }
+    LaunchedEffect(inicio) {
+        while (inicio != null) { ahora = System.currentTimeMillis(); delay(1000) }
+    }
+    Bloque("Contador de sesión", Iconos.Reloj, modifier) {
+        val desde = inicio
+        if (desde == null) {
+            Text("Cuando entres en la ventana oficial, pulsa aquí y ARVIKO contará el tiempo.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = {
+                val falta = Build.VERSION.SDK_INT >= 33 &&
+                    contexto.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                if (falta) permiso.launch(Manifest.permission.POST_NOTIFICATIONS) else empezar()
+            }, modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 48.dp)) { Text("He iniciado sesión") }
+        } else {
+            val s = ((ahora - desde) / 1000).coerceAtLeast(0)
+            Text("%d:%02d:%02d".format(s / 3600, (s / 60) % 60, s % 60),
+                style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
+            Text("Cierra la sesión en la ventana oficial: si no, el tiempo sigue corriendo.",
+                style = MaterialTheme.typography.bodySmall, color = ConnectTheme.estado.aviso)
+            OutlinedButton(onClick = { ContadorSesion.terminar(contexto); inicio = null },
+                modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 48.dp)) { Text("Ya cerré la sesión") }
+        }
+    }
+}
+
+private fun Context.actividad(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.actividad()
+    else -> null
+}
+
+/** Añadir o editar una cuenta. Mientras está abierto, Android no deja hacer capturas (FLAG_SECURE). */
+@Composable
+private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Modifier, cerrar: () -> Unit) {
+    val contexto = LocalContext.current
+    DisposableEffect(Unit) {
+        val ventana = contexto.actividad()?.window
+        ventana?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { ventana?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+    BackHandler(onBack = cerrar)
+    var usuario by rememberSaveable { mutableStateOf(ed.usuario) }
+    var alias by rememberSaveable { mutableStateOf(ed.alias) }
+    var tipo by rememberSaveable { mutableStateOf(ed.tipo) }
+    // La contraseña NO va en rememberSaveable: no debe guardarse en el estado de la actividad.
+    var contrasena by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val alcance = rememberCoroutineScope()
+    val e = ConnectTheme.espaciado
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
+        Encabezado(if (ed.id == null) "Añadir cuenta" else "Editar cuenta", subtitulo = "Nauta")
+        OutlinedTextField(usuario, { usuario = it; error = null }, label = { Text("Usuario (…@nauta.com.cu o …@nauta.co.cu)") },
+            singleLine = true, isError = error != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(alias, { alias = it }, label = { Text("Nombre para reconocerla (opcional)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(contrasena, { contrasena = it },
+            label = { Text(if (ed.id == null) "Contraseña (opcional)" else "Contraseña nueva (vacía: no cambia)") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(e.s)) {
+            TipoCuenta.entries.forEach { t ->
+                FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text(if (t == TipoCuenta.WIFI) "Wi-Fi" else "Hogar") },
+                    modifier = Modifier.heightIn(min = 40.dp))
+            }
+        }
+        Text("La contraseña se cifra con la llave segura de Android y no sale de este teléfono.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Row(horizontalArrangement = Arrangement.spacedBy(e.s)) {
+            OutlinedButton(onClick = cerrar, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancelar") }
+            Button(onClick = {
+                if (!UsuarioNauta.valido(usuario)) { error = "Escribe un usuario Nauta completo, por ejemplo nombre@nauta.com.cu"; return@Button }
+                val clave = if (contrasena.isEmpty()) null else contrasena.toCharArray()
+                contrasena = ""
+                alcance.launch { repo?.guardar(ed.id, usuario, alias, tipo, clave); cerrar() }
+            }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Guardar") }
+        }
+    }
+}
+
+private val FECHA = DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es"))
+
+@Composable
+private fun NautaHogar(hogar: MiNautaHogar?, repo: RepositorioNauta?) {
+    val c = MaterialTheme.colorScheme
+    val e = ConnectTheme.espaciado
+    val contexto = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    val planes = remember { catalogo.planes.filter { it.categoria == CategoriaPlan.HOGAR } }
+    var editando by rememberSaveable { mutableStateOf(false) }
+
+    Bloque("Mi Nauta Hogar", Iconos.Inicio, Modifier.aparecer(0)) {
+        Etiqueta("Datos introducidos por ti", c.surfaceContainerHighest, c.onSurfaceVariant, Iconos.Info)
+        val plan = planes.firstOrNull { it.id == hogar?.planId }
+        if (!editando && plan != null) {
+            Text(plan.nombre, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = e.s))
+            Text("${precioTexto(plan.precio)} CUP al mes", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            hogar?.diaPago?.let { dia ->
+                val hoy = LocalDate.now()
+                val pago = proximoPago(hoy, dia)
+                val faltan = ChronoUnit.DAYS.between(hoy, pago)
+                Text(if (faltan == 0L) "Hoy toca pagar" else "Próximo pago: ${pago.format(FECHA)} (faltan $faltan días)",
+                    style = MaterialTheme.typography.titleSmall, color = c.secondary, modifier = Modifier.padding(top = e.xs))
+            }
+            OutlinedButton(onClick = { editando = true }, modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
+                Text("Cambiar")
+            }
+        } else {
+            var elegido by rememberSaveable { mutableStateOf(hogar?.planId) }
+            var dia by rememberSaveable { mutableStateOf(hogar?.diaPago?.toString() ?: "") }
+            Text("Tu plan", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = e.s))
+            planes.forEach { p ->
+                FilterChip(selected = elegido == p.id, onClick = { elegido = p.id },
+                    label = { Text("${p.nombre} · ${precioTexto(p.precio)} CUP") }, modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp))
+            }
+            OutlinedTextField(dia, { dia = it.filter(Char::isDigit).take(2) }, label = { Text("Día del mes en que pagas (1 a 31)") },
+                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+            val diaValido = dia.toIntOrNull()?.takeIf { it in 1..31 }
+            Button(onClick = { alcance.launch { repo?.guardarHogar(elegido, diaValido) }; editando = false },
+                enabled = elegido != null && (dia.isEmpty() || diaValido != null),
+                modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Guardar") }
+        }
+    }
+
+    Bloque("Canales oficiales", Iconos.Info, Modifier.aparecer(1)) {
+        Text("Paga o cambia tu plan en los canales de ETECSA: Portal Nauta, Transfermóvil, EnZona u oficina comercial.",
+            style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+        Button(onClick = { abrirWeb(contexto, url("portal_nauta", "https://www.nauta.cu")) },
+            modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Ir al Portal Nauta") }
+        OutlinedButton(onClick = { abrirWeb(contexto, url("etecsa_hogar", "https://www.etecsa.cu")) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Ver planes de Nauta Hogar") }
+    }
+}
