@@ -171,7 +171,7 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
                             Text("Lo compraste $veces veces en 3 meses · ${precioTexto(plan.precio)} CUP", style = MaterialTheme.typography.bodySmall,
                                 color = c.onSecondaryContainer)
                         }
-                        Button(onClick = { abierto = plan.contratable() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
+                        BotonPrincipal(onClick = { abierto = plan.contratable() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
                     }
                 }
             }
@@ -305,7 +305,7 @@ private fun TarjetaGrupo(titulo: String, planes: List<Plan>, elegido: String?, e
             Row(Modifier.fillMaxWidth().padding(top = e.m), verticalAlignment = Alignment.CenterVertically) {
                 if (plan != null) BotonFavorito(Favoritos.dePlan(plan.id), plan.nombre)
                 val toque = remember { MutableInteractionSource() }
-                Button(onClick = { plan?.let(comprar) }, enabled = plan != null, interactionSource = toque, shape = RoundedCornerShape(50),
+                BotonPrincipal(onClick = { plan?.let(comprar) }, enabled = plan != null, interactionSource = toque, shape = RoundedCornerShape(50),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         contentColor = androidx.compose.ui.graphics.Color.White, disabledContainerColor = c.surfaceContainerHighest),
                     contentPadding = PaddingValues(0.dp),
@@ -387,7 +387,7 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                     info.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                 }
             } },
-            confirmButton = { Button(onClick = {
+            confirmButton = { BotonPrincipal(onClick = {
                 paso.pasos?.let { android.widget.Toast.makeText(contexto, "*133#: $it", android.widget.Toast.LENGTH_LONG).show() }
                 marcar(paso.codigoMenu)
             }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ${paso.codigoMenu}") } },
@@ -421,13 +421,13 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                     }
                 } },
                 confirmButton = {
-                    if (!enviado) Button(onClick = {
-                        if (t == null) { marcar(paso.codigo); return@Button }
+                    if (!enviado) BotonPrincipal(onClick = {
+                        if (t == null) { marcar(paso.codigo); return@BotonPrincipal }
                         val motivo = t.comprar(cosa.id, cosa.nombre, ((cosa.precio ?: 0.0) * 100).toLong(), paso.codigo)
                         if (motivo == null) enviado = true
                         else android.widget.Toast.makeText(contexto, motivo, android.widget.Toast.LENGTH_LONG).show()
                     }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
-                    else Button(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
+                    else BotonPrincipal(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
                 },
                 dismissButton = { if (!enviado) TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
         }

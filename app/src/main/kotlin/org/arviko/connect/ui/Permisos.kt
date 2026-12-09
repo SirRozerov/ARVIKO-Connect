@@ -115,7 +115,7 @@ fun PantallaPermisos(alTerminar: () -> Unit) {
             }
             Text("ARVIKO no hace llamadas, compras ni consultas por su cuenta: solo lo que tú toques.",
                 style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant, textAlign = TextAlign.Center)
-            Button(onClick = { pedir.launch(lista.map { it.permiso }.toTypedArray()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            BotonPrincipal(onClick = { pedir.launch(lista.map { it.permiso }.toTypedArray()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text("Permitir todos")
             }
             val solo = lista.filter { elegidos[it.permiso] == true }.map { it.permiso }
@@ -178,7 +178,7 @@ private fun PasoBienvenida(seguir: () -> Unit) = PasoBase(1) {
     }
     Text("Todo se guarda solo en este teléfono. ARVIKO no es una app oficial de ETECSA.", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    Button(onClick = seguir, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Empezar") }
+    BotonPrincipal(onClick = seguir, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Empezar") }
 }
 
 @Composable
@@ -189,5 +189,5 @@ private fun PasoListo(entrar: () -> Unit) = PasoBase(3) {
         style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     Text("Los permisos se cambian cuando quieras en Más → Permisos.", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    Button(onClick = entrar, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Ir a Inicio") }
+    BotonPrincipal(onClick = entrar, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Ir a Inicio") }
 }

@@ -1,5 +1,7 @@
 package org.arviko.connect.ui
 
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onLast
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -85,8 +87,9 @@ class InicioTest {
         preparar()
         regla.onNodeWithText("¿Cuándo puedo recargar?", substring = true).assertExists()
         // Saldo, Bono, Datos, Minutos y SMS.
-        regla.onAllNodesWithText("Toca para ver").fetchSemanticsNodes().let { check(it.size == 4) { "${it.size}" } } // Bono, Datos, Minutos y SMS
-        regla.onNodeWithText("— CUP").assertExists()
+        // Sin datos: un estado honesto, sin cifras inventadas.
+        regla.onNodeWithText("Toca para consultar tu saldo").assertExists()
+        regla.onAllNodesWithText("—").fetchSemanticsNodes().let { check(it.size == 3) { "${it.size}" } } // Datos, Minutos y SMS
         // Ningún código USSD a la vista.
         check(regla.onAllNodesWithText("*222", substring = true).fetchSemanticsNodes().isEmpty())
         guardar("vacio")
@@ -95,8 +98,8 @@ class InicioTest {
     @Test fun saldoConsultandoYAviso() {
         val espera = CompletableDeferred<Unit>()
         preparar(espera)
-        regla.onAllNodesWithText("Saldo").onLast().performClick()
-        esperarTexto("Consultando a ETECSA…")
+        regla.onNodeWithTag("saldo").performClick()
+        esperarTexto("Preguntando a ETECSA…")
         guardar("consultando")
         espera.complete(Unit)
         esperarTexto("Tu saldo es de 250,00 CUP")
@@ -108,7 +111,7 @@ class InicioTest {
     @Test fun sinSenalDiceQuePasaYOfreceSalida() {
         fallo = RespuestaUssd.Fallida("No hay señal o la red no deja consultar ahora.", org.arviko.connect.telefonia.Salida.MARCADOR)
         preparar()
-        regla.onAllNodesWithText("Saldo").onLast().performClick()
+        regla.onNodeWithTag("saldo").performClick()
         esperarTexto("No se pudo consultar")
         regla.onNodeWithText("No hay señal", substring = true).assertExists()
         regla.onNodeWithText("Reintentar").assertExists()
@@ -139,19 +142,19 @@ class InicioTest {
 
     @Test fun etecsaOcupadaNoBorraElUltimoSaldo() {
         preparar()
-        regla.onAllNodesWithText("Saldo").onLast().performClick()
+        regla.onNodeWithTag("saldo").performClick()
         esperarTexto("Tu saldo es de 250,00 CUP")
         regla.onNodeWithText("Cerrar").performClick()
         repeat(40) { avanzar() }
         fallo = RespuestaUssd.Fallida(org.arviko.connect.telefonia.ETECSA_OCUPADA)
-        regla.onAllNodesWithText("Saldo").onLast().performClick()
+        regla.onNodeWithTag("saldo").performClick()
         esperarTexto("ETECSA está ocupada")
         regla.onNodeWithText("250,00").assertExists()
     }
 
     @Test fun actualizarTodoLlenaElPanel() {
         preparar()
-        regla.onNodeWithText("Actualizar todo").performClick()
+        regla.onNodeWithContentDescription("Actualizar saldo, bono y datos").performClick()
         esperarTexto("Podrás recargar después del 27 de diciembre")
         regla.onNodeWithText("Cerrar").performClick()
         repeat(10) { avanzar() }
@@ -165,7 +168,7 @@ class InicioTest {
         regla.mainClock.autoAdvance = true
         regla.waitForIdle()
         regla.mainClock.autoAdvance = false
-        regla.onNodeWithText("Saldo a otro número").performScrollTo().performClick()
+        regla.onNodeWithText("A otro número Cubacel").performScrollTo().performClick()
         regla.mainClock.autoAdvance = true
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Número Cubacel").fetchSemanticsNodes().isNotEmpty() }
         regla.mainClock.autoAdvance = false

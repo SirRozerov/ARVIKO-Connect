@@ -160,7 +160,7 @@ private fun Modifier.halo(negroPuro: Boolean): Modifier {
     val c = MaterialTheme.colorScheme
     if (negroPuro) return this
     val oscuro = c.background.luminance() < 0.2f
-    val tono = org.arviko.connect.core.designsystem.Marca.Azul.copy(alpha = if (oscuro) 0.35f else 0.12f)
+    val tono = org.arviko.connect.core.designsystem.Marca.Azul.copy(alpha = if (oscuro) 0.12f else 0.05f)
     return drawBehind {
         drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(tono, androidx.compose.ui.graphics.Color.Transparent),
             center = androidx.compose.ui.geometry.Offset(size.width * 0.05f, 0f), radius = size.width * 0.95f))

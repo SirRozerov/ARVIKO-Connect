@@ -1,5 +1,6 @@
 package org.arviko.connect.acerca
 
+import org.arviko.connect.ui.BotonPrincipal
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,7 +78,7 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
                     }, style = MaterialTheme.typography.bodySmall, color = col.secondary, modifier = Modifier.padding(top = 4.dp))
                 }
             }
-            Button(onClick = { buscando = true; alcance.launch { resultado = buscar(); buscando = false } }, enabled = !buscando,
+            BotonPrincipal(onClick = { buscando = true; alcance.launch { resultado = buscar(); buscando = false } }, enabled = !buscando,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).graphicsLayer { scaleX = respira; scaleY = respira }) {
                 if (buscando) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -92,7 +93,7 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
                     title = { Text("Versión ${r.v.nombre} disponible") },
                     text = { Text(r.v.notas.ifBlank { "Hay una versión nueva de ARVIKO Connect." } +
                         "\n\nSe abrirá la descarga en tu navegador; Android te pedirá permiso para instalarla. Tus datos se quedan.") },
-                    confirmButton = { Button(onClick = { abrirWeb(c, r.v.url); resultado = null }) { Text("Descargar") } },
+                    confirmButton = { BotonPrincipal(onClick = { abrirWeb(c, r.v.url); resultado = null }) { Text("Descargar") } },
                     dismissButton = { TextButton(onClick = { resultado = null }) { Text("Ahora no") } },
                 )
                 else -> {}
@@ -163,7 +164,7 @@ fun BloqueReportar(modifier: Modifier = Modifier) {
     Bloque("Reportar un fallo o sugerir", Iconos.Info, modifier) {
         Text("Se abre tu app de correo con el mensaje a la vista: tú decides qué envías. No se adjunta nada.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = {
+        BotonPrincipal(onClick = {
             val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).putExtra(Intent.EXTRA_EMAIL, arrayOf(CORREO))
                 .putExtra(Intent.EXTRA_SUBJECT, "ARVIKO Connect ${BuildConfig.VERSION_NAME}: fallo o sugerencia")
                 .putExtra(Intent.EXTRA_TEXT, cuerpoCorreo(BuildConfig.VERSION_NAME, android.os.Build.VERSION.SDK_INT))

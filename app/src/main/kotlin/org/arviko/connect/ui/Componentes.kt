@@ -87,3 +87,26 @@ fun CajaIcono(icono: ImageVector, color: Color, tamano: Dp = 36.dp) {
         Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(tamano * 0.55f))
     }
 }
+
+/** Azul de marca para el botón principal: blanco encima da 4,56:1 (AA) en oscuro y en claro. */
+val AZUL_BOTON = Color(0xFF0A6CFF)
+
+/**
+ * El ÚNICO botón principal de la app: sólido #0A6CFF y texto blanco. Secundario = OutlinedButton;
+ * destructivo = rojo (cerrar sesión, borrar). Así todos los botones se ven de la misma familia.
+ */
+@Composable
+fun BotonPrincipal(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp),
+    colors: androidx.compose.material3.ButtonColors = androidx.compose.material3.ButtonDefaults.buttonColors(
+        containerColor = AZUL_BOTON, contentColor = Color.White,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.material3.ButtonDefaults.ContentPadding,
+    interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) = androidx.compose.material3.Button(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, colors = colors,
+    elevation = null, contentPadding = contentPadding, interactionSource = interactionSource, content = content)

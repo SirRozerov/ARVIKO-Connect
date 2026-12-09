@@ -411,7 +411,7 @@ fun ConTelefonia(contenido: @Composable () -> Unit) {
                     Text("Para preguntar a ETECSA y leer su respuesta, Android pide el permiso «Teléfono».")
                     Text("ARVIKO solo lo usa para las consultas que tú pulses. No hace llamadas ni compras por su cuenta.")
                 } },
-                confirmButton = { Button(onClick = { t.pedirPermiso() }) { Text("Dar permiso") } },
+                confirmButton = { BotonPrincipal(onClick = { t.pedirPermiso() }) { Text("Dar permiso") } },
                 dismissButton = { TextButton(onClick = { t.pendiente = null; t.alMarcador(codigo) }) { Text("Marcar yo") } })
         }
     }
