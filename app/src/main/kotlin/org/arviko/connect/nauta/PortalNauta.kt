@@ -121,7 +121,7 @@ object PortalNauta {
         }
         val texto = LectorHtml.texto(p.html)
         if (AVISOS_MAL.containsMatchIn(texto) && !CIERRE.containsMatchIn(p.html)) return ResultadoLogin.Rechazado(texto.take(200))
-        return ResultadoLogin.Conectado(datosCierre(p))
+        return ResultadoLogin.Conectado(conDatosDePagina(datosCierre(p), p.html))
     }
 
     /** Busca cómo cerrar la sesión: un formulario o un enlace de salida (con sus datos ocultos). */
@@ -134,6 +134,36 @@ object PortalNauta {
             if (oficial(url)) return DatosSesion(url, "get", emptyList())
         }
         return null
+    }
+
+    /** Consulta de tiempo del portal oficial (mismo dominio y TLS estricto que la entrada). */
+    const val CONSULTA = "https://secure.etecsa.net:8443/EtecsaQueryServlet"
+    private val HHMMSS = Regex("""^\s*(\d{1,3}):([0-5]\d):([0-5]\d)\s*$""")
+
+    /** Campos de la sesión que el portal usa para identificarla (si los deja en la página). */
+    private val CLAVES_SESION = listOf("ATTRIBUTE_UUID", "CSRFHW", "wlanuserip", "loggerId", "username")
+
+    /** «hh:mm:ss» exacto → segundos; cualquier otra cosa → null (no se inventa nada). */
+    fun leerTiempo(texto: String): Long? = HHMMSS.find(texto)?.destructured?.let { (h, m, s) -> h.toLong() * 3600 + m.toLong() * 60 + s.toLong() }
+
+    /**
+     * Tiempo que le queda a la cuenta según el portal, o null si no lo dice claro.
+     * Solo se pregunta si la sesión trae su identificador (ATTRIBUTE_UUID); nunca se manda la contraseña.
+     */
+    fun tiempoRestante(t: Transporte, s: DatosSesion): Long? = runCatching {
+        if (s.campos.none { it.first.equals("ATTRIBUTE_UUID", true) && it.second.isNotBlank() }) return null
+        val campos: List<Pair<String, Any>> = listOf("op" to "getLeftTime") +
+            s.campos.filter { (n, _) -> CLAVES_SESION.any { it.equals(n, true) } }
+        leerTiempo(LectorHtml.texto(t.post(CONSULTA, campos).html))
+    }.getOrNull()
+
+    /** Si la página de «conectado» deja los datos de la sesión en su código (NOMBRE=valor), se añaden. */
+    fun conDatosDePagina(d: DatosSesion?, html: String): DatosSesion? {
+        val extra = CLAVES_SESION.mapNotNull { n ->
+            Regex("""\b${n}\s*[=:]\s*["']?([A-Za-z0-9._@-]{1,128})""").find(html)?.let { n to it.groupValues[1] }
+        }.filter { (n, _) -> d?.campos?.none { it.first.equals(n, true) } ?: true }
+        if (extra.isEmpty()) return d
+        return d?.copy(campos = d.campos + extra) ?: if (extra.any { it.first == "ATTRIBUTE_UUID" }) DatosSesion("", "post", extra) else null
     }
 
     fun cerrar(t: Transporte, s: DatosSesion): Boolean = runCatching {

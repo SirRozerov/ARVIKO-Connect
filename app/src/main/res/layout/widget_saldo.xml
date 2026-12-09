@@ -53,6 +53,19 @@
         android:textSize="13sp"
         android:visibility="gone" />
 
+    <LinearLayout
+        android:id="@+id/widget_nauta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView android:id="@+id/widget_nauta_texto" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:maxLines="1" android:text="Nauta conectado · " android:textColor="#1BFBFD" android:textSize="13sp" android:textStyle="bold" />
+        <Chronometer android:id="@+id/widget_nauta_tiempo" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#F2F3FF" android:textSize="13sp" android:textStyle="bold" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/widget_recarga"
         android:layout_width="wrap_content"

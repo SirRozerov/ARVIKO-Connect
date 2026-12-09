@@ -76,4 +76,27 @@ class PortalNautaTest {
         assertTrue(PortalNauta.cerrar(t, DatosSesion("https://secure.etecsa.net:8443/LogoutServlet", "post", listOf("ATTRIBUTE_UUID" to "U"))))
         assertEquals(listOf("ATTRIBUTE_UUID" to "U"), t.posts.single().second)
     }
+
+    /** Tiempo restante: solo «hh:mm:ss» exacto cuenta; cualquier otra respuesta no se enseña. */
+    @Test fun tiempoRestanteSoloSiElPortalLoDiceClaro() {
+        assertEquals(3723L, PortalNauta.leerTiempo("01:02:03"))
+        assertEquals(360000L, PortalNauta.leerTiempo(" 100:00:00 "))
+        assertEquals(null, PortalNauta.leerTiempo("errorop"))
+        assertEquals(null, PortalNauta.leerTiempo("Usted está conectado 01:02:03 hace rato"))
+        val d = DatosSesion("https://secure.etecsa.net:8443/LogoutServlet", "post", listOf("ATTRIBUTE_UUID" to "UUID-PRUEBA", "username" to "u@nauta.com.cu"))
+        val t = Simulado(Pagina("", ""), Pagina(PortalNauta.CONSULTA, "02:30:00"))
+        assertEquals(9000L, PortalNauta.tiempoRestante(t, d))
+        assertEquals(PortalNauta.CONSULTA, t.posts.single().first)
+        assertEquals(listOf("op" to "getLeftTime", "ATTRIBUTE_UUID" to "UUID-PRUEBA", "username" to "u@nauta.com.cu"), t.posts.single().second)
+        assertTrue(t.posts.single().second.none { it.first.contains("pass", true) })
+        // Sin identificador de sesión no se pregunta; con respuesta rara, null.
+        assertEquals(null, PortalNauta.tiempoRestante(Simulado(Pagina("", ""), null), d.copy(campos = emptyList())))
+        assertEquals(null, PortalNauta.tiempoRestante(Simulado(Pagina("", ""), Pagina("", "<html>error</html>")), d))
+    }
+
+    @Test fun recogeLosDatosDeSesionDelCodigoDeLaPagina() {
+        val html = "<script>var urlParam = 'ATTRIBUTE_UUID=ABC123&CSRFHW=x9&wlanuserip=10.0.0.5';</script>"
+        val d = PortalNauta.conDatosDePagina(DatosSesion("https://secure.etecsa.net:8443/LogoutServlet", "get", emptyList()), html)!!
+        assertEquals(listOf("ATTRIBUTE_UUID" to "ABC123", "CSRFHW" to "x9", "wlanuserip" to "10.0.0.5"), d.campos)
+    }
 }

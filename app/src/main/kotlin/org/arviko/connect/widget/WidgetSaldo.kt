@@ -89,6 +89,17 @@ class WidgetSaldo : AppWidgetProvider() {
                 setTextViewText(R.id.widget_datos, d.datos)
                 setViewVisibility(R.id.widget_datos, if (d.datos.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
                 setTextViewText(R.id.widget_actualizado, d.actualizado)
+                // Nauta: conectado con el tiempo restante (cuenta atrás) o el que llevas.
+                val inicio = org.arviko.connect.datos.ContadorSesion.inicio(c)
+                setViewVisibility(R.id.widget_nauta, if (inicio != null) android.view.View.VISIBLE else android.view.View.GONE)
+                if (inicio != null) {
+                    val ahora = System.currentTimeMillis()
+                    val fin = org.arviko.connect.nauta.SesionNauta.restante(c)?.let { (seg, en) -> en + seg * 1000 }?.takeIf { it > ahora }
+                    val base = android.os.SystemClock.elapsedRealtime() + ((fin ?: inicio) - ahora)
+                    setTextViewText(R.id.widget_nauta_texto, if (fin != null) "Nauta · te quedan " else "Nauta conectado · ")
+                    setChronometer(R.id.widget_nauta_tiempo, base, null, true)
+                    setChronometerCountDown(R.id.widget_nauta_tiempo, fin != null)
+                }
                 abrir?.let { setOnClickPendingIntent(R.id.widget_raiz, it) }
             }
             ids.forEach { am.updateAppWidget(it, v) }

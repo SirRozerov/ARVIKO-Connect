@@ -1,5 +1,7 @@
 package org.arviko.connect.ui
 
+import androidx.compose.material3.Icon
+import org.arviko.connect.core.designsystem.Marca
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
@@ -165,7 +167,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
     val alcance = rememberCoroutineScope()
 
     if (sesion.cuenta != null) {
-        EstadoSesionDirecta(sesion, Modifier.aparecer(0))
+        EstadoSesionDirecta(sesion, usables.firstOrNull { it.id == sesion.id }?.usuario, Modifier.aparecer(0))
     } else Bloque("Conectarte al Wi-Fi", Iconos.Wifi, Modifier.aparecer(0)) {
         if (usables.isEmpty()) {
             // Sin cuentas: la misma pantalla, con un hueco para la primera cuenta.
@@ -454,10 +456,15 @@ private fun Autocompletado(modifier: Modifier = Modifier) {
 /** Estado de la sesión abierta con «Autenticar» (se recuerda aunque se cierre la app). */
 class SesionDirecta(private val c: Context) {
     var cuenta by mutableStateOf(org.arviko.connect.nauta.SesionNauta.alias(c))
+    var id by mutableStateOf(org.arviko.connect.nauta.SesionNauta.cuenta(c))
+    var restante by mutableStateOf(org.arviko.connect.nauta.SesionNauta.restante(c))
     var inicio by mutableStateOf(org.arviko.connect.datos.ContadorSesion.inicio(c))
     var trabajando by mutableStateOf(false)
     var mensaje by mutableStateOf<String?>(null)
-    fun refrescar() { cuenta = org.arviko.connect.nauta.SesionNauta.alias(c); inicio = org.arviko.connect.datos.ContadorSesion.inicio(c) }
+    fun refrescar() {
+        cuenta = org.arviko.connect.nauta.SesionNauta.alias(c); id = org.arviko.connect.nauta.SesionNauta.cuenta(c)
+        restante = org.arviko.connect.nauta.SesionNauta.restante(c); inicio = org.arviko.connect.datos.ContadorSesion.inicio(c)
+    }
 }
 
 @Composable
@@ -469,52 +476,261 @@ private fun rememberSesionDirecta(): SesionDirecta {
 }
 
 @Composable
-private fun EstadoSesionDirecta(s: SesionDirecta, modifier: Modifier = Modifier) {
+private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, modifier: Modifier = Modifier) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
-    var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(s.inicio) { while (s.inicio != null) { ahora = System.currentTimeMillis(); delay(1000) } }
-    Bloque("Conectado", Iconos.Wifi, modifier) {
-        // Círculo grande de estado: el tiempo conectado dentro, la mascota encima.
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Mascota(EstadoMascota.EXITO, tamano = 64.dp)
-            val col = MaterialTheme.colorScheme
-            val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
-            val pulso = if (quieta) 1f else androidx.compose.animation.core.rememberInfiniteTransition(label = "pulso").animateFloat(0.55f, 1f,
-                androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600), androidx.compose.animation.core.RepeatMode.Reverse), label = "p").value
-            Box(Modifier.padding(top = 8.dp).size(200.dp), contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(col.secondary.copy(alpha = 0.12f))
-                    drawCircle(col.secondary.copy(alpha = pulso), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx()),
-                        radius = size.minDimension / 2 - 4.dp.toPx())
-                }
+    val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+    // Un solo reloj por segundo; lo leen el texto del contador y el dibujo del aro, no toda la pantalla.
+    val ahora = remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { ahora.longValue = System.currentTimeMillis(); delay(1000 - ahora.longValue % 1000) } }
+    // El portal puede decir cuánto queda: se pregunta al entrar y cada 5 minutos (si no lo dice, no se inventa).
+    LaunchedEffect(s.inicio) {
+        while (s.inicio != null) {
+            runCatching { org.arviko.connect.nauta.NautaDirecto.refrescarRestante(contexto) }
+            s.refrescar(); delay(5 * 60_000L)
+        }
+    }
+    val fin = s.restante?.let { (seg, en) -> en + seg * 1000 }
+    val total = s.restante?.first?.times(1000)
+    var confirmarCierre by remember { mutableStateOf(false) }
+    var verAviso by remember { mutableStateOf(false) }
+    var aviso by remember { mutableStateOf(org.arviko.connect.nauta.AvisoNauta.actual(contexto)) }
+
+    fun cerrar() {
+        s.trabajando = true
+        alcance.launch {
+            val ok = org.arviko.connect.nauta.NautaDirecto.cerrar(contexto)
+            s.mensaje = if (ok) "Sesión cerrada en ETECSA." else
+                "No pude confirmar el cierre con ETECSA. Si sigues conectado, ciérrala en la ventana oficial."
+            s.trabajando = false; s.refrescar(); aviso = null
+            if (!ok) abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443"))
+        }
+    }
+
+    // Tarjeta principal con los colores de ARVIKO (marino → azul), igual en claro y oscuro: texto blanco, contraste AA.
+    androidx.compose.material3.Surface(shape = RoundedCornerShape(32.dp), color = androidx.compose.ui.graphics.Color.Transparent,
+        modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(MARINO, AZUL_HONDO)))
+            .padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PastillaConectado(quieta)
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                MascotaFlotando(quieta)
+            }
+            Box(Modifier.padding(top = 4.dp).size(236.dp), contentAlignment = Alignment.Center) {
+                AroNauta(ahora, fin, total, quieta)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Conectado", style = MaterialTheme.typography.labelLarge, color = col.secondary, fontWeight = FontWeight.Bold)
-                    s.inicio?.let { desde ->
-                        val seg = ((ahora - desde) / 1000).coerceAtLeast(0)
-                        Text("%d:%02d:%02d".format(seg / 3600, (seg / 60) % 60, seg % 60),
-                            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold,
-                            modifier = Modifier.semantics { contentDescription = "Tiempo conectado ${seg / 3600} horas ${(seg / 60) % 60} minutos" })
-                    }
-                    Text(s.cuenta.orEmpty(), style = MaterialTheme.typography.labelSmall, color = col.onSurfaceVariant)
+                    Text(if (fin != null) "Tiempo restante" else "Tiempo de sesión", style = MaterialTheme.typography.labelLarge,
+                        color = BLANCO_SUAVE)
+                    if (fin != null) Cuenta(ahora, hasta = fin, grande = true)
+                    else s.inicio?.let { Cuenta(ahora, desde = it, grande = true) }
+                    if (fin != null) s.inicio?.let { Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("conectado ", style = MaterialTheme.typography.labelMedium, color = BLANCO_SUAVE)
+                        Cuenta(ahora, desde = it, grande = false)
+                    } }
                 }
+            }
+            if (fin == null) androidx.compose.material3.Surface(color = BLANCO.copy(alpha = 0.1f), shape = RoundedCornerShape(50)) {
+                Text("Tiempo restante no disponible", style = MaterialTheme.typography.labelMedium, color = BLANCO_SUAVE,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+            TarjetaCuenta(s.cuenta.orEmpty(), usuario, s.inicio, Modifier.padding(top = 16.dp))
+        }
+    }
+
+    s.mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
+    val hora = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+    androidx.compose.material3.OutlinedButton(onClick = { verAviso = true }, shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Icon(Iconos.Reloj, null, Modifier.size(20.dp))
+        Text(aviso?.let { (cuando, cierra) -> (if (cierra) "Se cierra sola a las " else "Aviso a las ") +
+            hora.format(java.time.Instant.ofEpochMilli(cuando).atZone(java.time.ZoneId.systemDefault())) } ?: "Aviso de tiempo",
+            style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
+    }
+    val toque = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Button(onClick = { confirmarCierre = true }, enabled = !s.trabajando, interactionSource = toque, shape = RoundedCornerShape(20.dp),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ROJO_CIERRE, contentColor = BLANCO),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).rebote(toque)) {
+        Text(if (s.trabajando) "Cerrando…" else "Cerrar sesión", style = MaterialTheme.typography.titleMedium)
+    }
+    Text("Cierra la sesión al terminar para no gastar tiempo de tu cuenta.", style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+    if (confirmarCierre) AlertDialog(onDismissRequest = { confirmarCierre = false },
+        title = { Text("¿Cerrar la sesión Nauta?") },
+        text = { Text("Se desconecta internet de esta Wi-Fi y deja de contar tu tiempo.") },
+        confirmButton = { Button(onClick = { confirmarCierre = false; cerrar() },
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Cerrar sesión") } },
+        dismissButton = { TextButton(onClick = { confirmarCierre = false }) { Text("Seguir conectado") } })
+
+    if (verAviso) HojaAvisoTiempo(aviso, alCerrar = { verAviso = false }, alGuardar = { min, cierra ->
+        org.arviko.connect.nauta.AvisoNauta.programar(contexto, min, cierra); aviso = org.arviko.connect.nauta.AvisoNauta.actual(contexto); verAviso = false
+    }, alQuitar = { org.arviko.connect.nauta.AvisoNauta.cancelar(contexto); aviso = null; verAviso = false })
+}
+
+private val MARINO = androidx.compose.ui.graphics.Color(0xFF020F4F)
+private val AZUL_HONDO = androidx.compose.ui.graphics.Color(0xFF0A3FA8)
+private val CIAN = androidx.compose.ui.graphics.Color(0xFF1BFBFD)
+private val TURQUESA = androidx.compose.ui.graphics.Color(0xFF5EF0E6)
+private val BLANCO = androidx.compose.ui.graphics.Color.White
+private val ROJO_CIERRE = androidx.compose.ui.graphics.Color(0xFFC62828)
+private val BLANCO_SUAVE = androidx.compose.ui.graphics.Color(0xFFD5E2FF)
+
+/** Contador: solo este texto se recompone cada segundo. [hasta]: cuenta atrás; [desde]: lo que llevas. */
+@Composable
+private fun Cuenta(ahora: androidx.compose.runtime.State<Long>, desde: Long? = null, hasta: Long? = null, grande: Boolean) {
+    val seg = (if (hasta != null) (hasta - ahora.value) / 1000 else (ahora.value - (desde ?: ahora.value)) / 1000).coerceAtLeast(0)
+    val texto = "%d:%02d:%02d".format(seg / 3600, (seg / 60) % 60, seg % 60)
+    Text(texto, color = BLANCO, fontWeight = FontWeight.Bold,
+        style = (if (grande) MaterialTheme.typography.displayMedium else MaterialTheme.typography.labelLarge).copy(fontFeatureSettings = CIFRAS),
+        modifier = Modifier.semantics {
+            contentDescription = (if (hasta != null) "Quedan " else if (grande) "Tiempo de sesión " else "Conectado ") +
+                "${seg / 3600} horas ${(seg / 60) % 60} minutos"
+        })
+}
+
+/** Aro grande: con tiempo restante, lo que queda en degradado ARVIKO; sin él, un arco que gira suave. */
+@Composable
+private fun AroNauta(ahora: androidx.compose.runtime.State<Long>, fin: Long?, total: Long?, quieta: Boolean) {
+    val giro = if (quieta || fin != null) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "giro")
+        .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000,
+            easing = androidx.compose.animation.core.LinearEasing)), label = "g")
+    val degradado = remember { androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Marca.AzulClaro, CIAN, TURQUESA, Marca.AzulClaro)) }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = giro?.value ?: 0f }) {
+        val grosor = 14.dp.toPx()
+        val radio = size.minDimension / 2 - grosor
+        val arco = androidx.compose.ui.graphics.drawscope.Stroke(grosor, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(BLANCO.copy(alpha = 0.06f), radius = radio - grosor)
+        drawCircle(BLANCO.copy(alpha = 0.12f), radius = radio, style = androidx.compose.ui.graphics.drawscope.Stroke(grosor))
+        val barrido = if (fin != null && total != null && total > 0) 360f * ((fin - ahora.value).toFloat() / total).coerceIn(0f, 1f) else 100f
+        val tl = androidx.compose.ui.geometry.Offset(center.x - radio, center.y - radio)
+        val tam = androidx.compose.ui.geometry.Size(radio * 2, radio * 2)
+        // Halo suave debajo del arco (barato: un trazo más ancho y transparente).
+        drawArc(CIAN.copy(alpha = 0.18f), -90f, barrido, false, tl, tam, style = androidx.compose.ui.graphics.drawscope.Stroke(grosor * 2.2f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawArc(degradado, -90f, barrido, false, tl, tam, style = arco)
+    }
+}
+
+@Composable
+private fun PastillaConectado(quieta: Boolean) {
+    val alfa = if (quieta) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "punto").animateFloat(0.35f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
+    androidx.compose.material3.Surface(color = CIAN.copy(alpha = 0.14f), shape = RoundedCornerShape(50),
+        border = androidx.compose.foundation.BorderStroke(1.dp, CIAN.copy(alpha = 0.4f))) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).graphicsLayer { alpha = alfa?.value ?: 1f }.background(CIAN, androidx.compose.foundation.shape.CircleShape))
+            Text("Conectado", color = CIAN, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+/** La mascota sube y baja despacio (solo en la capa gráfica: no recompone nada). */
+@Composable
+private fun MascotaFlotando(quieta: Boolean) {
+    val y = if (quieta) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "flota").animateFloat(-3f, 3f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1800), androidx.compose.animation.core.RepeatMode.Reverse), label = "y")
+    Box(Modifier.graphicsLayer { translationY = (y?.value ?: 0f) * density }) { Mascota(EstadoMascota.EXITO, tamano = 56.dp) }
+}
+
+/** Cuenta conectada (sin contraseña) y pastillas: desde qué hora, tipo de cuenta y velocidad aproximada. */
+@Composable
+private fun TarjetaCuenta(alias: String, usuario: String?, inicio: Long?, modifier: Modifier = Modifier) {
+    androidx.compose.material3.Surface(color = BLANCO.copy(alpha = 0.08f), shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, BLANCO.copy(alpha = 0.12f)), modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).background(CIAN.copy(alpha = 0.16f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Iconos.Wifi, null, tint = CIAN, modifier = Modifier.size(22.dp))
+                }
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(alias.ifBlank { "Tu cuenta" }, color = BLANCO, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    usuario?.let { Text(it, color = BLANCO_SUAVE, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+                }
+            }
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                inicio?.let { Pastilla("Desde " + java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+                    .format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()))) }
+                Pastilla(usuario?.let { org.arviko.connect.datos.UsuarioNauta.tipo(it) } ?: "Wi-Fi ETECSA")
+                Velocidad()
             }
         }
-        Text("Función en pruebas. Cierra la sesión al terminar para no gastar tiempo.",
-            style = MaterialTheme.typography.bodySmall, color = ConnectTheme.estado.aviso, modifier = Modifier.padding(top = 6.dp))
-        s.mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp)) }
-        Button(onClick = {
-            s.trabajando = true
-            alcance.launch {
-                val ok = org.arviko.connect.nauta.NautaDirecto.cerrar(contexto)
-                s.mensaje = if (ok) "Sesión cerrada en ETECSA." else
-                    "No pude confirmar el cierre con ETECSA. Si sigues conectado, ciérrala en la ventana oficial."
-                s.trabajando = false; s.refrescar()
-                if (!ok) abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443"))
+    }
+}
+
+@Composable
+private fun Pastilla(texto: String) {
+    androidx.compose.material3.Surface(color = BLANCO.copy(alpha = 0.1f), shape = RoundedCornerShape(50)) {
+        Text(texto, color = BLANCO, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+    }
+}
+
+/** Velocidad de bajada aproximada (todo el teléfono), cada 2 s; si Android no la da, no sale. */
+@Composable
+private fun Velocidad() {
+    var bps by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) {
+        var antes = android.net.TrafficStats.getTotalRxBytes()
+        if (antes < 0) return@LaunchedEffect
+        while (true) {
+            delay(2000)
+            val ya = android.net.TrafficStats.getTotalRxBytes()
+            bps = ((ya - antes) / 2).coerceAtLeast(0); antes = ya
+        }
+    }
+    bps?.let { b -> Pastilla("↓ " + when {
+        b >= 1_048_576 -> "%.1f MB/s".format(b / 1_048_576.0)
+        b >= 1024 -> "${b / 1024} KB/s"
+        else -> "$b B/s"
+    }) }
+}
+
+/** Hoja «Aviso de tiempo»: avisar en 15/30/60 min o en los que digas; opción de cerrar la sesión sola. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun HojaAvisoTiempo(actual: Pair<Long, Boolean>?, alCerrar: () -> Unit, alGuardar: (Int, Boolean) -> Unit, alQuitar: () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = alCerrar) { ContenidoAvisoTiempo(actual, alGuardar, alQuitar) }
+}
+
+@Composable
+internal fun ContenidoAvisoTiempo(actual: Pair<Long, Boolean>?, alGuardar: (Int, Boolean) -> Unit, alQuitar: () -> Unit) {
+    var minutos by remember { mutableStateOf(30) }
+    var propio by remember { mutableStateOf("") }
+    var cierra by remember { mutableStateOf(actual?.second ?: false) }
+    run {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mascota(EstadoMascota.VACIO, tamano = 48.dp)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text("Aviso de tiempo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Te aviso para que no se te vaya el tiempo.", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-        }, enabled = !s.trabajando, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 60.dp)) {
-            Text(if (s.trabajando) "Cerrando…" else "Cerrar sesión", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(15, 30, 60).forEach { m ->
+                    androidx.compose.material3.FilterChip(selected = propio.isBlank() && minutos == m, onClick = { minutos = m; propio = "" },
+                        label = { Text("$m min") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp))
+                }
+            }
+            androidx.compose.material3.OutlinedTextField(propio, { propio = it.filter(Char::isDigit).take(3) }, singleLine = true,
+                label = { Text("Otro (minutos)") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Cerrar sesión sola al llegar", style = MaterialTheme.typography.bodyLarge)
+                    Text("Además del aviso, ARVIKO cierra la sesión.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(cierra, { cierra = it })
+            }
+            val elegidos = propio.toIntOrNull()?.takeIf { it in 1..720 } ?: minutos
+            Button(onClick = { alGuardar(elegidos, cierra) }, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text("Avisarme en $elegidos min", style = MaterialTheme.typography.titleSmall)
+            }
+            if (actual != null) TextButton(onClick = alQuitar, modifier = Modifier.fillMaxWidth()) { Text("Quitar el aviso") }
         }
     }
 }

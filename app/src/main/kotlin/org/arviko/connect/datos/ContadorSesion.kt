@@ -35,10 +35,17 @@ object ContadorSesion {
     fun terminar(c: Context) {
         prefs(c).edit().remove(CLAVE).apply()
         NotificationManagerCompat.from(c).cancel(ID)
+        org.arviko.connect.widget.WidgetSaldo.actualizar(c)
     }
 
+    /** Repinta la notificación (p. ej. cuando el portal da el tiempo restante). */
+    fun renotificar(c: Context) { inicio(c)?.let { notificar(c, it) } }
+
     private fun notificar(c: Context, inicio: Long) {
+        org.arviko.connect.widget.WidgetSaldo.actualizar(c)
         val directa = org.arviko.connect.nauta.SesionNauta.cuenta(c) != null
+        // Con el tiempo restante del portal, la notificación cuenta hacia atrás; si no, cuenta lo que llevas.
+        val fin = org.arviko.connect.nauta.SesionNauta.restante(c)?.let { (seg, en) -> en + seg * 1000 }?.takeIf { it > System.currentTimeMillis() }
         val nm = NotificationManagerCompat.from(c)
         if (!nm.areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= 26) {
@@ -54,8 +61,12 @@ object ContadorSesion {
         val n = NotificationCompat.Builder(c, CANAL)
             .setSmallIcon(R.drawable.ic_notificacion)
             .setContentTitle(prefs(c).getString("titulo", null) ?: "Sesión Nauta abierta")
-            .setContentText(if (directa) "Toca «Cerrar sesión» al terminar." else "Recuerda cerrarla en la ventana oficial.")
-            .setWhen(inicio).setShowWhen(true).setUsesChronometer(true)
+            .setContentText(when {
+                fin != null -> "Tiempo restante de tu cuenta. Toca «Cerrar sesión» al terminar."
+                directa -> "Tiempo conectado. Toca «Cerrar sesión» al terminar."
+                else -> "Recuerda cerrarla en la ventana oficial."
+            })
+            .setWhen(fin ?: inicio).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(fin != null)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(abrir)

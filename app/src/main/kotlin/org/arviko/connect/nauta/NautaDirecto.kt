@@ -138,6 +138,12 @@ object SesionNauta {
     }.getOrNull()
 
     fun borrar(c: Context) = prefs(c).edit().clear().apply()
+
+    /** Tiempo restante que dio el portal (segundos) y cuándo se midió; no es secreto. */
+    fun restante(c: Context): Pair<Long, Long>? = prefs(c).takeIf { it.contains("restante_s") }?.let { it.getLong("restante_s", 0) to it.getLong("restante_en", 0) }
+
+    fun guardarRestante(c: Context, segundos: Long, ahora: Long = System.currentTimeMillis()) =
+        prefs(c).edit().putLong("restante_s", segundos).putLong("restante_en", ahora).apply()
 }
 
 /** Inicio y cierre de sesión directos (FUNCIÓN EN PRUEBAS). */
@@ -157,16 +163,25 @@ object NautaDirecto {
         }
         if (r is ResultadoLogin.Conectado) {
             SesionNauta.guardar(c, cuenta, r.sesion)
+            r.sesion?.let { d -> runCatching { PortalNauta.tiempoRestante(TransporteWifi(red), d) }.getOrNull()?.let { SesionNauta.guardarRestante(c, it) } }
             ContadorSesion.iniciar(c, titulo = "Conectado con ${cuenta.alias}")
         }
         r
+    }
+
+    /** Vuelve a preguntar al portal cuánto tiempo queda (si la sesión lo permite). */
+    suspend fun refrescarRestante(c: Context): Long? = withContext(Dispatchers.IO) {
+        val d = SesionNauta.leer(c) ?: return@withContext null
+        val red = redWifi(c) ?: return@withContext null
+        PortalNauta.tiempoRestante(TransporteWifi(red), d)?.also { SesionNauta.guardarRestante(c, it); ContadorSesion.renotificar(c) }
     }
 
     /** Cierra en ETECSA si se puede; en todo caso deja de contar. Devuelve si ETECSA confirmó. */
     suspend fun cerrar(c: Context): Boolean = withContext(Dispatchers.IO) {
         val datos = SesionNauta.leer(c)
         val red = redWifi(c)
-        val ok = datos != null && red != null && PortalNauta.cerrar(TransporteWifi(red), datos)
+        val ok = datos != null && datos.urlCierre.isNotBlank() && red != null && PortalNauta.cerrar(TransporteWifi(red), datos)
+        AvisoNauta.cancelar(c)
         SesionNauta.borrar(c)
         ContadorSesion.terminar(c)
         ok

@@ -1,5 +1,8 @@
 package org.arviko.connect.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -93,5 +96,100 @@ class NautaTest {
         }
         org.arviko.connect.datos.ContadorSesion.terminar(app)
         app.getSharedPreferences("sesion_nauta_directa", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    private fun conectar(restante: Long?) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("sesion_nauta_directa", android.content.Context.MODE_PRIVATE).edit().clear()
+            .putString("cuenta", "a").putString("alias", "Casa").commit()
+        restante?.let { org.arviko.connect.nauta.SesionNauta.guardarRestante(app, it) }
+        org.arviko.connect.datos.ContadorSesion.iniciar(app, System.currentTimeMillis() - 1_520_000)
+    }
+
+    private fun limpiar() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.arviko.connect.datos.ContadorSesion.terminar(app)
+        org.arviko.connect.nauta.AvisoNauta.cancelar(app)
+        app.getSharedPreferences("sesion_nauta_directa", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    private fun capturar(nombre: String) {
+        val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas", "nauta-premium").apply { mkdirs() }
+        java.io.File(dir, "$nombre.png").outputStream().use {
+            regla.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    private fun premium(modo: org.arviko.connect.core.designsystem.ModoTema, restante: Long?, nombre: String) {
+        conectar(restante)
+        regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(modo, reducirAnimaciones = true)) }
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Cerrar sesión").fetchSemanticsNodes().isNotEmpty() }
+        if (restante != null) {
+            regla.onNodeWithText("Tiempo restante").assertExists()
+            regla.onNodeWithText("Tiempo restante no disponible").assertDoesNotExist()
+        } else regla.onNodeWithText("Tiempo restante no disponible").assertExists()
+        regla.onNodeWithText("Aviso de tiempo").assertExists()
+        capturar(nombre)
+    }
+
+    @Test fun premiumConTiempoOscuro() { try { premium(org.arviko.connect.core.designsystem.ModoTema.OSCURO, 4 * 3600 + 1234, "nauta-conectado-oscuro") } finally { limpiar() } }
+    @Test fun premiumConTiempoClaro() { try { premium(org.arviko.connect.core.designsystem.ModoTema.CLARO, 4 * 3600 + 1234, "nauta-conectado-claro") } finally { limpiar() } }
+    @Test fun premiumSinTiempoOscuro() { try { premium(org.arviko.connect.core.designsystem.ModoTema.OSCURO, null, "nauta-conectado-sin-tiempo-oscuro") } finally { limpiar() } }
+    @Test fun premiumSinTiempoClaro() { try { premium(org.arviko.connect.core.designsystem.ModoTema.CLARO, null, "nauta-conectado-sin-tiempo-claro") } finally { limpiar() } }
+
+    /** Hoja «Aviso de tiempo»: programa la alarma y la enseña en el botón. */
+    private fun hoja(modo: org.arviko.connect.core.designsystem.ModoTema, n: String) {
+        conectar(null)
+        regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(modo, reducirAnimaciones = true)) }
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Aviso de tiempo").fetchSemanticsNodes().isNotEmpty() }
+        regla.onNodeWithText("Aviso de tiempo").performClick()
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Avisarme en 30 min").fetchSemanticsNodes().isNotEmpty() }
+        regla.onNodeWithText("15 min").performClick()
+        regla.onNodeWithText("Avisarme en 15 min").performClick()
+        regla.waitForIdle()
+        val a = org.arviko.connect.nauta.AvisoNauta.actual(org.robolectric.RuntimeEnvironment.getApplication())!!
+        org.junit.Assert.assertFalse(a.second)
+        org.junit.Assert.assertTrue(a.first - System.currentTimeMillis() in 14 * 60_000L..15 * 60_000L)
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Aviso a las", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Captura del contenido de la hoja (la hoja es otra ventana y Robolectric no la fotografía). */
+    private fun capturaHoja(modo: org.arviko.connect.core.designsystem.ModoTema, n: String) {
+        regla.setContent {
+            org.arviko.connect.core.designsystem.ConnectTheme(AjustesApariencia(modo, reducirAnimaciones = true)) {
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    modifier = androidx.compose.ui.Modifier.testTag("hoja")) {
+                    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 24.dp)) {
+                        ContenidoAvisoTiempo(System.currentTimeMillis() + 900_000L to false, { _, _ -> }, {})
+                    }
+                }
+            }
+        }
+        regla.onNodeWithText("15 min").performClick()
+        regla.waitForIdle()
+        val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas", "nauta-premium").apply { mkdirs() }
+        java.io.File(dir, "aviso-$n.png").outputStream().use {
+            regla.onNode(androidx.compose.ui.test.hasTestTag("hoja")).captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    @Test fun capturaHojaOscuro() = capturaHoja(org.arviko.connect.core.designsystem.ModoTema.OSCURO, "oscuro")
+    @Test fun capturaHojaClaro() = capturaHoja(org.arviko.connect.core.designsystem.ModoTema.CLARO, "claro")
+
+    @Test fun hojaDeAvisoOscuro() { try { hoja(org.arviko.connect.core.designsystem.ModoTema.OSCURO, "oscuro") } finally { limpiar() } }
+    @Test fun hojaDeAvisoClaro() { try { hoja(org.arviko.connect.core.designsystem.ModoTema.CLARO, "claro") } finally { limpiar() } }
+
+    /** Notificación fija: con tiempo restante, cuenta atrás y botón «Cerrar sesión». */
+    @Test fun notificacionCuentaAtras() {
+        try {
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+            conectar(3600)
+            val n = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single()
+            org.junit.Assert.assertTrue(n.extras.getBoolean(androidx.core.app.NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
+            org.junit.Assert.assertTrue(n.`when` > System.currentTimeMillis())
+            org.junit.Assert.assertEquals("Cerrar sesión", n.actions.single().title.toString())
+        } finally { limpiar() }
     }
 }
