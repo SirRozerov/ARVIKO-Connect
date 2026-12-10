@@ -89,7 +89,7 @@ class InicioTest {
         // Saldo, Bono, Datos, Minutos y SMS.
         // Sin datos: un estado honesto, sin cifras inventadas.
         regla.onNodeWithText("Toca para consultar tu saldo").assertExists()
-        regla.onAllNodesWithText("—").fetchSemanticsNodes().let { check(it.size == 3) { "${it.size}" } } // Datos, Minutos y SMS
+        regla.onAllNodesWithText("Consultar").fetchSemanticsNodes().let { check(it.size == 3) { "${it.size}" } } // Datos, Minutos y SMS
         // Ningún código USSD a la vista.
         check(regla.onAllNodesWithText("*222", substring = true).fetchSemanticsNodes().isEmpty())
         guardar("vacio")
@@ -155,7 +155,7 @@ class InicioTest {
     @Test fun actualizarTodoLlenaElPanel() {
         preparar()
         regla.onNodeWithContentDescription("Actualizar saldo, bono y datos").performClick()
-        esperarTexto("Podrás recargar después del 27 de diciembre")
+        esperarTexto("ETECSA respondió: mira abajo cuándo puedes recargar")
         regla.onNodeWithText("Cerrar").performClick()
         repeat(10) { avanzar() }
         esperarTexto("Puedes recargar desde el 28 dic")

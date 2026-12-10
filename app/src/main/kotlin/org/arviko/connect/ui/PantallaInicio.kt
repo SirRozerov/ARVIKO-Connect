@@ -300,9 +300,9 @@ private fun AvisoResultado(r: ResultadoConsulta?, cerrar: () -> Unit) {
             .semantics { liveRegion = LiveRegionMode.Polite }) {
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Mascota(if (ultimo.correcto) EstadoMascota.EXITO else EstadoMascota.ERROR, tamano = 48.dp)
+                    // La mascota ya reacciona en la tarjeta del saldo: aquí no se repite.
                     Text(ultimo.mensaje, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = texto,
-                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                        modifier = Modifier.weight(1f).padding(end = 12.dp))
                     TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cerrar", color = texto) }
                 }
                 if (ultimo.correcto) TextButton(onClick = { verRespuesta = !verRespuesta }, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -440,13 +440,45 @@ private fun PanelLinea(
                         .semantics(mergeDescendants = true) {}) {
                         Text(titulo, style = MaterialTheme.typography.labelMedium, color = BLANCO_70, maxLines = 1)
                         if (p == null && enCurso != null) Destello(Modifier.padding(vertical = 3.dp).width(56.dp).height(18.dp), claro = true)
-                        else Text(p?.cantidad?.texto() ?: if (consulta != null) "Sin plan" else "—",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = CIFRAS), color = Color.White,
-                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        else if (p == null && consulta == null) Text("Consultar", style = MaterialTheme.typography.labelLarge,
+                            color = CIAN_HALO, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(vertical = 2.dp))
+                        else androidx.compose.foundation.layout.BoxWithConstraints {
+                            // Estrecho: letra un punto menor para que «44 h 52 min» no se corte.
+                            val estilo = if (maxWidth < 100.dp) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium
+                            Text(p?.cantidad?.texto() ?: "Sin plan", style = estilo.copy(fontFeatureSettings = CIFRAS), color = Color.White,
+                                fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                         BarraQueda(fr, if (fr != null && fr < 0.25f) Marca.Oro else tono, Modifier.padding(top = 6.dp))
                         p?.vence?.let { Text("vence ${FECHA_CORTA.format(it)}", style = MaterialTheme.typography.labelSmall, color = BLANCO_70, maxLines = 1) }
                     }
                 }
+            }
+            // Los tres de siempre, a la vista sin bajar (Roz, 9 dic 2026): Saldo, Bono y Recarga.
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotonLinea("Saldo", Iconos.Saldo, enCurso == null, Modifier.weight(1f)) { consultar(TipoConsulta.SALDO) }
+                BotonLinea("Bono", Iconos.Bono, enCurso == null, Modifier.weight(1f)) { consultar(TipoConsulta.BONO) }
+                BotonLinea("Recarga", Iconos.Recargar, enCurso == null, Modifier.weight(1f), consultarFecha)
+            }
+        }
+    }
+}
+
+/** Botón secundario dentro de la tarjeta de la línea: blanco translúcido, icono y texto, 48 dp. */
+@Composable
+private fun BotonLinea(texto: String, icono: androidx.compose.ui.graphics.vector.ImageVector, activo: Boolean, modifier: Modifier, alTocar: () -> Unit) {
+    val toque = remember { MutableInteractionSource() }
+    Surface(onClick = alTocar, enabled = activo, interactionSource = toque, shape = RoundedCornerShape(14.dp),
+        color = Color.White.copy(alpha = 0.12f), contentColor = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+        modifier = modifier.heightIn(min = 48.dp).rebote(toque).semantics { contentDescription = "Consultar $texto".lowercase().replaceFirstChar { it.uppercase() } }) {
+        // En pantallas estrechas (360 dp) el icono se va para que la palabra quepa entera.
+        androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.Center) {
+            val estrecho = maxWidth < 104.dp
+            Row(Modifier.padding(horizontal = if (estrecho) 4.dp else 8.dp, vertical = 12.dp), horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                if (!estrecho) Icon(icono, null, modifier = Modifier.size(18.dp).padding(end = 0.dp))
+                Text(texto, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.padding(start = if (estrecho) 0.dp else 6.dp))
             }
         }
     }
@@ -546,8 +578,8 @@ private fun TarjetaRecarga(estado: EstadoRecarga?, estimado: Boolean, consultar:
     val est = ConnectTheme.estado
     val hoy = LocalDate.now()
     val (titulo, detalle, tono) = when (estado) {
-        is EstadoRecarga.Bloqueada -> Triple("Puedes recargar desde el ${FECHA_CORTA.format(estado.posteriorA.plusDays(1))}",
-            textosRecarga(estado, hoy).second!!.replaceFirstChar { it.uppercase() } + if (estado.estimado) " (estimado)" else "", est.aviso)
+        is EstadoRecarga.Bloqueada -> textosRecarga(estado, hoy).let { (a, b) ->
+            Triple(a, b!! + if (estado.estimado) " (estimado)" else "", est.aviso) }
         is EstadoRecarga.Disponible -> Triple("Ya puedes recargar", if (estado.estimado) "Estimado con tus recargas anotadas" else "Según ETECSA", est.bien)
         else -> Triple("¿Cuándo puedo recargar?", "Toca para saberlo", c.primary)
     }
@@ -717,8 +749,8 @@ private fun ChipRecarga(estado: EstadoRecarga?, hoy: LocalDate, estimado: Boolea
     val est = ConnectTheme.estado
     val (texto, fondo, color) = when (estado) {
         null -> Triple("¿Cuándo puedo recargar? Toca para saberlo", c.surfaceContainerHighest, c.onSurface)
-        is EstadoRecarga.Bloqueada -> Triple("Recarga después del ${FECHA_CORTA.format(estado.posteriorA)} · " +
-            textosRecarga(estado, hoy).second!!.lowercase() + if (estado.estimado) " (estimado)" else "", est.avisoFondo, est.aviso)
+        is EstadoRecarga.Bloqueada -> textosRecarga(estado, hoy).let { (a, b) ->
+            Triple("$a · ${b!!.lowercase()}" + if (estado.estimado) " (estimado)" else "", est.avisoFondo, est.aviso) }
         is EstadoRecarga.Disponible -> Triple("Ya puedes recargar" + if (estado.estimado) " (estimado)" else "", est.bienFondo, est.bien)
         is EstadoRecarga.SinInterpretar -> Triple("¿Cuándo puedo recargar? Toca para saberlo", c.surfaceContainerHighest, c.onSurface)
     }

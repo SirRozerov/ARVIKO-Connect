@@ -16,7 +16,7 @@ class RecargaInicioTest {
 
     @Test fun respuestaRealDaFechaYDias() {
         val e = estadoRecarga(real, emptyList(), hoy)!!
-        assertEquals("Podrás recargar después del 27 de diciembre" to "Faltan 19 días", textosRecarga(e, hoy))
+        assertEquals("Puedes recargar desde el 28 dic" to "Faltan 19 días", textosRecarga(e, hoy))
     }
 
     @Test fun pasadaLaFechaYaSePuede() {
@@ -56,7 +56,7 @@ class MensajesConsultaTest {
     @Test fun avisos() {
         assertEquals("Tu saldo es de 250,00 CUP", mensajeConsulta(org.arviko.connect.core.model.TipoConsulta.SALDO, "Saldo: 250.00 CUP.", hoy))
         assertEquals("ETECSA respondió a tu consulta", mensajeConsulta(org.arviko.connect.core.model.TipoConsulta.SALDO, "Servicio no disponible", hoy))
-        assertEquals("Podrás recargar después del 27 de diciembre · faltan 19 días",
+        assertEquals("ETECSA respondió: mira abajo cuándo puedes recargar",
             mensajeConsulta(org.arviko.connect.core.model.TipoConsulta.PROXIMA_RECARGA, "Puede recargar posterior al dia 27-12-26", hoy))
     }
 

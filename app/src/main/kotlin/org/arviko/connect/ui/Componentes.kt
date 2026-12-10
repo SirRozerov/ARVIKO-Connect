@@ -50,7 +50,8 @@ fun Bloque(titulo: String, icono: ImageVector?, modifier: Modifier = Modifier, c
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.padding(ConnectTheme.espaciado.l)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            // Sin título (p. ej. dentro de una sección que ya lo lleva): solo el contenido.
+            if (titulo.isNotEmpty() || icono != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(bottom = ConnectTheme.espaciado.s)) {
                 if (icono != null) CajaIcono(icono, MaterialTheme.colorScheme.primary, 36.dp)
                 Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })

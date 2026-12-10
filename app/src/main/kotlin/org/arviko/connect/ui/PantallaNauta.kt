@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import org.arviko.connect.core.designsystem.Marca
@@ -125,9 +126,14 @@ fun PantallaNauta(modifier: Modifier = Modifier) {
 }
 
 /** Red Wi-Fi actual si Android deja leer su nombre (sin permiso de ubicación suele no dejar): HOGAR, WIFI o null. */
-private fun redActual(c: Context): TipoCuenta? = runCatching {
+/** Nombre de la Wi-Fi, o null si Android no lo da (sin permiso de ubicación o sin Wi-Fi). */
+internal fun nombreWifi(c: Context): String? = runCatching {
     @Suppress("DEPRECATION")
-    val ssid = c.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)?.connectionInfo?.ssid.orEmpty().trim('"')
+    c.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)?.connectionInfo?.ssid.orEmpty().trim('"')
+}.getOrNull()?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+
+private fun redActual(c: Context): TipoCuenta? = runCatching {
+    val ssid = nombreWifi(c).orEmpty()
     when {
         ssid.startsWith("nauta_hogar", ignoreCase = true) -> TipoCuenta.HOGAR
         ssid.equals("WIFI_ETECSA", ignoreCase = true) || ssid.startsWith("WIFI_ETECSA", ignoreCase = true) -> TipoCuenta.WIFI
@@ -151,11 +157,13 @@ private fun guardarUltima(c: Context, id: String) = c.getSharedPreferences("naut
 private fun ultimoUso(c: Context, id: String): Long = c.getSharedPreferences("nauta_ui", Context.MODE_PRIVATE).getLong("uso_$id", 0L)
 
 /** Qué red Wi-Fi hay ahora, dicho con honestidad (Android solo da el nombre con permiso de ubicación). */
+/** Línea de estado de la red. Sin permiso de ubicación Android no dice el nombre: se pide con un botón. */
+internal const val PEDIR_UBICACION = "Para saber en qué red estás, permite la ubicación"
 private fun textoRed(c: Context, red: TipoCuenta?): String = when {
-    red == TipoCuenta.HOGAR -> "Estás en tu Nauta Hogar"
+    red == TipoCuenta.HOGAR -> "Estás en tu Nauta Hogar (${nombreWifi(c)})"
     red == TipoCuenta.WIFI -> "Estás en WIFI_ETECSA"
-    org.arviko.connect.nauta.NautaDirecto.redWifi(c) != null -> "Estás en una red Wi-Fi"
-    else -> "No estás conectado a una Wi-Fi"
+    org.arviko.connect.nauta.NautaDirecto.redWifi(c) == null -> "No estás conectado a una Wi-Fi"
+    else -> nombreWifi(c)?.let { "Estás en la Wi-Fi «$it»" } ?: PEDIR_UBICACION
 }
 
 /**
@@ -170,7 +178,9 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
     val sesion = rememberSesionDirecta()
     var elegida by rememberSaveable { mutableStateOf(ultimaCuenta(contexto)) }
     // Si se sabe la red (nauta_Hogar_* o WIFI_ETECSA), primero las cuentas de ese tipo.
-    val red = remember { redActual(contexto) }
+    // Se vuelve a mirar la red al conceder la ubicación.
+    var vueltaRed by remember { mutableIntStateOf(0) }
+    val red = remember(vueltaRed) { redActual(contexto) }
     val usables = cuentas.filter { it.tipo == TipoCuenta.WIFI || it.tipo == TipoCuenta.HOGAR }.sortedBy { if (red != null && it.tipo == red) 0 else 1 }
     val actual = usables.firstOrNull { it.id == elegida } ?: usables.firstOrNull()
     var borrando by remember { mutableStateOf<CuentaNauta?>(null) }
@@ -187,10 +197,15 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
         EstadoSesionDirecta(sesion, enSesion?.usuario, red ?: enSesion?.tipo, Modifier.aparecer(0))
     } else Bloque(when (red) { TipoCuenta.HOGAR -> "Conectarte · Nauta Hogar"; TipoCuenta.WIFI -> "Conectarte · Wi-Fi ETECSA"; else -> "Conectarte" },
         if (red == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, Modifier.aparecer(0)) {
-        val textoDeRed = remember { textoRed(contexto, red) }
+        val textoDeRed = remember(vueltaRed) { textoRed(contexto, red) }
+        val pedirUbicacion = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { vueltaRed++ }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
-            Box(Modifier.size(8.dp).background(if (textoDeRed.startsWith("No")) c.outline else ConnectTheme.estado.bien, CircleShape))
-            Text(textoDeRed, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+            Box(Modifier.size(8.dp).background(if (textoDeRed.startsWith("No") || textoDeRed == PEDIR_UBICACION) c.outline else ConnectTheme.estado.bien, CircleShape))
+            Text(textoDeRed, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            if (textoDeRed == PEDIR_UBICACION) TextButton(onClick = {
+                pedirUbicacion.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Permitir") }
         }
         if (usables.isEmpty()) {
             // Sin cuentas: la misma pantalla, con un hueco para la primera cuenta.

@@ -29,7 +29,7 @@ class WidgetSaldoTest {
         val ms = LocalDate.of(2026, 12, 9).atTime(10, 30).atZone(zona).toInstant().toEpochMilli()
         val d = WidgetSaldo.datos("Saldo: 250.00 CUP.", "Bono: 120.00 CUP vence 20-12-26.",
             EstadoRecarga.Bloqueada(LocalDate.of(2026, 12, 27), estimado = false), ms, zona)
-        assertEquals(DatosWidget("250,00 CUP", "120,00 CUP", "Recarga después del 27 dic", "Consultado el 9 dic, 10:30"), d)
+        assertEquals(DatosWidget("250,00 CUP", "120,00 CUP", "Recarga desde el 28 dic", "Consultado el 9 dic, 10:30"), d)
     }
 
     @Test fun lineaDeDatos() {

@@ -140,7 +140,8 @@ fun Historial(modifier: Modifier = Modifier) {
     val colorCompras = c.primary
     val colorRecargas = ConnectTheme.estado.bien
 
-    Bloque("Historial", Iconos.Reloj, modifier) {
+    // El título lo pone la sección desplegable de Más.
+    Bloque("", null, modifier) {
         if (lista.isEmpty()) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 org.arviko.connect.core.designsystem.Mascota(org.arviko.connect.core.designsystem.EstadoMascota.VACIO, tamano = 72.dp)
@@ -216,7 +217,8 @@ fun Historial(modifier: Modifier = Modifier) {
         val comprables = androidx.compose.runtime.remember {
             org.arviko.connect.core.catalog.CargadorCatalogo.incluido().planes.filter(::seCompraAqui).map { it.id }.toSet()
         }
-        lista.take(10).forEach { e ->
+        var verTodo by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        (if (verTodo) lista else lista.take(10)).forEach { e ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(e.titulo, style = MaterialTheme.typography.bodyMedium)
@@ -233,6 +235,9 @@ fun Historial(modifier: Modifier = Modifier) {
                         modifier = Modifier.heightIn(min = 48.dp)) { Text("Repetir compra") }
                 }
             }
+        }
+        if (lista.size > 10) androidx.compose.material3.TextButton(onClick = { verTodo = !verTodo }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(if (verTodo) "Ver menos" else "Ver todo (${lista.size})")
         }
     }
 }

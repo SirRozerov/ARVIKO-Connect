@@ -68,11 +68,14 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                     ElegirSim(t)
                 }
             }
-            Historial()
             TuRed()
             MensajesEtecsa()
         }
 
+        // Historial: su propia sección desplegable, cerrada al abrir Más (Roz, 9 dic 2026).
+        SeccionAjustes("Historial", Iconos.Reloj, "historial compras pedidos recargas gasto consejo consultas", filtro, abierta, { abierta = it }) {
+            Historial()
+        }
         SeccionAjustes("Apariencia", Iconos.Ajustes, "tema oscuro claro negro puro bateria letra tamaño grande animaciones lento", filtro, abierta, { abierta = it }) {
         Bloque("Tema y letra", Iconos.Ajustes) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = e.s)) {
@@ -173,10 +176,19 @@ private fun SeccionAjustes(titulo: String, icono: androidx.compose.ui.graphics.v
             }
             Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 14.dp)
                 .androidx_encabezado())
-            if (!buscando) Icon(Iconos.Flecha, null, modifier = Modifier.graphicsLayer { rotationZ = if (abiertaAhora) 90f else 0f })
+            val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+            val giro by androidx.compose.animation.core.animateFloatAsState(if (abiertaAhora) 90f else 0f,
+                androidx.compose.animation.core.tween(if (quieta) 0 else 220), label = "flecha")
+            if (!buscando) Icon(Iconos.Flecha, null, modifier = Modifier.graphicsLayer { rotationZ = giro })
         }
     }
-    if (abiertaAhora) Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.m)) { contenido() }
+    // Abre y cierra con animación, salvo con «Reducir animaciones».
+    val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+    androidx.compose.animation.AnimatedVisibility(abiertaAhora,
+        enter = if (quieta) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+        exit = if (quieta) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
+        Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.m)) { contenido() }
+    }
 }
 
 /** La búsqueda ignora mayúsculas y tildes. */

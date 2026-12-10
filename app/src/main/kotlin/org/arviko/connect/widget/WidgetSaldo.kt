@@ -64,7 +64,7 @@ class WidgetSaldo : AppWidgetProvider() {
             saldo = principalDe(TipoConsulta.SALDO, saldo)?.cantidad?.texto() ?: "—",
             bono = principalDe(TipoConsulta.BONO, bono)?.cantidad?.texto() ?: "—",
             recarga = when (estado) {
-                is EstadoRecarga.Bloqueada -> "Recarga después del ${FECHA_CORTA.format(estado.posteriorA)}" + if (estado.estimado) " (estimado)" else ""
+                is EstadoRecarga.Bloqueada -> "Recarga desde el ${FECHA_CORTA.format(estado.desde)}" + if (estado.estimado) " (estimado)" else ""
                 is EstadoRecarga.Disponible -> "Ya puedes recargar" + if (estado.estimado) " (estimado)" else ""
                 is EstadoRecarga.SinInterpretar -> "Abre ARVIKO para ver la recarga"
                 null -> "Abre ARVIKO para consultar"

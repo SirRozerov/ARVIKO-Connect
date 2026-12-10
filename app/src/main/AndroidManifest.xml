@@ -14,6 +14,9 @@
     <!-- Solo para entrar y salir del portal oficial de Nauta (secure.etecsa.net) cuando la persona toca «Autenticar». -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Solo para leer el nombre de la Wi-Fi en Nauta. Se pide al tocar el botón, nunca al abrir la app. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Opcional y a demanda: solo se leen los SMS de remitentes de ETECSA. Sin RECEIVE_SMS. -->

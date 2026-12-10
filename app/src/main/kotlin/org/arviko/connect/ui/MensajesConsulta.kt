@@ -34,11 +34,11 @@ internal fun estadoRecarga(respuesta: String?, recargas: List<Recarga>, hoy: Loc
     else -> null
 }
 
-/** «Podrás recargar después del 27 de diciembre» + «Faltan 19 días» o «Ya puedes recargar». */
+/** Una sola forma en toda la app: «Puedes recargar desde el 28 dic» + «Faltan 19 días», o «Ya puedes recargar». */
 internal fun textosRecarga(estado: EstadoRecarga, hoy: LocalDate): Pair<String, String?> = when (estado) {
     is EstadoRecarga.Bloqueada -> {
         val n = estado.diasQueFaltan(hoy)
-        "Podrás recargar después del ${FECHA_LARGA.format(estado.posteriorA)}" to
+        "Puedes recargar desde el ${FECHA_CORTA.format(estado.desde)}" to
             (if (n == 1L) "Falta 1 día" else "Faltan $n días")
     }
     is EstadoRecarga.Disponible -> "Ya puedes recargar" to estado.restanteCup?.let { "Hasta $it CUP más este mes" }
@@ -98,8 +98,8 @@ internal fun mensajeConsulta(tipo: TipoConsulta, respuesta: String, hoy: LocalDa
     if (tipo == TipoConsulta.PROXIMA_RECARGA) {
         val e = ParserRecarga.parsear(respuesta, hoy)
         if (e is EstadoRecarga.SinInterpretar) return "ETECSA respondió sobre tu recarga"
-        val (a, b) = textosRecarga(e, hoy)
-        return if (b != null) "$a · ${b.replaceFirstChar { it.lowercase() }}" else a
+        // La fecha sale una sola vez, en la tarjeta de recarga de Inicio; el aviso solo confirma.
+        return if (e is EstadoRecarga.Bloqueada) "ETECSA respondió: mira abajo cuándo puedes recargar" else textosRecarga(e, hoy).first
     }
     val v = principalDe(tipo, respuesta)?.cantidad?.texto() ?: return "ETECSA respondió a tu consulta"
     return when (tipo) {

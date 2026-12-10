@@ -94,7 +94,7 @@ class CapturasMejorasTest {
         }
         RepositorioConsultas.ponerParaPruebas(RepositorioConsultas(base.consultas(), { _, _ -> RespuestaUssd.Correcta("") }, comprasDao = base.compras()))
         regla.setContent { ConnectApp(Pestana.MAS, oscuro) }
-        regla.onNodeWithText("Tu línea").performClick()
+        regla.onNodeWithText("Historial").performScrollTo().performClick()
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Consejo").fetchSemanticsNodes().isNotEmpty() }
         regla.onNodeWithText("Consejo").performScrollTo()
         guardar("10-historial-consejo")
