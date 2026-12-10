@@ -27,12 +27,13 @@ object ContadorSesion {
     /** Cuándo empezó (milisegundos de reloj), o null si no hay sesión contada. */
     fun inicio(c: Context): Long? = prefs(c).getLong(CLAVE, 0L).takeIf { it > 0 }
 
-    fun iniciar(c: Context, ahora: Long = System.currentTimeMillis(), titulo: String = "Sesión Nauta abierta") {
-        prefs(c).edit().putLong(CLAVE, ahora).putString("titulo", titulo).apply()
+    fun iniciar(c: Context, ahora: Long = System.currentTimeMillis(), titulo: String = "Sesión Nauta abierta", alias: String = "Portal Nauta") {
+        prefs(c).edit().putLong(CLAVE, ahora).putString("titulo", titulo).putString("alias", alias).apply()
         notificar(c, ahora)
     }
 
-    fun terminar(c: Context) {
+    fun terminar(c: Context, ahora: Long = System.currentTimeMillis(), registrar: Boolean = true) {
+        if (registrar) inicio(c)?.let { HistorialNauta.anotar(c, SesionPasada(prefs(c).getString("alias", null) ?: "Portal Nauta", it, ahora)) }
         prefs(c).edit().remove(CLAVE).apply()
         NotificationManagerCompat.from(c).cancel(ID)
         org.arviko.connect.widget.WidgetSaldo.actualizar(c)

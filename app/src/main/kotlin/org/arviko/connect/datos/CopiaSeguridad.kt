@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Copia de seguridad local en JSON: agenda, cuentas Nauta (SIN contraseña), recargas apuntadas,
+ * Copia de seguridad local en JSON: agenda, cuentas Nauta (SIN contraseña), historial Nauta, recargas apuntadas,
  * compras, favoritos y ajustes de avisos. Nunca lleva contraseñas, PIN ni respuestas de ETECSA.
  * Se guarda donde la persona elija con el selector de archivos de Android: nada va a la nube.
  */
@@ -17,6 +17,7 @@ data class Copia(
     val compras: List<CompraApuntada> = emptyList(),
     val favoritos: List<String> = emptyList(),
     val avisos: Map<String, Any> = emptyMap(),
+    val sesionesNauta: List<SesionPasada> = emptyList(),
 )
 
 data class CuentaSinClave(val usuario: String, val alias: String, val tipo: TipoCuenta)
@@ -25,7 +26,7 @@ object CopiaSeguridad {
     const val VERSION = 1
     const val NOMBRE_ARCHIVO = "arviko-connect-copia.json"
     private val AVISOS_PERMITIDOS = mapOf("saldo_bajo" to Boolean::class, "umbral_cup" to Long::class,
-        "paquetes" to Boolean::class, "recarga" to Boolean::class)
+        "paquetes" to Boolean::class, "recarga" to Boolean::class, "dias_antes" to Long::class)
 
     fun aJson(c: Copia, ahoraMs: Long = System.currentTimeMillis()): String = JSONObject().apply {
         put("app", "ARVIKO Connect"); put("version", VERSION); put("creada", ahoraMs)
@@ -35,6 +36,7 @@ object CopiaSeguridad {
         put("compras", JSONArray(c.compras.map { JSONObject().put("subId", it.subId).put("producto", it.productoId).put("nombre", it.nombre).put("centimos", it.centimos).put("fechaMs", it.fechaMs) }))
         put("favoritos", JSONArray(c.favoritos))
         put("avisos", JSONObject(c.avisos.filterKeys { it in AVISOS_PERMITIDOS }))
+        put("sesiones_nauta", JSONArray(HistorialNauta.aJson(c.sesionesNauta)))
     }.toString(2)
 
     /** Lee una copia. Descarta lo que no tenga la forma esperada; un archivo que no es de ARVIKO lanza error. */
@@ -69,10 +71,11 @@ object CopiaSeguridad {
                 AVISOS_PERMITIDOS.mapNotNull { (k, tipo) ->
                     if (!a.has(k)) null else when (tipo) {
                         Boolean::class -> a.optBoolean(k).let { k to it }
-                        else -> a.optLong(k).takeIf { it in Alertas.UMBRALES }?.let { k to it }
+                        else -> a.optLong(k).takeIf { it in (if (k == "dias_antes") Alertas.DIAS_OPCIONES else Alertas.UMBRALES) }?.let { k to it }
                     }
                 }.toMap()
             }.orEmpty(),
+            sesionesNauta = HistorialNauta.deJson(o.optJSONArray("sesiones_nauta")?.toString()),
         )
     }
 
@@ -86,6 +89,7 @@ object CopiaSeguridad {
             compras = base.compras().lista(),
             favoritos = org.arviko.connect.ui.Favoritos.lista(c),
             avisos = avisos,
+            sesionesNauta = HistorialNauta.lista(c),
         )
     }
 
@@ -105,9 +109,10 @@ object CopiaSeguridad {
         c.getSharedPreferences("avisos", Context.MODE_PRIVATE).edit().apply {
             copia.avisos.forEach { (k, v) -> if (v is Boolean) putBoolean(k, v) else putLong(k, v as Long) }
         }.apply()
+        val sesiones = HistorialNauta.anadir(c, copia.sesionesNauta)
         return buildString {
             append("Recuperado: ${copia.destinatarios.size} contactos frecuentes, ${nuevas.size} cuentas Nauta nuevas")
-            append(", ${copia.recargas.size} recargas y ${copia.compras.size} compras.")
+            append(", ${copia.recargas.size} recargas, ${copia.compras.size} compras y $sesiones sesiones Nauta.")
             if (nuevas.isNotEmpty()) append(" Escribe de nuevo la contraseña de cada cuenta Nauta: la copia no las guarda.")
         }
     }
@@ -117,12 +122,15 @@ object CopiaSeguridad {
         BaseConnect.de(c).clearAllTables()
         org.arviko.connect.nauta.AvisoNauta.cancelar(c)
         listOf("avisos", "favoritos", "sesion_nauta", "sesion_nauta_directa", "apariencia", "nauta_ui", "inicio",
-            UltimosNumeros.ARCHIVO, Logros.ARCHIVO).forEach {
+            UltimosNumeros.ARCHIVO, Logros.ARCHIVO, HistorialNauta.ARCHIVO, Alertas.ARCHIVO_FECHAS, org.arviko.connect.ui.NumeroPropio.ARCHIVO).forEach {
             c.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply()
         }
         org.arviko.connect.telefonia.RegistroTecnico.iniciar(c)
         org.arviko.connect.telefonia.RegistroTecnico.borrar()
         runCatching { androidx.core.content.pm.ShortcutManagerCompat.removeAllDynamicShortcuts(c) }
-        ContadorSesion.terminar(c)
+        ContadorSesion.terminar(c, registrar = false)
+        runCatching { java.io.File(c.cacheDir, "compartir").deleteRecursively() }
+        Trajes.version++
+        HistorialNauta.version++
     }
 }

@@ -5,6 +5,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -338,8 +343,9 @@ private fun InterruptorDiaRecarga() {
 }
 
 /** Saldo bajo (con umbral) y paquetes por vencer: de verdad, tras las consultas que hagas tú. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun AlertasDeSaldo() {
+internal fun AlertasDeSaldo() {
     val c = androidx.compose.ui.platform.LocalContext.current
     var saldo by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.Alertas.saldoBajoActivo(c)) }
     var umbral by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.Alertas.umbralCup(c)) }
@@ -363,8 +369,16 @@ private fun AlertasDeSaldo() {
                 label = { Text("$u CUP") }, modifier = Modifier.heightIn(min = 48.dp))
         }
     }
-    Interruptor("Paquetes por vencer", "Te aviso ${org.arviko.connect.datos.Alertas.DIAS_ANTES} días antes de que venzan tus datos, bono, minutos o SMS.", paquetes) {
+    var dias by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.Alertas.diasAntes(c)) }
+    Interruptor("Vencimientos", "Te aviso $dias ${if (dias == 1L) "día" else "días"} antes de que venzan tus datos, bono, minutos, SMS o tu línea.", paquetes) {
         pedirOActivar("paquetes", it)
+    }
+    if (paquetes) androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 8.dp).testTag("dias-antes"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        org.arviko.connect.datos.Alertas.DIAS_OPCIONES.forEach { d ->
+            androidx.compose.material3.FilterChip(selected = dias == d, onClick = { dias = d; org.arviko.connect.datos.Alertas.ponerDiasAntes(c, d) },
+                label = { Text(if (d == 1L) "1 día" else "$d días") }, modifier = Modifier.heightIn(min = 48.dp))
+        }
     }
 }
 
@@ -457,6 +471,7 @@ private fun ListaLogros() {
     val hechos = remember { org.arviko.connect.datos.Logros.conseguidos(c) }
     val formato = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag("es")) }
     Text("Se guardan solo en este teléfono.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    ElegirTraje(hechos.keys)
     org.arviko.connect.datos.Logro.entries.forEach { l ->
         val cuando = hechos[l]
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
@@ -467,6 +482,43 @@ private fun ListaLogros() {
                     color = if (cuando != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(if (cuando != null) l.detalle + " · " + formato.format(java.time.Instant.ofEpochMilli(cuando).atZone(java.time.ZoneId.systemDefault()))
                     else "Por conseguir", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Cada logro desbloquea un traje de ARVIKO; el elegido se ve en toda la app y en el widget. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun ElegirTraje(logros: Set<org.arviko.connect.datos.Logro>) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val actual = org.arviko.connect.core.designsystem.LocalTraje.current
+    Text("Trajes de ARVIKO", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+    Text("Cada logro desbloquea uno. Toca para ponérselo.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        org.arviko.connect.core.designsystem.Traje.entries.forEach { t ->
+            val libre = org.arviko.connect.datos.Trajes.desbloqueado(t, logros)
+            val puesto = t == actual
+            val falta = org.arviko.connect.datos.Trajes.logroDe(t)?.titulo
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (puesto) cs.primaryContainer else cs.surfaceContainerHigh)
+                .selectable(selected = puesto, enabled = libre, role = androidx.compose.ui.semantics.Role.RadioButton) {
+                    org.arviko.connect.datos.Trajes.elegir(c, t)
+                }
+                .semantics(mergeDescendants = true) {
+                    contentDescription = t.nombre + when { puesto -> ", puesto"; libre -> ""; else -> ", bloqueado: consigue $falta" }
+                }
+                .padding(8.dp)) {
+                androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { alpha = if (libre) 1f else 0.35f }) {
+                    org.arviko.connect.core.designsystem.Mascota(org.arviko.connect.core.designsystem.EstadoMascota.ALEGRE, tamano = 56.dp, traje = t)
+                }
+                Text(t.nombre, style = MaterialTheme.typography.labelMedium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    color = if (libre) cs.onSurface else cs.onSurfaceVariant)
+                Text(if (libre) (if (puesto) "Puesto" else "Disponible") else "🔒 $falta", style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

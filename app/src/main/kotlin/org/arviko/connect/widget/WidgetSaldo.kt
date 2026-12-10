@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.asAndroidBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -49,8 +50,9 @@ class WidgetSaldo : AppWidgetProvider() {
             val am = AppWidgetManager.getInstance(app) ?: return
             val ids = am.getAppWidgetIds(ComponentName(app, WidgetSaldo::class.java))
             val mini = am.getAppWidgetIds(ComponentName(app, WidgetMini::class.java))
-            if (ids.isEmpty() && mini.isEmpty()) return
-            CoroutineScope(Dispatchers.IO).launch { runCatching { pintar(app, am, ids, mini) } }
+            val arviko = am.getAppWidgetIds(ComponentName(app, WidgetArviko::class.java))
+            if (ids.isEmpty() && mini.isEmpty() && arviko.isEmpty()) return
+            CoroutineScope(Dispatchers.IO).launch { runCatching { pintar(app, am, ids, mini, arviko) } }
         }
 
         /** «Datos: 2 GB · vence 13 nov» (vacío si nunca se consultó). */
@@ -76,7 +78,7 @@ class WidgetSaldo : AppWidgetProvider() {
         /** Línea del widget pequeño: los datos si se consultaron; si no, la recarga. */
         fun lineaMini(d: DatosWidget): String = d.datos.ifEmpty { d.recarga }
 
-        internal suspend fun pintar(c: Context, am: AppWidgetManager, ids: IntArray, mini: IntArray = IntArray(0)) {
+        internal suspend fun pintar(c: Context, am: AppWidgetManager, ids: IntArray, mini: IntArray = IntArray(0), arviko: IntArray = IntArray(0)) {
             val subId = Sims.elegida(c, Sims.lista(c))?.subId ?: -1
             val ultimas = BaseConnect.de(c).consultas().ultimas(subId).first().associateBy { it.tipo }
             val saldo = ultimas[TipoConsulta.SALDO.name]
@@ -117,7 +119,27 @@ class WidgetSaldo : AppWidgetProvider() {
                 }
                 mini.forEach { am.updateAppWidget(it, m) }
             }
+            if (arviko.isNotEmpty()) {
+                val estado = org.arviko.connect.ui.caraSaldo(saldo?.respuesta)
+                val cara = caraWidget(estado, org.arviko.connect.datos.Trajes.elegido(c))
+                val fecha = saldo?.fechaMs?.let { "Consultado el " + HORA.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) } ?: "Toca para consultar"
+                val a = vistaArviko(c, estado, cara, d.saldo, fecha).apply { abrir?.let { setOnClickPendingIntent(R.id.arviko_raiz, it) } }
+                arviko.forEach { am.updateAppWidget(it, a) }
+            }
         }
+
+        fun vistaArviko(c: Context, estado: org.arviko.connect.core.designsystem.EstadoMascota, cara: android.graphics.Bitmap, saldo: String,
+            fecha: String) = RemoteViews(c.packageName, R.layout.widget_arviko).apply {
+            setImageViewBitmap(R.id.arviko_cara, cara)
+            setTextViewText(R.id.arviko_saldo, saldo)
+            setTextViewText(R.id.arviko_fecha, fecha)
+            setContentDescription(R.id.arviko_raiz, "${estado.descripcion}. Saldo $saldo. $fecha. Toca para abrir ARVIKO.")
+        }
+
+        /** 32×32 ampliado sin suavizar: los píxeles se ven nítidos y el bitmap pesa poco (~64 KB). */
+        fun caraWidget(estado: org.arviko.connect.core.designsystem.EstadoMascota, traje: org.arviko.connect.core.designsystem.Traje): android.graphics.Bitmap =
+            android.graphics.Bitmap.createScaledBitmap(
+                org.arviko.connect.core.designsystem.fotograma(estado, 0, traje).asAndroidBitmap(), 128, 128, false)
     }
 }
 
@@ -136,4 +158,14 @@ fun textoNautaWidget(restanteSeg: Long?): String = when {
     restanteSeg == null -> "Nauta conectado · "
     restanteSeg >= 100 * 3600 -> "Nauta · quedan "
     else -> "Nauta · te quedan "
+}
+
+/** Widget 2×2: la cara de ARVIKO según el último saldo, con su traje. Nunca consulta solo. */
+class WidgetArviko : AppWidgetProvider() {
+    override fun onUpdate(c: Context, am: AppWidgetManager, ids: IntArray) {
+        val fin = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try { WidgetSaldo.pintar(c.applicationContext, am, IntArray(0), IntArray(0), ids) } finally { fin.finish() }
+        }
+    }
 }

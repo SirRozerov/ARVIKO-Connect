@@ -25,20 +25,53 @@ object Alertas {
     private const val CANAL = "alertas"
     val UMBRALES = listOf(25L, 50L, 100L, 200L)
     const val DIAS_ANTES = 2L
+    val DIAS_OPCIONES = listOf(1L, 2L, 3L, 5L, 7L)
     private fun prefs(c: Context) = c.getSharedPreferences("avisos", Context.MODE_PRIVATE)
+    /** Fechas ya avisadas por tipo: sin ellas no se podría reprogramar al cambiar los días o tras reiniciar. */
+    private fun fechas(c: Context) = c.getSharedPreferences("avisos_fechas", Context.MODE_PRIVATE)
+    const val ARCHIVO_FECHAS = "avisos_fechas"
+
+    fun diasAntes(c: Context) = prefs(c).getLong("dias_antes", DIAS_ANTES).takeIf { it in DIAS_OPCIONES } ?: DIAS_ANTES
+
+    fun ponerDiasAntes(c: Context, dias: Long) {
+        if (dias !in DIAS_OPCIONES) return
+        prefs(c).edit().putLong("dias_antes", dias).apply()
+        reprogramar(c)
+    }
+
+    /** Vuelve a poner las alarmas de las fechas guardadas (al cambiar los días, al reiniciar el teléfono). */
+    fun reprogramar(c: Context, hoy: LocalDate = LocalDate.now()) {
+        fechas(c).all.forEach { (k, v) ->
+            val tipo = runCatching { TipoConsulta.valueOf(k) }.getOrNull() ?: return@forEach
+            val dia = (v as? Long) ?: return@forEach
+            programarVencimiento(c, tipo, LocalDate.ofEpochDay(dia), hoy, fechas(c).getString("renovar_$k", null), avisarYa = false)
+        }
+    }
+
+    private val ACTIVA_HASTA = Regex("""activa\s+hasta\s+(?:el\s+)?(?:(\d{1,2})[-/](\d{1,2})[-/](\d{2}|\d{4})|(\d{4})-(\d{2})-(\d{2}))""", RegexOption.IGNORE_CASE)
+
+    /** «Linea activa hasta 23-10-27» (o 2027-10-23 en los SMS): hasta cuándo la línea puede llamar y navegar. */
+    fun lineaActivaHasta(texto: String?): LocalDate? {
+        val m = ACTIVA_HASTA.find(texto ?: return null) ?: return null
+        val g = m.groupValues
+        return runCatching {
+            if (g[4].isNotEmpty()) LocalDate.of(g[4].toInt(), g[5].toInt(), g[6].toInt())
+            else LocalDate.of(if (g[3].length == 2) 2000 + g[3].toInt() else g[3].toInt(), g[2].toInt(), g[1].toInt())
+        }.getOrNull()
+    }
 
     fun saldoBajoActivo(c: Context) = prefs(c).getBoolean("saldo_bajo", false)
     fun umbralCup(c: Context) = prefs(c).getLong("umbral_cup", 50L)
     fun paquetesActivo(c: Context) = prefs(c).getBoolean("paquetes", false)
     fun activarSaldoBajo(c: Context, si: Boolean) = prefs(c).edit().putBoolean("saldo_bajo", si).apply()
     fun ponerUmbral(c: Context, cup: Long) = prefs(c).edit().putLong("umbral_cup", cup).apply()
-    fun activarPaquetes(c: Context, si: Boolean) = prefs(c).edit().putBoolean("paquetes", si).apply()
+    fun activarPaquetes(c: Context, si: Boolean) { prefs(c).edit().putBoolean("paquetes", si).apply(); reprogramar(c) }
 
     fun esBajo(centimos: Long, umbralCup: Long) = centimos < umbralCup * 100
 
-    /** Las 9:00 de [DIAS_ANTES] días antes de que venza. */
-    fun momentoAviso(vence: LocalDate, zona: ZoneId = ZoneId.systemDefault()): Long =
-        vence.minusDays(DIAS_ANTES).atTime(9, 0).atZone(zona).toInstant().toEpochMilli()
+    /** Las 9:00 de [dias] días antes de que venza. */
+    fun momentoAviso(vence: LocalDate, dias: Long = DIAS_ANTES, zona: ZoneId = ZoneId.systemDefault()): Long =
+        vence.minusDays(dias).atTime(9, 0).atZone(zona).toInstant().toEpochMilli()
 
     /** Tras consultar el saldo. */
     fun revisarSaldo(c: Context, centimos: Long) {
@@ -46,15 +79,24 @@ object Alertas {
         notificar(c, 7303, "Tu saldo está bajo", "Te quedan %.2f CUP (tu aviso es por debajo de %d CUP).".format(Locale.ROOT, centimos / 100.0, umbralCup(c)).replace('.', ','))
     }
 
-    /** Tras consultar un paquete con fecha de vencimiento: alarma dos días antes (o aviso ya si falta menos). */
-    fun programarVencimiento(c: Context, tipo: TipoConsulta, vence: LocalDate, hoy: LocalDate = LocalDate.now(), renovar: String? = null) {
+    /**
+     * Tras consultar un paquete (o el saldo, para la línea) con fecha: alarma [diasAntes] días antes, o aviso ya si falta
+     * menos. Con [avisarYa] en false (reprogramar) no se repite un aviso que ya salió.
+     */
+    fun programarVencimiento(c: Context, tipo: TipoConsulta, vence: LocalDate, hoy: LocalDate = LocalDate.now(), renovar: String? = null,
+        avisarYa: Boolean = true) {
         val am = c.getSystemService(AlarmManager::class.java) ?: return
         val pi = PendingIntent.getBroadcast(c, 100 + tipo.ordinal,
             Intent(c, AlertaPaqueteReceptor::class.java).putExtra("tipo", tipo.name).putExtra("vence", vence.toEpochDay()).putExtra("renovar", renovar),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        if (!paquetesActivo(c) || vence.isBefore(hoy)) { am.cancel(pi); return }
-        val cuando = momentoAviso(vence)
-        if (cuando <= System.currentTimeMillis()) { am.cancel(pi); avisarVencimiento(c, tipo, vence, renovar) }
+        if (!paquetesActivo(c) || vence.isBefore(hoy)) {
+            am.cancel(pi)
+            if (vence.isBefore(hoy)) fechas(c).edit().remove(tipo.name).remove("renovar_${tipo.name}").apply()
+            return
+        }
+        fechas(c).edit().putLong(tipo.name, vence.toEpochDay()).putString("renovar_${tipo.name}", renovar).apply()
+        val cuando = momentoAviso(vence, diasAntes(c))
+        if (cuando <= System.currentTimeMillis()) { am.cancel(pi); if (avisarYa) avisarVencimiento(c, tipo, vence, renovar) }
         else am.set(AlarmManager.RTC_WAKEUP, cuando, pi)
     }
 
@@ -80,7 +122,9 @@ object Alertas {
             else -> "Tu paquete"
         }
         val fecha = DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es")).format(vence)
-        notificar(c, 7310 + tipo.ordinal, "$que vencen pronto", "Vencen el $fecha. Úsalos o compra otro a tiempo.", renovar)
+        if (tipo == TipoConsulta.SALDO) notificar(c, 7310 + tipo.ordinal, "Tu línea vence pronto",
+            "Está activa hasta el $fecha. Recarga antes para que siga activa.")
+        else notificar(c, 7310 + tipo.ordinal, "$que vencen pronto", "Vencen el $fecha. Úsalos o compra otro a tiempo.", renovar)
     }
 
     private fun notificar(c: Context, id: Int, titulo: String, texto: String, renovar: String? = null) {

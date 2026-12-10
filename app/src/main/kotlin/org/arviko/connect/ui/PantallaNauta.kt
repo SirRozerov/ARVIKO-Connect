@@ -124,6 +124,7 @@ fun PantallaNauta(modifier: Modifier = Modifier) {
         // Una sola pantalla: las cuentas Nauta (Wi-Fi ETECSA) y Nauta Hogar entran por el mismo portal oficial.
         Encabezado("Nauta", subtitulo = "Wi-Fi ETECSA y Nauta Hogar")
         NautaWifi(cuentas, repo, { edicion = it }, hogar)
+        BloqueHistorialNauta()
     }
 }
 

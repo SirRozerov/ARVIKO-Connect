@@ -137,6 +137,7 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
         restore = { l -> androidx.compose.runtime.mutableStateMapOf<String, String>().apply { l.chunked(2).forEach { put(it[0], it[1]) } } })
     ) { androidx.compose.runtime.mutableStateMapOf() }
     val compras = t?.compras()?.value.orEmpty()
+    val saldoCentimos = saldoCupDe(t?.ultimas()?.value?.firstOrNull { it.tipo == org.arviko.connect.core.model.TipoConsulta.SALDO.name }?.respuesta)
     val habitual = remember(compras) { planHabitual(compras, catalogo.planes, System.currentTimeMillis()) }
 
     Box(modifier) {
@@ -174,6 +175,9 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
                         BotonPrincipal(onClick = { abierto = plan.contratable() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
                     }
                 }
+            }
+            if (saldoCentimos != null && filtro == FiltroPlan.TODOS) item(key = "alcance") {
+                TarjetaAlcance(remember(saldoCentimos) { queMeAlcanza(saldoCentimos, catalogo.planes) }, { p -> abierto = p.contratable() })
             }
             if (planes.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(e.xl), horizontalAlignment = Alignment.CenterHorizontally) {

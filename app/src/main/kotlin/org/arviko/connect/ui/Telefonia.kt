@@ -98,6 +98,7 @@ class Telefonia internal constructor(
         // El último plan comprado de ese tipo: el aviso trae «Renovar» (abre la confirmación de ARVIKO, nunca compra solo).
         val renovar = planParaRenovar(tipo)
         if (tipo != TipoConsulta.SALDO) p.vence?.let { Alertas.programarVencimiento(contexto, tipo, it, renovar = renovar) }
+        else Alertas.lineaActivaHasta(texto)?.let { Alertas.programarVencimiento(contexto, TipoConsulta.SALDO, it) }
         val datos = p.cantidad as? org.arviko.connect.core.model.Cantidad.Datos
         if (tipo == TipoConsulta.DATOS && datos != null) Alertas.revisarDatos(contexto, datos.bytes, renovar)
     }

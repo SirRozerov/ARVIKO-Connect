@@ -6,5 +6,7 @@
     <string name="widget_descripcion">Tu saldo, tu bono y cuándo puedes recargar</string>
     <string name="widget_mini_descripcion">Tu saldo y tus datos, en pequeño</string>
     <string name="widget_mini_nombre">ARVIKO saldo</string>
+    <string name="widget_arviko_nombre">ARVIKO</string>
+    <string name="widget_arviko_descripcion">ARVIKO pone cara según tu saldo</string>
     <string name="widget_sin_datos">Abre ARVIKO Connect para consultar</string>
 </resources>

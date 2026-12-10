@@ -161,12 +161,11 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         if (t?.saldoPorVer == true) SaldoPorVer(t.enCurso == null, { consultar(TipoConsulta.SALDO) }, { t.olvidarSaldoPorVer() })
         PanelLinea(ultimas, recargas, t?.compras()?.value.orEmpty(), t?.enCurso, t?.mascota, t?.fiesta ?: 0, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
-        val fechaRecarga = ultimas[TipoConsulta.PROXIMA_RECARGA.name]
-        AccesosRapidos(
-            recarga = estadoRecarga(fechaRecarga?.respuesta, recargas.map { Recarga(LocalDate.ofEpochDay(it.diaEpoca), it.importeCup) }, LocalDate.now()),
-            estimado = fechaRecarga == null,
-            consultarFecha = { consultar(TipoConsulta.PROXIMA_RECARGA) },
-            abrir = { hoja = it }, irA = irA, editar = { editarFavoritos = true }, modifier = Modifier.aparecer(1))
+        val planesAlcance = remember { catalogo.planes }
+        saldoCupDe(ultimas[TipoConsulta.SALDO.name]?.respuesta)?.let { centimos ->
+            LineaAlcance(remember(centimos) { queMeAlcanza(centimos, planesAlcance) }, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1))
+        }
+        AccesosRapidos(abrir = { hoja = it }, irA = irA, editar = { editarFavoritos = true }, modifier = Modifier.aparecer(1))
         TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, editarFavoritos, { editarFavoritos = it }, Modifier.aparecer(2))
         TarjetaNauta({ irA(Pestana.NAUTA) }, Modifier.aparecer(3))
     }
@@ -175,6 +174,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         HojaInicio(alCerrar = { hoja = null }) {
             when (cual) {
                 "llamadas" -> { TituloHoja("Llamadas", Iconos.Llamar); Llamadas { codigo -> t?.llamar(codigo) } }
+                "pedir" -> { TituloHoja("Pedir saldo", Iconos.Mensaje); HojaPedirSaldo() }
                 "adelanto" -> HojaAdelanto(t?.sim?.nombre ?: "tu SIM") { cup -> t?.adelantarSaldo(cup) ?: "La línea no está lista. Prueba otra vez." }
                 else -> RecargaYTransferencia(
                     parte = cual,
@@ -453,6 +453,8 @@ private fun PanelLinea(
                 BotonLinea("Bono", Iconos.Bono, enCurso == null, Modifier.weight(1f)) { consultar(TipoConsulta.BONO) }
                 BotonLinea("Recarga", Iconos.Recargar, enCurso == null, Modifier.weight(1f), consultarFecha)
             }
+            // Roz (10 dic 2026): cuándo puedo recargar, junto al saldo y debajo de los tres botones.
+            FranjaRecarga(recarga, enCurso == null, consultarFecha, Modifier.padding(top = 10.dp, end = 12.dp))
         }
         ConfetiPixel(fiesta, Modifier.matchParentSize())
     }
@@ -500,7 +502,7 @@ private val HERO = Brush.linearGradient(listOf(Color(0xFF0A6CFF), Color(0xFF0743
 /* ---------- Accesos rápidos (rejilla bento) ---------- */
 
 @Composable
-private fun AccesosRapidos(recarga: EstadoRecarga?, estimado: Boolean, consultarFecha: () -> Unit, abrir: (String) -> Unit,
+private fun AccesosRapidos(abrir: (String) -> Unit,
     irA: (Pestana) -> Unit, editar: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -522,12 +524,12 @@ private fun AccesosRapidos(recarga: EstadoRecarga?, estimado: Boolean, consultar
                 listOf(Acceso("Planes", "", Iconos.Comprar, c.onSurface) { irA(Pestana.COMPRAR) },
                     Acceso("Nauta", "", Iconos.Wifi, c.onSurface) { irA(Pestana.NAUTA) },
                     Acceso("Llamadas", "", Iconos.Llamar, c.onSurface) { abrir("llamadas") },
-                    Acceso("Adelanto", "", Iconos.Saldo, c.onSurface) { abrir("adelanto") }).forEach { a ->
+                    Acceso("Adelanto", "", Iconos.Saldo, c.onSurface) { abrir("adelanto") },
+                    Acceso("Pedir saldo", "", Iconos.Mensaje, c.onSurface) { abrir("pedir") }).forEach { a ->
                     AccesoCompacto(a, Modifier.weight(1f))
                 }
             }
         }
-        TarjetaRecarga(recarga, estimado, consultarFecha)
     }
 }
 
@@ -566,29 +568,25 @@ private fun TarjetaAcceso(a: Acceso, modifier: Modifier) {
     }
 }
 
-/** Tarjeta ancha: «Puedes recargar desde el dd-mm · te faltan N días» (o la pregunta, si no se sabe). */
 @Composable
-private fun TarjetaRecarga(estado: EstadoRecarga?, estimado: Boolean, consultar: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val est = ConnectTheme.estado
-    val hoy = LocalDate.now()
-    val (titulo, detalle, tono) = when (estado) {
-        is EstadoRecarga.Bloqueada -> textosRecarga(estado, hoy).let { (a, b) ->
-            Triple(a, b!! + if (estado.estimado) " (estimado)" else "", est.aviso) }
-        is EstadoRecarga.Disponible -> Triple("Ya puedes recargar", if (estado.estimado) "Estimado con tus recargas anotadas" else "Según ETECSA", est.bien)
-        else -> Triple("¿Cuándo puedo recargar?", "Toca para saberlo", c.primary)
+private fun FranjaRecarga(estado: EstadoRecarga?, activo: Boolean, consultar: () -> Unit, modifier: Modifier = Modifier) {
+    val (texto, tono) = textoFranjaRecarga(estado, LocalDate.now())
+    Row(modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(MARINO_HERO.copy(alpha = 0.35f))
+        .clickable(enabled = activo, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Consultar fecha de recarga", onClick = consultar)
+        .semantics(mergeDescendants = true) {}.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Iconos.Recargar, null, tint = tono, modifier = Modifier.size(18.dp))
+        Text(texto, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = CIFRAS), color = Color.White,
+            fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp).testTag("franja-recarga"))
     }
-    val toque = remember { MutableInteractionSource() }
-    Surface(onClick = consultar, interactionSource = toque, shape = RoundedCornerShape(22.dp), color = c.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).rebote(toque)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            CajaIcono(Iconos.Recargar, tono, 40.dp)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(titulo, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            }
-        }
-    }
+}
+
+internal fun textoFranjaRecarga(estado: EstadoRecarga?, hoy: LocalDate): Pair<String, Color> = when (estado) {
+    is EstadoRecarga.Bloqueada -> textosRecarga(estado, hoy).let { (a, b) ->
+        listOfNotNull(a, b).joinToString(" · ") + (if (estado.estimado) " (estimado)" else "") to Marca.Oro }
+    is EstadoRecarga.Disponible -> textosRecarga(estado, hoy).let { (a, b) ->
+        listOfNotNull(a, b).joinToString(" · ") + (if (estado.estimado) " (estimado)" else "") to CIAN_HALO }
+    else -> "¿Cuándo puedo recargar? Toca para saberlo" to CIAN_HALO
 }
 
 /**
@@ -734,27 +732,6 @@ private fun Chip(texto: String, fondo: Color, color: Color, icono: ImageVector? 
         Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             icono?.let { Icon(it, contentDescription = null, modifier = Modifier.size(14.dp).padding(end = 0.dp)); Spacer(Modifier.width(6.dp)) }
             Text(texto, style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
-
-@Composable
-private fun ChipRecarga(estado: EstadoRecarga?, hoy: LocalDate, estimado: Boolean, consultar: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val est = ConnectTheme.estado
-    val (texto, fondo, color) = when (estado) {
-        null -> Triple("¿Cuándo puedo recargar? Toca para saberlo", c.surfaceContainerHighest, c.onSurface)
-        is EstadoRecarga.Bloqueada -> textosRecarga(estado, hoy).let { (a, b) ->
-            Triple("$a · ${b!!.lowercase()}" + if (estado.estimado) " (estimado)" else "", est.avisoFondo, est.aviso) }
-        is EstadoRecarga.Disponible -> Triple("Ya puedes recargar" + if (estado.estimado) " (estimado)" else "", est.bienFondo, est.bien)
-        is EstadoRecarga.SinInterpretar -> Triple("¿Cuándo puedo recargar? Toca para saberlo", c.surfaceContainerHighest, c.onSurface)
-    }
-    val toque = remember { MutableInteractionSource() }
-    Surface(onClick = consultar, color = fondo, contentColor = color, shape = RoundedCornerShape(16.dp), interactionSource = toque,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque)) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Iconos.Recargar, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(texto, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 10.dp))
         }
     }
 }

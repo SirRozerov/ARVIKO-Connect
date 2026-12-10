@@ -100,7 +100,7 @@ class AlertasTest {
         org.junit.Assert.assertFalse(org.arviko.connect.datos.Alertas.esBajo(5000, 50))
         val z = ZoneId.of("America/Havana")
         assertEquals(LocalDate.of(2027, 1, 13).atTime(9, 0).atZone(z).toInstant().toEpochMilli(),
-            org.arviko.connect.datos.Alertas.momentoAviso(LocalDate.of(2027, 1, 15), z))
+            org.arviko.connect.datos.Alertas.momentoAviso(LocalDate.of(2027, 1, 15), zona = z))
     }
 
     @Test fun celebraSoloSiSube() {

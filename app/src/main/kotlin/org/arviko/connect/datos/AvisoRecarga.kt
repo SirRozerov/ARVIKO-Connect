@@ -106,6 +106,7 @@ class ArranqueReceptor : BroadcastReceiver() {
             var esperaNauta = false
             try {
                 runCatching { AvisoRecarga.programar(c.applicationContext) }
+                runCatching { Alertas.reprogramar(c.applicationContext) }
                 // Android borra las notificaciones al reiniciar; la sesión Nauta guardada puede seguir abierta en ETECSA.
                 runCatching { ContadorSesion.renotificar(c.applicationContext) }
                 esperaNauta = runCatching { org.arviko.connect.nauta.AvisoNauta.restaurar(c.applicationContext) { fin.finish() } }.isSuccess

@@ -50,6 +50,20 @@ enum class EstadoMascota(val descripcion: String, val fotogramas: Int, val msPor
     GUINO("ARVIKO te guiña un ojo", 6, 260, 2),
 }
 
+/** Trajes de ARVIKO: se desbloquean con logros y se ven en toda la app y en el widget. */
+enum class Traje(val nombre: String) {
+    NORMAL("Clásico"),
+    GORRA("Gorra roja"),
+    ANTENA_ORO("Antena dorada"),
+    GAFAS("Gafas de sol"),
+    PAJARITA("Pajarita"),
+    ANTENA_MENTA("Antena Wi-Fi"),
+    CORONA("Corona"),
+}
+
+val LocalTraje = androidx.compose.runtime.compositionLocalOf { Traje.NORMAL }
+
+private val ROJO = Color(0xFFE8384F); private val ROJO_OSCURO = Color(0xFFA81E33); private val ROSA = Color(0xFFFF4F8B)
 private val CUERPO = Color(0xFF2496FF); private val SOMBRA = Color(0xFF105CC8); private val LUZ = Color(0xFF78C8FF)
 private val PICO = Color(0xFF1BFBFD); private val OJO = Color(0xFF01020B); private val MEJ = Color(0xFFFF8CAA)
 private val BLANCO = Color(0xFFEBF0FF); private val LADO = Color(0xFF0E46AA); private val LADO2 = Color(0xFF093080)
@@ -57,7 +71,7 @@ private val METAL = Color(0xFFC8D2E6)
 private val VIOLETA = Marca.AzulClaro; private val MENTA = Marca.Cian; private val CORAL = Marca.Oro
 
 @Composable
-fun Mascota(estado: EstadoMascota, modifier: Modifier = Modifier, tamano: Dp = 96.dp) {
+fun Mascota(estado: EstadoMascota, modifier: Modifier = Modifier, tamano: Dp = 96.dp, traje: Traje = LocalTraje.current) {
     var f by remember(estado) { mutableIntStateOf(0) }
     val quieta = sinAnimaciones()
     LaunchedEffect(estado, quieta) {
@@ -83,19 +97,19 @@ fun Mascota(estado: EstadoMascota, modifier: Modifier = Modifier, tamano: Dp = 9
         if (!quieta) { salto.snapTo(0.75f); salto.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)) }
     }
     // Cada fotograma se pinta una vez en 32×32 y luego solo se amplía sin suavizar (píxeles nítidos).
-    val imagen = remember(estado, f) { fotograma(estado, f) }
+    val imagen = remember(estado, f, traje) { fotograma(estado, f, traje) }
     Canvas(modifier.size(tamano).graphicsLayer { scaleX = salto.value; scaleY = salto.value }
         .semantics { contentDescription = estado.descripcion }) {
         drawImage(imagen, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.None)
     }
 }
 
-/** Fotogramas ya dibujados (72 en total, unos 4 KB cada uno, ~290 KB): se guardan los que se van usando. */
-private val fotogramas = HashMap<Pair<EstadoMascota, Int>, ImageBitmap>()
+/** Fotogramas ya dibujados (unos 4 KB cada uno): se guardan solo los que se van usando. */
+private val fotogramas = HashMap<Triple<EstadoMascota, Int, Traje>, ImageBitmap>()
 
-internal fun fotograma(estado: EstadoMascota, f: Int): ImageBitmap = synchronized(fotogramas) {
-    fotogramas.getOrPut(estado to f) {
-        val px = pixeles(estado, f)
+fun fotograma(estado: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): ImageBitmap = synchronized(fotogramas) {
+    fotogramas.getOrPut(Triple(estado, f, traje)) {
+        val px = pixeles(estado, f, traje)
         val bmp = ImageBitmap(32, 32)
         val lienzo = androidx.compose.ui.graphics.Canvas(bmp)
         val pincel = Paint()
@@ -109,7 +123,7 @@ internal fun fotograma(estado: EstadoMascota, f: Int): ImageBitmap = synchronize
 }
 
 /** Los píxeles de un fotograma (clave: x en los 32 bits altos, y en los bajos). Sin Android: se prueba en JVM. */
-internal fun pixeles(e: EstadoMascota, f: Int): Map<Long, Color> {
+internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map<Long, Color> {
     val px = LinkedHashMap<Long, Color>()
     fun put(x: Int, y: Int, c: Color) { if (x in 0..31 && y in 0..31) px[x.toLong() shl 32 or (y.toLong() and 0xffffffff)] = c }
     fun rect(x: Int, y: Int, w: Int, h: Int, c: Color) { for (i in 0 until w) for (j in 0 until h) put(x + i, y + j, c) }
@@ -120,8 +134,9 @@ internal fun pixeles(e: EstadoMascota, f: Int): Map<Long, Color> {
         val alto = 12
         // Antena (sello de Connect): sale del lado derecho de la cabeza; 0 tiesa, 1 caída.
         val ax = x0 + 12; val ay = y0 - 1
-        if (antena == 0) { rect(ax, ay - 3, 1, 3, LADO); rect(ax - 1, ay - 6, 3, 3, VIOLETA); put(ax - 1, ay - 6, BLANCO) }
-        else { put(ax, ay - 1, LADO); put(ax + 1, ay - 2, LADO); put(ax + 2, ay - 2, LADO); rect(ax + 3, ay - 3, 3, 3, VIOLETA); put(ax + 3, ay - 3, BLANCO) }
+        val bola = when (traje) { Traje.ANTENA_ORO -> CORAL; Traje.ANTENA_MENTA -> MENTA; else -> VIOLETA }
+        if (antena == 0) { rect(ax, ay - 3, 1, 3, LADO); rect(ax - 1, ay - 6, 3, 3, bola); put(ax - 1, ay - 6, BLANCO) }
+        else { put(ax, ay - 1, LADO); put(ax + 1, ay - 2, LADO); put(ax + 2, ay - 2, LADO); rect(ax + 3, ay - 3, 3, 3, bola); put(ax + 3, ay - 3, BLANCO) }
         val frente = ArrayList<Pair<Int, Int>>()
         for (j in 0 until alto) { val r = if (j == 0 || j == alto - 1) 1 else 0; for (i in r until 14 - r) frente += (x0 + i) to (y0 + j) }
         listOf(1, 3, 5).forEachIndexed { k, w -> for (i in 0 until w) frente += (x0 + 9 - w / 2 + i) to (y0 - 3 + k) }
@@ -184,6 +199,19 @@ internal fun pixeles(e: EstadoMascota, f: Int): Map<Long, Color> {
             else -> { rect(ex, ey, 2, 2, OJO); rect(ex + 6, ey, 2, 2, OJO) }
         }
         put(ex - 1, ey + 3, MEJ); put(ex + 9, ey + 3, MEJ)
+        when (traje) {
+            Traje.GORRA -> { rect(x0 + 1, y0 - 2, 6, 2, ROJO); rect(x0, y0, 8, 1, ROJO_OSCURO); rect(x0 - 3, y0, 3, 1, ROJO); put(x0 + 3, y0 - 2, BLANCO) }
+            Traje.GAFAS -> {
+                rect(ex - 1, ey - 1, 4, 3, OJO); rect(ex + 5, ey - 1, 4, 3, OJO); rect(ex + 3, ey, 2, 1, OJO)
+                put(ex, ey - 1, LUZ); put(ex + 6, ey - 1, LUZ)
+            }
+            Traje.PAJARITA -> { rect(x0 + 4, y0 + 9, 2, 3, ROSA); rect(x0 + 8, y0 + 9, 2, 3, ROSA); rect(x0 + 6, y0 + 10, 2, 1, ROJO_OSCURO) }
+            Traje.CORONA -> {
+                rect(x0 + 1, y0 - 2, 6, 2, CORAL); put(x0 + 1, y0 - 3, CORAL); put(x0 + 3, y0 - 3, CORAL); put(x0 + 6, y0 - 3, CORAL)
+                put(x0 + 3, y0 - 1, MEJ)
+            }
+            else -> {}
+        }
     }
 
     when (e) {

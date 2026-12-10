@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/arviko_raiz"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_fondo"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <ImageView android:id="@+id/arviko_cara" android:layout_width="64dp" android:layout_height="64dp"
+        android:importantForAccessibility="no" android:scaleType="fitCenter" android:src="@drawable/ic_launcher_foreground" />
+
+    <TextView android:id="@+id/arviko_saldo" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:maxLines="1" android:text="—" android:textColor="#F2F3FF" android:textSize="18sp" android:textStyle="bold" />
+
+    <TextView android:id="@+id/arviko_fecha" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:gravity="center" android:maxLines="2" android:text="@string/widget_sin_datos" android:textColor="#A9AFD6" android:textSize="11sp" />
+</LinearLayout>

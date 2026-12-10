@@ -77,7 +77,10 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
     var verPermisos by rememberSaveable { mutableStateOf(primerArranque) }
     // Un atajo del icono lleva a Inicio, que lo atiende.
     androidx.compose.runtime.LaunchedEffect(Favoritos.pendiente) { if (Favoritos.pendiente != null) pestana = Pestana.INICIO }
-    androidx.compose.runtime.CompositionLocalProvider(org.arviko.connect.core.designsystem.LocalGamaBaja provides gamaBaja) {
+    val versionTraje = org.arviko.connect.datos.Trajes.version
+    val traje = androidx.compose.runtime.remember(versionTraje) { org.arviko.connect.datos.Trajes.elegido(contexto) }
+    androidx.compose.runtime.CompositionLocalProvider(org.arviko.connect.core.designsystem.LocalGamaBaja provides gamaBaja,
+        org.arviko.connect.core.designsystem.LocalTraje provides traje) {
     ConnectTheme(apariencia) { if (bloqueo?.bloqueada == true) PantallaBloqueo(bloqueo, pedirHuella()) else if (verPermisos) PantallaPermisos { verPermisos = false } else ConTelefonia {
         val menu = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
         val alcance = androidx.compose.runtime.rememberCoroutineScope()
