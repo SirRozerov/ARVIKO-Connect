@@ -57,11 +57,4 @@ class PlanHabitualTest {
         // Más de 90 días: no cuenta.
         assertNull(planHabitual(listOf(compra("comb-120", 0), compra("comb-120", 1)), planes, ahora))
     }
-
-    @Test fun autoActualizar() {
-        assertFalse(AutoActualizar.toca(false, null, 0))
-        assertTrue(AutoActualizar.toca(true, null, 0))
-        assertFalse(AutoActualizar.toca(true, 0, AutoActualizar.VIEJO_MS - 1))
-        assertTrue(AutoActualizar.toca(true, 0, AutoActualizar.VIEJO_MS + 1))
-    }
 }

@@ -575,19 +575,18 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 MascotaFlotando(quieta)
             }
-            Box(Modifier.padding(top = 4.dp).size(236.dp), contentAlignment = Alignment.Center) {
+            // Con letra grande el aro crece un poco (hasta 283 dp: cabe en 360 dp de ancho) y el texto va al 60 % de
+            // su ancho, la cuerda que queda libre arriba y abajo sin pisar el trazo.
+            val aro = 236.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.2f)
+            Box(Modifier.padding(top = 4.dp).size(aro), contentAlignment = Alignment.Center) {
                 AroNauta(ahora, fin, total, quieta)
-                // 160 dp: lo que cabe dentro del aro de 236 dp sin pisar el trazo, también con letra grande.
-                Column(Modifier.widthIn(max = 160.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.widthIn(max = aro * 0.6f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (fin != null) "Tiempo restante" else "Tiempo de sesión", style = MaterialTheme.typography.labelLarge,
                         color = BLANCO_SUAVE, maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                            minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize))
+                            minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize))
                     if (fin != null) Cuenta(ahora, hasta = fin, grande = true)
                     else s.inicio?.let { Cuenta(ahora, desde = it, grande = true) }
-                    if (fin != null) s.inicio?.let { Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("conectado ", style = MaterialTheme.typography.labelMedium, color = BLANCO_SUAVE, maxLines = 1)
-                        Cuenta(ahora, desde = it, grande = false)
-                    } }
+                    if (fin != null) s.inicio?.let { Cuenta(ahora, desde = it, grande = false, prefijo = "conectado ") }
                 }
             }
             if (fin == null) androidx.compose.material3.Surface(color = BLANCO.copy(alpha = 0.1f), shape = RoundedCornerShape(50)) {
@@ -638,7 +637,7 @@ private val BLANCO_SUAVE = androidx.compose.ui.graphics.Color(0xFFD5E2FF)
 
 /** Contador: solo este texto se recompone cada segundo. [hasta]: cuenta atrás; [desde]: lo que llevas. */
 @Composable
-private fun Cuenta(ahora: androidx.compose.runtime.State<Long>, desde: Long? = null, hasta: Long? = null, grande: Boolean) {
+private fun Cuenta(ahora: androidx.compose.runtime.State<Long>, desde: Long? = null, hasta: Long? = null, grande: Boolean, prefijo: String = "") {
     val seg = (if (hasta != null) (hasta - ahora.value) / 1000 else (ahora.value - (desde ?: ahora.value)) / 1000).coerceAtLeast(0)
     val t = tiempoAro(seg)
     val estilo = (if (grande) MaterialTheme.typography.displayMedium else MaterialTheme.typography.labelLarge).copy(fontFeatureSettings = CIFRAS)
@@ -646,10 +645,10 @@ private fun Cuenta(ahora: androidx.compose.runtime.State<Long>, desde: Long? = n
         contentDescription = (if (hasta != null) "Quedan " else if (grande) "Tiempo de sesión " else "Conectado ") +
             "${seg / 3600} horas ${(seg / 60) % 60} minutos"
     }) {
-        Text(t.principal, color = BLANCO, fontWeight = FontWeight.Bold, style = estilo, maxLines = 1, softWrap = false,
+        Text(prefijo + t.principal, color = if (grande) BLANCO else BLANCO_SUAVE, fontWeight = FontWeight.Bold, style = estilo, maxLines = 1, softWrap = false,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = if (grande) 12.sp else 9.sp,
                 maxFontSize = estilo.fontSize, stepSize = 1.sp))
-        if (grande) t.segundos?.let { Text(it, color = BLANCO_SUAVE, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = CIFRAS), maxLines = 1) }
+        if (grande) t.segundos?.let { Text(it, color = BLANCO_SUAVE, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = CIFRAS), maxLines = 1) }
     }
 }
 
@@ -713,7 +712,8 @@ private fun TarjetaCuenta(alias: String, usuario: String?, inicio: Long?, red: T
                 }
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(alias.ifBlank { "Tu cuenta" }, color = BLANCO, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    usuario?.let { Text(it, color = BLANCO_SUAVE, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+                    usuario?.let { Text(it, color = BLANCO_SUAVE, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 }
             }
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),

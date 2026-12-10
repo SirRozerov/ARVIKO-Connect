@@ -140,6 +140,7 @@ class Telefonia internal constructor(
         when (r) {
             is RespuestaUssd.Correcta -> {
                 mascota = EstadoMascota.EXITO
+                if (tipo == TipoConsulta.SALDO) olvidarSaldoPorVer()
                 val subio = tipo == TipoConsulta.SALDO && saldoSubio(antes?.respuesta, r.texto)
                 resultado = ResultadoConsulta(tipo, true,
                     if (subio) "¡Recargaste! " + mensajeConsulta(tipo, r.texto) else mensajeConsulta(tipo, r.texto), r.texto, celebrar = subio)
@@ -357,36 +358,17 @@ class Telefonia internal constructor(
         get() = bloqueos.getLong("refrescar", 0L)
         set(v) { bloqueos.edit().putLong("refrescar", v).apply() }
 
-    /**
-     * Al volver a ARVIKO después de una operación de dinero: pregunta el saldo UNA vez. Solo si pasaron
-     * 20 s (la persona ya cerró la ventana de ETECSA y no hay «Marque 1» abierto), no hay nada en cola,
-     * hay permiso y no toca esperar. Nunca reintenta una operación: solo consulta.
-     */
-    fun alVolver(codigoSaldo: String?, permiso: Boolean, ahora: Long = System.currentTimeMillis()): Boolean {
-        enPrimerPlano = true
+    // Decisión de Roz (10 dic 2026): ARVIKO nunca lanza un USSD sola. En Cuba cada consulta baja el
+    // teléfono a 3G y corta los datos, así que tras una operación solo se ofrece el botón.
+    var saldoPorVer by mutableStateOf(false); private set
+
+    fun alVolver(ahora: Long = System.currentTimeMillis()) {
         val desde = refrescarDesde
-        if (desde == 0L || codigoSaldo == null) return false
-        if (ahora - desde > 30 * 60_000L || ahora < desde - 600_000) { refrescarDesde = 0L; return false }
-        if (!permiso) return false
-        if (ahora - desde < 20_000 || enCurso != null || transfiriendo || ventanaAbierta(ahora) ||
-            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0) {
-            // Aún no: se vuelve a mirar en 10 s mientras ARVIKO siga a la vista (una sola espera a la vez).
-            if (reintentoVolver?.isActive != true) reintentoVolver = alcance.launch {
-                kotlinx.coroutines.delay(10_000)
-                if (enPrimerPlano) alVolver(codigoSaldo, permiso)
-            }
-            return false
-        }
-        refrescarDesde = 0L
-        consultar(TipoConsulta.SALDO, codigoSaldo)
-        return true
+        if (desde != 0L && (ahora - desde > 30 * 60_000L || ahora < desde - 600_000)) refrescarDesde = 0L
+        saldoPorVer = refrescarDesde != 0L
     }
 
-    private var enPrimerPlano = false
-    private var reintentoVolver: kotlinx.coroutines.Job? = null
-
-    /** ARVIKO deja de estar a la vista: no se consulta nada en segundo plano. */
-    fun alSalir() { enPrimerPlano = false; reintentoVolver?.cancel(); reintentoVolver = null }
+    fun olvidarSaldoPorVer() { refrescarDesde = 0L; saldoPorVer = false }
 
     /* ---------- Adelanta Saldo (mejora 11) ---------- */
 

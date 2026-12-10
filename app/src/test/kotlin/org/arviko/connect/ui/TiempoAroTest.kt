@@ -69,12 +69,14 @@ class TiempoAroTest {
         org.arviko.connect.datos.ContadorSesion.iniciar(app, System.currentTimeMillis() - 1_520_000)
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(ModoTema.OSCURO, reducirAnimaciones = true, tamanoLetra = letra)) }
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Cerrar sesión").fetchSemanticsNodes().isNotEmpty() }
-        val nodo = regla.onNodeWithText(texto, substring = true).fetchSemanticsNode()
-        val disposicion = mutableListOf<TextLayoutResult>()
-        nodo.config[SemanticsActions.GetTextLayoutResult].action?.invoke(disposicion)
-        assertFalse("«$texto» se sale del aro", disposicion.single().hasVisualOverflow)
-        val anchoDp = nodo.boundsInRoot.width / nodo.layoutInfo.density.density
-        assert(anchoDp <= 160f) { "«$texto» mide $anchoDp dp" }
+        listOf(texto, "Tiempo restante", "conectado ").forEach { t ->
+            val nodo = regla.onNodeWithText(t, substring = true).fetchSemanticsNode()
+            val disposicion = mutableListOf<TextLayoutResult>()
+            nodo.config[SemanticsActions.GetTextLayoutResult].action?.invoke(disposicion)
+            assertFalse("«$t» se sale del aro", disposicion.single().hasVisualOverflow)
+            val anchoDp = nodo.boundsInRoot.width / nodo.layoutInfo.density.density
+            assert(anchoDp <= 236f * 1.2f * 0.6f + 0.5f) { "«$t» mide $anchoDp dp" }
+        }
         captura?.let {
             regla.waitForIdle()
             val dir = File(System.getProperty("capturas.dir") ?: "build/capturas", "nauta-premium").apply { mkdirs() }

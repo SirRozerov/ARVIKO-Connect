@@ -143,24 +143,8 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         Favoritos.consulta(id)?.let(consultar)
         Favoritos.plan(id)?.let { comprando = it }
     }
-    // Al abrir la app (una vez): si el saldo tiene más de 6 h, se ponen al día saldo y datos, en cola.
-    // Solo con el permiso «Teléfono» ya dado: nunca salta un diálogo sin que la persona toque nada.
     val contextoInicio = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(t) {
-        if (t == null || AutoActualizar.hecho) return@LaunchedEffect
-        AutoActualizar.hecho = true
-        val permiso = contextoInicio.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        val saldoMs = ultimas[TipoConsulta.SALDO.name]?.fechaMs
-        if (AutoActualizar.toca(permiso, saldoMs, System.currentTimeMillis())) {
-            t.consultarSeguidas(listOf(TipoConsulta.SALDO).mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } })
-        }
-    }
-    // Tras una compra, transferencia o adelanto, al volver a ARVIKO se pregunta el saldo una vez (mejora 4).
-    androidx.lifecycle.compose.LifecycleResumeEffect(t) {
-        t?.alVolver(codigos[idDe(TipoConsulta.SALDO)]?.codigo,
-            contextoInicio.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-        onPauseOrDispose { t?.alSalir() }
-    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(t) { t?.alVolver(); onPauseOrDispose { } }
     // Un atajo del icono: se atiende una vez.
     LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
 
@@ -174,6 +158,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         }
         if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
+        if (t?.saldoPorVer == true) SaldoPorVer(t.enCurso == null, { consultar(TipoConsulta.SALDO) }, { t.olvidarSaldoPorVer() })
         PanelLinea(ultimas, recargas, t?.compras()?.value.orEmpty(), t?.enCurso, t?.mascota, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
         val fechaRecarga = ultimas[TipoConsulta.PROXIMA_RECARGA.name]
@@ -204,11 +189,18 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     comprando?.let { DialogoComprarPlan(it) { comprando = null } }
 }
 
-/** Puesta al día automática al abrir la app: una vez por arranque y solo si los datos son viejos. */
-object AutoActualizar {
-    var hecho = false
-    const val VIEJO_MS = 6 * 3600 * 1000L
-    fun toca(permiso: Boolean, ultimoSaldoMs: Long?, ahora: Long) = permiso && (ultimoSaldoMs == null || ahora - ultimoSaldoMs > VIEJO_MS)
+@Composable
+private fun SaldoPorVer(activo: Boolean, ver: () -> Unit, ahoraNo: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(24.dp), color = c.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+            Text("Toca para ver tu saldo nuevo", style = MaterialTheme.typography.bodyLarge, color = c.onSecondaryContainer)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = ahoraNo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ahora no") }
+                androidx.compose.material3.FilledTonalButton(onClick = ver, enabled = activo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver saldo") }
+            }
+        }
+    }
 }
 
 /* ---------- Favoritos ---------- */
