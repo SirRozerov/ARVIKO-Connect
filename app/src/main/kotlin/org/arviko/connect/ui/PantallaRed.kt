@@ -81,11 +81,11 @@ fun lineasCelda(permisoUbicacion: Boolean, celda: Celda?): List<String> = when {
 
 internal fun celdaDe(info: CellInfo): Celda? = when (info) {
     is CellInfoLte -> info.cellIdentity.let { i: CellIdentityLte ->
-        valor(i.ci)?.let { Celda("4G", it.toLong(), valor(i.tac), if (Build.VERSION.SDK_INT >= 24) valor(i.earfcn) else null) } }
+        valor(i.ci)?.let { Celda("4G", it.toLong(), valor(i.tac), valor(i.earfcn)) } }
     is CellInfoWcdma -> info.cellIdentity.let { i: CellIdentityWcdma ->
-        valor(i.cid)?.let { Celda("3G", it.toLong(), valor(i.lac), if (Build.VERSION.SDK_INT >= 24) valor(i.uarfcn) else null) } }
+        valor(i.cid)?.let { Celda("3G", it.toLong(), valor(i.lac), valor(i.uarfcn)) } }
     is CellInfoGsm -> info.cellIdentity.let { i: CellIdentityGsm ->
-        valor(i.cid)?.let { Celda("2G", it.toLong(), valor(i.lac), if (Build.VERSION.SDK_INT >= 24) valor(i.arfcn) else null) } }
+        valor(i.cid)?.let { Celda("2G", it.toLong(), valor(i.lac), valor(i.arfcn)) } }
     else -> if (Build.VERSION.SDK_INT >= 29 && info is CellInfoNr) (info.cellIdentity as? CellIdentityNr)?.let { i ->
         valorLargo(i.nci)?.let { Celda("5G", it, valor(i.tac), valor(i.nrarfcn)) } } else null
 }
@@ -122,7 +122,7 @@ fun PantallaRed(modifier: Modifier = Modifier) {
                 senales[i] = senalDe(ss)
                 if (ubicacion) celdas[i] = celdaActual(tm)
             }
-            runCatching { tm.signalStrength?.let(alCambiar) }
+            if (Build.VERSION.SDK_INT >= 28) runCatching { tm.signalStrength?.let(alCambiar) }
             if (Build.VERSION.SDK_INT >= 31) {
                 val cb = object : TelephonyCallback(), TelephonyCallback.SignalStrengthsListener {
                     override fun onSignalStrengthsChanged(ss: SignalStrength) { alCambiar(ss) }

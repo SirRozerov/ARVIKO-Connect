@@ -53,11 +53,11 @@ fun EnlacesOficiales(modifier: Modifier = Modifier) {
 
 /** Información útil en lenguaje sencillo; cada dato con su fuente o «por confirmar». */
 @Composable
-fun InformacionUtil(modifier: Modifier = Modifier) {
+fun InformacionUtil(modifier: Modifier = Modifier, titulo: String = "Información útil") {
     val c = LocalContext.current
     val info = remember { CargadorCatalogo.incluido().infoUtil.filter { !it.porConfirmar } } // nada sin confirmar a la vista
     val col = MaterialTheme.colorScheme
-    Bloque("Información útil", Iconos.Info, modifier) {
+    Bloque(titulo, Iconos.Info, modifier) {
         info.forEachIndexed { i, d ->
             if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = col.outlineVariant)
             Column(Modifier.fillMaxWidth()) {

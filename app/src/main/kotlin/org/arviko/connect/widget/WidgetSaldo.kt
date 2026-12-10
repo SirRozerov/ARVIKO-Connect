@@ -101,7 +101,7 @@ class WidgetSaldo : AppWidgetProvider() {
                     val ahora = System.currentTimeMillis()
                     val fin = org.arviko.connect.nauta.SesionNauta.restante(c)?.let { (seg, en) -> en + seg * 1000 }?.takeIf { it > ahora }
                     val base = android.os.SystemClock.elapsedRealtime() + ((fin ?: inicio) - ahora)
-                    setTextViewText(R.id.widget_nauta_texto, if (fin != null) "Nauta · te quedan " else "Nauta conectado · ")
+                    setTextViewText(R.id.widget_nauta_texto, textoNautaWidget(fin?.let { (it - ahora) / 1000 }))
                     setChronometer(R.id.widget_nauta_tiempo, base, null, true)
                     setChronometerCountDown(R.id.widget_nauta_tiempo, fin != null)
                 }
@@ -129,4 +129,11 @@ class WidgetMini : AppWidgetProvider() {
             try { WidgetSaldo.pintar(c.applicationContext, am, IntArray(0), ids) } finally { fin.finish() }
         }
     }
+}
+
+// El cronómetro de Android pinta «440:15:21»; con tantas horas se acorta la etiqueta para que quepa en 250 dp.
+fun textoNautaWidget(restanteSeg: Long?): String = when {
+    restanteSeg == null -> "Nauta conectado · "
+    restanteSeg >= 100 * 3600 -> "Nauta · quedan "
+    else -> "Nauta · te quedan "
 }

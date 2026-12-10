@@ -138,7 +138,7 @@ object PortalNauta {
 
     /** Consulta de tiempo del portal oficial (mismo dominio y TLS estricto que la entrada). */
     const val CONSULTA = "https://secure.etecsa.net:8443/EtecsaQueryServlet"
-    private val HHMMSS = Regex("""^\s*(\d{1,3}):([0-5]\d):([0-5]\d)\s*$""")
+    private val HHMMSS = Regex("""^\s*(\d{1,4}):([0-5]\d):([0-5]\d)\s*$""")
 
     /** Campos de la sesión que el portal usa para identificarla (si los deja en la página). */
     private val CLAVES_SESION = listOf("ATTRIBUTE_UUID", "CSRFHW", "wlanuserip", "loggerId", "username")
@@ -149,6 +149,7 @@ object PortalNauta {
     /**
      * Tiempo que le queda a la cuenta según el portal, o null si no lo dice claro.
      * Solo se pregunta si la sesión trae su identificador (ATTRIBUTE_UUID); nunca se manda la contraseña.
+     * Verificado en campo el 10 dic 2026: el portal real devolvió el tiempo de una cuenta con más de 400 h.
      */
     fun tiempoRestante(t: Transporte, s: DatosSesion): Long? = runCatching {
         if (s.campos.none { it.first.equals("ATTRIBUTE_UUID", true) && it.second.isNotBlank() }) return null

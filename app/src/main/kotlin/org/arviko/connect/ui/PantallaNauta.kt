@@ -36,6 +36,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -575,13 +577,15 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
             }
             Box(Modifier.padding(top = 4.dp).size(236.dp), contentAlignment = Alignment.Center) {
                 AroNauta(ahora, fin, total, quieta)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // 160 dp: lo que cabe dentro del aro de 236 dp sin pisar el trazo, también con letra grande.
+                Column(Modifier.widthIn(max = 160.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (fin != null) "Tiempo restante" else "Tiempo de sesión", style = MaterialTheme.typography.labelLarge,
-                        color = BLANCO_SUAVE)
+                        color = BLANCO_SUAVE, maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                            minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize))
                     if (fin != null) Cuenta(ahora, hasta = fin, grande = true)
                     else s.inicio?.let { Cuenta(ahora, desde = it, grande = true) }
                     if (fin != null) s.inicio?.let { Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("conectado ", style = MaterialTheme.typography.labelMedium, color = BLANCO_SUAVE)
+                        Text("conectado ", style = MaterialTheme.typography.labelMedium, color = BLANCO_SUAVE, maxLines = 1)
                         Cuenta(ahora, desde = it, grande = false)
                     } }
                 }
@@ -636,13 +640,17 @@ private val BLANCO_SUAVE = androidx.compose.ui.graphics.Color(0xFFD5E2FF)
 @Composable
 private fun Cuenta(ahora: androidx.compose.runtime.State<Long>, desde: Long? = null, hasta: Long? = null, grande: Boolean) {
     val seg = (if (hasta != null) (hasta - ahora.value) / 1000 else (ahora.value - (desde ?: ahora.value)) / 1000).coerceAtLeast(0)
-    val texto = "%d:%02d:%02d".format(seg / 3600, (seg / 60) % 60, seg % 60)
-    Text(texto, color = BLANCO, fontWeight = FontWeight.Bold,
-        style = (if (grande) MaterialTheme.typography.displayMedium else MaterialTheme.typography.labelLarge).copy(fontFeatureSettings = CIFRAS),
-        modifier = Modifier.semantics {
-            contentDescription = (if (hasta != null) "Quedan " else if (grande) "Tiempo de sesión " else "Conectado ") +
-                "${seg / 3600} horas ${(seg / 60) % 60} minutos"
-        })
+    val t = tiempoAro(seg)
+    val estilo = (if (grande) MaterialTheme.typography.displayMedium else MaterialTheme.typography.labelLarge).copy(fontFeatureSettings = CIFRAS)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics(mergeDescendants = true) {
+        contentDescription = (if (hasta != null) "Quedan " else if (grande) "Tiempo de sesión " else "Conectado ") +
+            "${seg / 3600} horas ${(seg / 60) % 60} minutos"
+    }) {
+        Text(t.principal, color = BLANCO, fontWeight = FontWeight.Bold, style = estilo, maxLines = 1, softWrap = false,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = if (grande) 12.sp else 9.sp,
+                maxFontSize = estilo.fontSize, stepSize = 1.sp))
+        if (grande) t.segundos?.let { Text(it, color = BLANCO_SUAVE, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = CIFRAS), maxLines = 1) }
+    }
 }
 
 /** Aro grande: con tiempo restante, lo que queda en degradado ARVIKO; sin él, un arco que gira suave. */
@@ -712,8 +720,8 @@ private fun TarjetaCuenta(alias: String, usuario: String?, inicio: Long?, red: T
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 inicio?.let { Pastilla("Desde " + java.time.format.DateTimeFormatter.ofPattern("HH:mm")
                     .format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()))) }
-                Pastilla(nombreTipo(red ?: TipoCuenta.WIFI))
-                usuario?.let { org.arviko.connect.datos.UsuarioNauta.tipo(it) }?.let { Pastilla(it) }
+                pastillasSinRepetir(alias, listOfNotNull(nombreTipo(red ?: TipoCuenta.WIFI),
+                    usuario?.let { org.arviko.connect.datos.UsuarioNauta.tipo(it) })).forEach { Pastilla(it) }
                 Velocidad()
             }
         }

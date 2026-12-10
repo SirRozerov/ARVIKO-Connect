@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -53,10 +55,12 @@ class MenuLateralTest {
         abrir(ModoTema.OSCURO)
         regla.onNodeWithText("Información útil").performClick()
         regla.onNodeWithText("Tarifas comprobadas").performScrollTo().assertIsDisplayed()
-        regla.onNodeWithText("Información útil").assertExists()
+        regla.onNodeWithText("Datos útiles").assertExists()
+        regla.onNode(hasText("Información útil") and isHeading()).assertExists()
         guardar("menu-lateral", "seccion-informacion")
         regla.onNodeWithContentDescription("Volver").performClick()
         regla.onNodeWithText("Tu línea hoy").assertExists()
+        regla.onNode(hasText("Información útil") and isHeading()).assertDoesNotExist()
     }
 
     @Test fun servicios() {
@@ -69,6 +73,12 @@ class MenuLateralTest {
         regla.onNodeWithContentDescription("Llamar a Información comercial y atención al cliente, 118").performClick()
         regla.onNodeWithText("Puede tener costo según tu plan", substring = true).assertExists()
         guardar("servicios", "servicios-confirmar")
+    }
+
+    @Test fun serviciosClaro() {
+        abrir(ModoTema.CLARO)
+        regla.onNodeWithText("Servicios").performClick()
+        guardar("servicios", "servicios-claro")
     }
 
     @Test fun redSinYConPermiso() {

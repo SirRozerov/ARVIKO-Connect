@@ -97,7 +97,7 @@ fun ContenidoMenu(pestana: Pestana, seccion: SeccionMenu?, alElegirPestana: (Pes
 @Composable
 fun BordeMenu(abrir: () -> Unit, modifier: Modifier = Modifier) {
     val umbral = with(LocalDensity.current) { 24.dp.toPx() }
-    var recorrido = remember { floatArrayOf(0f) }
+    val recorrido = remember { floatArrayOf(0f) }
     Box(modifier.width(20.dp).height(200.dp).systemGestureExclusion()
         .draggable(rememberDraggableState { d -> recorrido[0] += d; if (recorrido[0] > umbral) { recorrido[0] = 0f; abrir() } },
             Orientation.Horizontal, onDragStarted = { recorrido[0] = 0f })
@@ -109,7 +109,7 @@ fun PaginaSeccion(seccion: SeccionMenu, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.m)) {
         Encabezado(seccion.titulo)
         when (seccion) {
-            SeccionMenu.INFO -> { ConsultasRapidas(); Tarifas(); InformacionUtil() }
+            SeccionMenu.INFO -> { ConsultasRapidas(); Tarifas(); InformacionUtil(titulo = "Datos útiles") }
             SeccionMenu.REGISTRO -> Historial()
             SeccionMenu.SMS -> MensajesEtecsa()
             SeccionMenu.SERVICIOS -> { NumerosServicio(); EnlacesOficiales() }

@@ -58,7 +58,7 @@ class CapturasMejorasTest {
 
     @Test @Config(qualifiers = "+h2400dp") fun ayudaSinInternet() {
         regla.setContent { ConnectApp(Pestana.MAS, oscuro) }
-        regla.onNodeWithText("Ayuda").performScrollTo().performClick()
+        regla.onAllNodesWithText("Ayuda")[0].performScrollTo().performClick()
         regla.onNodeWithText("Sale «Error Temporal»").performScrollTo().performClick()
         guardar("8-ayuda")
     }

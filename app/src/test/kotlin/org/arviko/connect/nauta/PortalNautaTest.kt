@@ -81,6 +81,9 @@ class PortalNautaTest {
     @Test fun tiempoRestanteSoloSiElPortalLoDiceClaro() {
         assertEquals(3723L, PortalNauta.leerTiempo("01:02:03"))
         assertEquals(360000L, PortalNauta.leerTiempo(" 100:00:00 "))
+        assertEquals(440L * 3600 + 15 * 60 + 21, PortalNauta.leerTiempo("440:15:21"))
+        assertEquals(9999L * 3600 + 59 * 60 + 59, PortalNauta.leerTiempo("9999:59:59"))
+        assertEquals(null, PortalNauta.leerTiempo("10000:00:00"))
         assertEquals(null, PortalNauta.leerTiempo("errorop"))
         assertEquals(null, PortalNauta.leerTiempo("Usted está conectado 01:02:03 hace rato"))
         val d = DatosSesion("https://secure.etecsa.net:8443/LogoutServlet", "post", listOf("ATTRIBUTE_UUID" to "UUID-PRUEBA", "username" to "u@nauta.com.cu"))
