@@ -97,7 +97,7 @@ class CapturasV3Test {
                 org.arviko.connect.datos.TipoCuenta.WIFI, ByteArray(12), ByteArray(16)))
         }
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
-        regla.waitUntil(5_000) { regla.onAllNodesWithText(PEDIR_UBICACION).fetchSemanticsNodes().isNotEmpty() }
+        regla.waitUntil(5_000) { regla.onAllNodesWithText(textoWifi(EstadoWifi.SinPermiso)).fetchSemanticsNodes().isNotEmpty() }
         regla.onNodeWithText("Permitir").assertExists()
         guardar("nauta-lista-oscuro")
     }

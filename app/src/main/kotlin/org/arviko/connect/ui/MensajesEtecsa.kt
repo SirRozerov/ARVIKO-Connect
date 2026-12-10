@@ -67,6 +67,8 @@ fun MensajesEtecsa(modifier: Modifier = Modifier) {
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { si ->
         permiso = si; negado = !si
     }
+    // Si se concede desde los ajustes de Android, al volver ya cuenta.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { permiso = concedido(c, Manifest.permission.READ_SMS); onPauseOrDispose { } }
     LaunchedEffect(permiso) { if (permiso) lista = withContext(Dispatchers.IO) { leerSmsEtecsa(c) } }
     val col = MaterialTheme.colorScheme
     val formato = remember { SimpleDateFormat("dd-MM HH:mm", Locale.forLanguageTag("es")) }
