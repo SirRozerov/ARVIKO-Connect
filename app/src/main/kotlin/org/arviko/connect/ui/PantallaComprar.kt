@@ -403,7 +403,10 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
             val t = LocalTelefonia.current
             var enviado by remember { mutableStateOf(false) }
             AlertDialog(onDismissRequest = alCerrar,
-                icon = { Mascota(if (enviado) EstadoMascota.EXITO else EstadoMascota.CARGANDO, tamano = 56.dp) },
+                icon = { androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                    Mascota(if (enviado) EstadoMascota.CELEBRA else EstadoMascota.ALEGRE, tamano = 56.dp)
+                    ConfetiPixel(if (enviado) 1 else 0, Modifier.matchParentSize())
+                } },
                 title = { Text(if (enviado) "Confirma en la ventana de ETECSA"
                     else "¿Comprar ${cosa.nombre}" + (cosa.precio?.let { " por ${precioTexto(it)} CUP" } ?: "") + " con la SIM $ranura?") },
                 text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {

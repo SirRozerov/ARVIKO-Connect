@@ -96,7 +96,7 @@ fun PantallaPermisos(alTerminar: () -> Unit) {
         Column(Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(e.l),
             verticalArrangement = Arrangement.spacedBy(e.m), horizontalAlignment = Alignment.CenterHorizontally) {
             CabeceraPaso(2, saltar)
-            Mascota(EstadoMascota.EXITO, tamano = 96.dp)
+            MascotaEntrada(EstadoMascota.GUINO, 96.dp)
             Text("Permisos de ARVIKO Connect", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text("Con ellos todo va con un toque. Acepta todos o solo los que quieras: la app funciona igual y lo que falte lo harás a mano.",
                 style = MaterialTheme.typography.bodyMedium, color = colores.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -177,12 +177,12 @@ private fun PasoBase(paso: Int, saltar: (() -> Unit)? = null, contenido: @Compos
 
 @Composable
 private fun PasoBienvenida(seguir: () -> Unit, saltar: () -> Unit) = PasoBase(1, saltar) {
-    Mascota(EstadoMascota.EXITO, tamano = 128.dp)
+    MascotaEntrada(EstadoMascota.ALEGRE, 128.dp)
     Text("¡Hola! Soy ARVIKO Connect", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     Text("Tu línea Cubacel y tu Nauta, a un toque:", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     listOf("Saldo, datos, minutos y SMS sin teclear códigos", "Compra planes: ETECSA te pide confirmar", "Transfiere saldo y recarga",
-        "Entra al Wi-Fi Nauta o a tu Nauta Hogar").forEach {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        "Entra al Wi-Fi Nauta o a tu Nauta Hogar").forEachIndexed { i, it ->
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().aparecer(i + 1)) {
             Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(14.dp))
         }
     }
@@ -193,7 +193,10 @@ private fun PasoBienvenida(seguir: () -> Unit, saltar: () -> Unit) = PasoBase(1,
 
 @Composable
 private fun PasoListo(entrar: () -> Unit) = PasoBase(3) {
-    Mascota(EstadoMascota.EXITO, tamano = 128.dp)
+    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+        MascotaEntrada(EstadoMascota.CELEBRA, 128.dp)
+        ConfetiPixel(1, Modifier.matchParentSize())
+    }
     Text("¡Todo listo!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     Text("En Inicio, toca tu saldo o tus datos y ARVIKO pregunta a ETECSA. Si tienes dos SIM, elige cuál usar arriba.",
         style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)

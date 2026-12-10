@@ -218,5 +218,20 @@ fun sinAnimaciones(): Boolean {
     val sistema = remember(contexto) {
         Settings.Global.getFloat(contexto.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    return LocalAjustesApariencia.current.reducirAnimaciones || sistema
+    return LocalAjustesApariencia.current.reducirAnimaciones || sistema || LocalGamaBaja.current
 }
+
+/** Teléfono modesto: la app se queda quieta (sin fondos, confeti ni bucles); ARVIKO solo cambia de cara. */
+val LocalGamaBaja = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+fun esGamaBaja(c: android.content.Context): Boolean {
+    val am = c.getSystemService(android.app.ActivityManager::class.java) ?: return false
+    val memoria = android.app.ActivityManager.MemoryInfo().also(am::getMemoryInfo)
+    @Suppress("DEPRECATION")
+    val hz = (c.getSystemService(android.view.WindowManager::class.java))?.defaultDisplay?.refreshRate ?: 60f
+    return decidirGamaBaja(am.isLowRamDevice, am.memoryClass, memoria.totalMem, hz)
+}
+
+// memoryClass 0 o RAM 0: Android no lo dijo (pasa en emuladores raros); no se castiga por eso.
+fun decidirGamaBaja(ramBaja: Boolean, memoryClassMb: Int, ramTotal: Long, hz: Float): Boolean =
+    ramBaja || memoryClassMb in 1 until 192 || ramTotal in 1..2_300_000_000L || hz in 1f..55f

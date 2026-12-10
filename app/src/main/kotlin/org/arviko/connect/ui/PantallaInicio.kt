@@ -159,7 +159,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
         if (t?.saldoPorVer == true) SaldoPorVer(t.enCurso == null, { consultar(TipoConsulta.SALDO) }, { t.olvidarSaldoPorVer() })
-        PanelLinea(ultimas, recargas, t?.compras()?.value.orEmpty(), t?.enCurso, t?.mascota, actualizarTodo,
+        PanelLinea(ultimas, recargas, t?.compras()?.value.orEmpty(), t?.enCurso, t?.mascota, t?.fiesta ?: 0, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
         val fechaRecarga = ultimas[TipoConsulta.PROXIMA_RECARGA.name]
         AccesosRapidos(
@@ -352,6 +352,7 @@ private fun PanelLinea(
     compras: List<org.arviko.connect.datos.CompraApuntada>,
     enCurso: TipoConsulta?,
     mascota: EstadoMascota?,
+    fiesta: Int,
     actualizar: () -> Unit,
     consultarFecha: () -> Unit,
     consultar: (TipoConsulta) -> Unit,
@@ -368,9 +369,10 @@ private fun PanelLinea(
     fun queda(tipo: TipoConsulta, valor: Cantidad?) = fraccionQueda(tipo, valor, compras, apuntadas, planes)
     val brillo by animateColorAsState(if (enCurso != null) c.primary.copy(alpha = 0.28f) else c.primary.copy(alpha = 0.14f), label = "brillo")
 
-    // Tarjeta héroe: la ÚNICA superficie de color fuerte de Inicio. Sin brillos extra: degradado sobrio y sombra corta.
+    // Tarjeta héroe: la ÚNICA superficie de color fuerte de Inicio. Destellos pixel muy suaves detrás y confeti al recargar.
     Box(modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(28.dp), ambientColor = Marca.Azul.copy(alpha = 0.5f), spotColor = Marca.Azul.copy(alpha = 0.5f))
         .clip(RoundedCornerShape(28.dp)).background(HERO)) {
+        DestellosPixel(Modifier.matchParentSize())
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)) {
             val contexto = androidx.compose.ui.platform.LocalContext.current
             val umbral = remember { org.arviko.connect.datos.Alertas.umbralCup(contexto) }
@@ -416,9 +418,8 @@ private fun PanelLinea(
                         Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Marca.Oro)
                     }
                 }
-                // La mascota solo en momentos clave: sin datos, cargando, éxito o error.
-                val momento = mascota ?: if (saldo == null) EstadoMascota.VACIO else null
-                if (momento != null) androidx.compose.runtime.key(momento) { Mascota(momento, tamano = 52.dp) }
+                // Los momentos (cargando, éxito, error, celebración) mandan; si no, la cara del último saldo.
+                Mascota(mascota ?: caraSaldo(saldo?.respuesta), tamano = 56.dp)
             }
             // Datos, Minutos y SMS: tres cifras compactas con una barra fina.
             androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 14.dp, end = 12.dp), color = Color.White.copy(alpha = 0.14f))
@@ -453,6 +454,7 @@ private fun PanelLinea(
                 BotonLinea("Recarga", Iconos.Recargar, enCurso == null, Modifier.weight(1f), consultarFecha)
             }
         }
+        ConfetiPixel(fiesta, Modifier.matchParentSize())
     }
 }
 

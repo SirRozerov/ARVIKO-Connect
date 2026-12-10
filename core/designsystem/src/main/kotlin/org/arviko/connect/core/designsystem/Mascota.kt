@@ -1,11 +1,15 @@
 package org.arviko.connect.core.designsystem
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -14,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -24,7 +29,7 @@ import kotlinx.coroutines.delay
 /**
  * ARVIKO en Connect: el mismo personaje pixel-art de la familia (rejilla de 32×32, lado sombreado en
  * «falso 3D», pico de estrella del logo), dibujado con rectángulos, sin imágenes. El cuerpo es el de
- * ARVIKO Shop; lo propio de Connect es la antena con su bolita violeta y estas cuatro escenas.
+ * ARVIKO Shop; lo propio de Connect es la antena con su bolita violeta y estas escenas.
  *
  * Con «Reducir animaciones» (o sin animaciones en Android) ARVIKO aparece quieto en el primer
  * fotograma, que ya cuenta la emoción.
@@ -35,6 +40,14 @@ enum class EstadoMascota(val descripcion: String, val fotogramas: Int, val msPor
     EXITO("ARVIKO celebra: todo salió bien", 6, 150, 3),
     ERROR("ARVIKO se preocupa: algo salió mal", 4, 300, 3),
     VACIO("ARVIKO mira a su alrededor: aquí no hay nada todavía", 8, 320, 2),
+    TRISTE("ARVIKO está triste: te queda poco saldo", 6, 380, 3),
+    ALEGRE("ARVIKO está alegre: vas bien de saldo", 6, 200, 3),
+    SORPRENDIDO("ARVIKO se sorprende: ¡cuánto saldo!", 6, 180, 2),
+    DORMIDO("ARVIKO duerme: toca para consultar tu saldo", 6, 600, 0),
+    CONECTANDO("ARVIKO conecta con Nauta", 4, 260, 0),
+    CONECTADO("ARVIKO navega: estás conectado a Nauta", 6, 320, 3),
+    CELEBRA("ARVIKO celebra con confeti", 8, 120, 3),
+    GUINO("ARVIKO te guiña un ojo", 6, 260, 2),
 }
 
 private val CUERPO = Color(0xFF2496FF); private val SOMBRA = Color(0xFF105CC8); private val LUZ = Color(0xFF78C8FF)
@@ -61,14 +74,23 @@ fun Mascota(estado: EstadoMascota, modifier: Modifier = Modifier, tamano: Dp = 9
             f = pasos % estado.fotogramas
         }
     }
+    // Al cambiar de emoción, un saltito corto (el primer estado aparece sin él).
+    val salto = remember { Animatable(1f) }
+    var anterior by remember { mutableStateOf(estado) }
+    LaunchedEffect(estado) {
+        if (estado == anterior) return@LaunchedEffect
+        anterior = estado
+        if (!quieta) { salto.snapTo(0.75f); salto.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)) }
+    }
     // Cada fotograma se pinta una vez en 32×32 y luego solo se amplía sin suavizar (píxeles nítidos).
     val imagen = remember(estado, f) { fotograma(estado, f) }
-    Canvas(modifier.size(tamano).semantics { contentDescription = estado.descripcion }) {
+    Canvas(modifier.size(tamano).graphicsLayer { scaleX = salto.value; scaleY = salto.value }
+        .semantics { contentDescription = estado.descripcion }) {
         drawImage(imagen, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.None)
     }
 }
 
-/** Fotogramas ya dibujados (24 en total, unos 4 KB cada uno): se guardan todos. */
+/** Fotogramas ya dibujados (72 en total, unos 4 KB cada uno, ~290 KB): se guardan los que se van usando. */
 private val fotogramas = HashMap<Pair<EstadoMascota, Int>, ImageBitmap>()
 
 internal fun fotograma(estado: EstadoMascota, f: Int): ImageBitmap = synchronized(fotogramas) {
@@ -142,6 +164,23 @@ internal fun pixeles(e: EstadoMascota, f: Int): Map<Long, Color> {
                 // Boquita ondulada.
                 put(ex + 2, ey + 5, OJO); put(ex + 3, ey + 4, OJO); put(ex + 4, ey + 5, OJO); put(ex + 5, ey + 4, OJO)
             }
+            "triste" -> {
+                rect(ex, ey + 1, 2, 2, OJO); rect(ex + 6, ey + 1, 2, 2, OJO)
+                put(ex, ey - 1, OJO); put(ex + 1, ey - 2, OJO); put(ex + 7, ey - 2, OJO); put(ex + 8, ey - 1, OJO)
+                put(ex + 3, ey + 5, OJO); put(ex + 4, ey + 4, OJO); put(ex + 5, ey + 4, OJO); put(ex + 6, ey + 5, OJO)
+            }
+            "alegre" -> {
+                for (o in listOf(ex, ex + 6)) { put(o, ey + 1, OJO); put(o + 1, ey, OJO); put(o + 2, ey + 1, OJO) }
+                put(ex + 3, ey + 3, OJO); put(ex + 4, ey + 4, OJO); put(ex + 5, ey + 4, OJO); put(ex + 6, ey + 3, OJO)
+            }
+            "sorprendido" -> {
+                rect(ex - 1, ey - 1, 3, 3, OJO); rect(ex + 6, ey - 1, 3, 3, OJO); put(ex - 1, ey - 1, BLANCO); put(ex + 6, ey - 1, BLANCO)
+                rect(ex + 3, ey + 3, 3, 3, OJO); put(ex + 4, ey + 4, MEJ)
+            }
+            "guino" -> {
+                rect(ex, ey, 2, 2, OJO); rect(ex + 6, ey + 1, 3, 1, OJO)
+                put(ex + 3, ey + 3, OJO); put(ex + 4, ey + 4, OJO); put(ex + 5, ey + 4, OJO); put(ex + 6, ey + 3, OJO)
+            }
             else -> { rect(ex, ey, 2, 2, OJO); rect(ex + 6, ey, 2, 2, OJO) }
         }
         put(ex - 1, ey + 3, MEJ); put(ex + 9, ey + 3, MEJ)
@@ -189,6 +228,68 @@ internal fun pixeles(e: EstadoMascota, f: Int): Map<Long, Color> {
             }
             // Un «?» violeta asoma sobre la caja.
             if (f in 3..6) { val y = if (f % 2 == 0) 10 else 11; rect(25, y, 3, 1, VIOLETA); put(27, y + 1, VIOLETA); put(26, y + 2, VIOLETA); put(26, y + 4, VIOLETA) }
+        }
+        // Poco saldo: se encoge, antena caída y una lágrima que baja despacio.
+        EstadoMascota.TRISTE -> {
+            cuerpo(dx = -2, dy = 1, ojos = "triste", brazoI = -1, brazoD = -1, antena = 1)
+            val y = 17 + f % 3
+            put(10, y, LUZ); if (f % 3 == 2) put(10, y + 1, LUZ)
+            if (f >= 3) { rect(24, 22, 1, 2, METAL); rect(26, 23, 1, 1, METAL) }
+        }
+        // Saldo cómodo: da saltitos y le salen notas de música.
+        EstadoMascota.ALEGRE -> {
+            cuerpo(dy = listOf(0, -1, -2, -1, 0, 0)[f], ojos = "alegre", brazoI = if (f % 2 == 0) 2 else 3, brazoD = if (f % 2 == 0) 3 else 2, pies = f)
+            val ny = 6 - f % 3
+            rect(26, ny, 1, 4, MENTA); rect(27, ny, 2, 1, MENTA); rect(25, ny + 3, 2, 2, MENTA)
+            if (f >= 2) put(3, 6 + f % 2, PICO)
+        }
+        // Mucho saldo: ojos enormes, da un brinco y salen destellos en cruz.
+        EstadoMascota.SORPRENDIDO -> {
+            cuerpo(dy = listOf(0, -3, -3, -1, 0, 0)[f], ojos = "sorprendido", brazoI = 5, brazoD = 5)
+            val r = 1 + f % 3
+            for ((cx, cy) in listOf(4 to 6, 27 to 8)) {
+                put(cx, cy, BLANCO); for (k in 1..r) { put(cx - k, cy, PICO); put(cx + k, cy, PICO); put(cx, cy - k, PICO); put(cx, cy + k, PICO) }
+            }
+        }
+        // Sin dato todavía: duerme respirando y las «z» suben desde la antena.
+        EstadoMascota.DORMIDO -> {
+            cuerpo(dx = -3, dy = if (f % 2 == 0) 1 else 0, ojos = "cerrados", antena = 1)
+            for (k in 0..1) {
+                val y = 10 - ((f + k * 3) % 6) * 2
+                if (y >= 0) { val x = 23 + k * 4; rect(x, y, 4, 1, BLANCO); put(x + 2, y + 1, BLANCO); put(x + 1, y + 2, BLANCO); rect(x, y + 3, 4, 1, BLANCO) }
+            }
+        }
+        // Nauta conectando: mira arriba y las ondas Wi-Fi crecen desde la antena.
+        EstadoMascota.CONECTANDO -> {
+            cuerpo(dx = -3, ojos = "arriba", brazoD = 2)
+            val arcos = f % 4
+            put(25, 9, MENTA)
+            if (arcos >= 1) { put(24, 7, MENTA); put(25, 6, MENTA); put(26, 7, MENTA) }
+            if (arcos >= 2) { put(23, 6, MENTA); put(24, 5, MENTA); put(25, 4, MENTA); put(26, 5, MENTA); put(27, 6, MENTA) }
+            if (arcos >= 3) { put(22, 5, MENTA); put(23, 3, MENTA); put(24, 2, MENTA); put(25, 2, MENTA); put(26, 2, MENTA); put(27, 3, MENTA); put(28, 5, MENTA) }
+        }
+        // Conectado: contento, con el Wi-Fi lleno al lado y un punto que late.
+        EstadoMascota.CONECTADO -> {
+            cuerpo(dx = -3, dy = if (f == 2 || f == 3) -1 else 0, ojos = if (f == 4) "cerrados" else "alegre", brazoD = 3)
+            put(25, 9, if (f % 2 == 0) MENTA else BLANCO)
+            put(24, 7, MENTA); put(25, 6, MENTA); put(26, 7, MENTA)
+            put(23, 6, MENTA); put(24, 5, MENTA); put(25, 4, MENTA); put(26, 5, MENTA); put(27, 6, MENTA)
+            put(22, 5, MENTA); put(23, 3, MENTA); put(24, 2, MENTA); put(25, 2, MENTA); put(26, 2, MENTA); put(27, 3, MENTA); put(28, 5, MENTA)
+        }
+        // Recarga, compra o transferencia: gira de alegría con lluvia de confeti pixel.
+        EstadoMascota.CELEBRA -> {
+            cuerpo(dy = listOf(0, -2, -4, -2, 0, -2, -4, -2)[f], ojos = if (f % 4 == 3) "guino" else "fiesta", brazoI = 5, brazoD = 5, pies = f)
+            val colores = listOf(PICO, MENTA, MEJ, VIOLETA, BLANCO, CORAL)
+            // Sin tapar la cara: el confeti cae por los lados del cuerpo.
+            listOf(1, 3, 27, 29, 2, 28, 4, 30, 0, 26).forEachIndexed { k, x ->
+                val y = (k * 5 + f * 3) % 30
+                put(x, y, colores[k % colores.size]); if (k % 3 == 0) put(x, y + 1, colores[(k + 1) % colores.size])
+            }
+        }
+        // Ayuda: guiña un ojo y levanta un brazo, como quien dice «yo te explico».
+        EstadoMascota.GUINO -> {
+            cuerpo(ojos = if (f in 1..3) "guino" else "normal", brazoD = if (f in 1..3) 5 else 1)
+            if (f in 1..3) { put(27, 4, PICO); put(28, 3, PICO); put(28, 5, PICO); put(29, 4, PICO) }
         }
     }
     // Quita los píxeles marcados como transparentes (esquinas redondeadas de los sellos).

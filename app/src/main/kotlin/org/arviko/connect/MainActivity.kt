@@ -41,11 +41,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (savedInstanceState == null) {
             org.arviko.connect.ui.Favoritos.recibir(intent)
             org.arviko.connect.acerca.AvisoVersion.programar(this)
+            org.arviko.connect.datos.Logros.alAbrir(this)
         }
         val apariencia = org.arviko.connect.ui.AparienciaGuardada.leer(this)
+        val gamaBaja = org.arviko.connect.core.designsystem.esGamaBaja(this)
         setContent {
             ConnectApp(aparienciaInicial = apariencia, primerArranque = !PrimerArranque.hecho(this),
-                bloqueo = bloqueo, pedirHuella = { if (bloqueo.conHuella && huellaFuerte()) ({ pedirHuella() }) else null })
+                bloqueo = bloqueo, pedirHuella = { if (bloqueo.conHuella && huellaFuerte()) ({ pedirHuella() }) else null }, gamaBaja = gamaBaja)
         }
     }
 

@@ -726,7 +726,7 @@ private fun PastillaConectado(quieta: Boolean) {
 private fun MascotaFlotando(quieta: Boolean) {
     val y = if (quieta) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "flota").animateFloat(-3f, 3f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1800), androidx.compose.animation.core.RepeatMode.Reverse), label = "y")
-    Box(Modifier.graphicsLayer { translationY = (y?.value ?: 0f) * density }) { Mascota(EstadoMascota.EXITO, tamano = 56.dp) }
+    Box(Modifier.graphicsLayer { translationY = (y?.value ?: 0f) * density }) { Mascota(EstadoMascota.CONECTADO, tamano = 56.dp) }
 }
 
 /** Cuenta conectada (sin contraseña) y pastillas: desde qué hora, tipo de cuenta y velocidad aproximada. */
@@ -851,7 +851,7 @@ private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: (
     }
     val r = estado
     AlertDialog(onDismissRequest = { if (!trabajando) alCerrar() },
-        icon = { Mascota(when { trabajando -> EstadoMascota.CARGANDO; r == null -> EstadoMascota.VACIO; r is org.arviko.connect.nauta.ResultadoLogin.Conectado -> EstadoMascota.EXITO; else -> EstadoMascota.ERROR }, tamano = 56.dp) },
+        icon = { Mascota(when { trabajando -> EstadoMascota.CONECTANDO; r == null -> EstadoMascota.CONECTANDO; r is org.arviko.connect.nauta.ResultadoLogin.Conectado -> EstadoMascota.CONECTADO; else -> EstadoMascota.ERROR }, tamano = 56.dp) },
         title = { Text(when (r) {
             null -> "Conectando"
             is org.arviko.connect.nauta.ResultadoLogin.Conectado -> "¡Conectado!"

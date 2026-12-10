@@ -73,6 +73,12 @@ class Telefonia internal constructor(
     var sim by mutableStateOf(Sims.elegida(contexto, sims)); private set
     var enCurso by mutableStateOf<TipoConsulta?>(null); private set
     var mascota by mutableStateOf<EstadoMascota?>(null); private set
+    /** Sube con cada recarga confirmada: la pantalla lo usa para lanzar el confeti una vez. */
+    var fiesta by mutableStateOf(0); private set
+    private fun celebrar(logro: org.arviko.connect.datos.Logro) {
+        mascota = EstadoMascota.CELEBRA; fiesta++
+        org.arviko.connect.datos.Logros.conseguir(contexto, logro)
+    }
     var aviso by mutableStateOf<String?>(null); private set
     /** El último aviso para enseñar arriba (null = ninguno). */
     var resultado by mutableStateOf<ResultadoConsulta?>(null); internal set
@@ -144,6 +150,8 @@ class Telefonia internal constructor(
                 val subio = tipo == TipoConsulta.SALDO && saldoSubio(antes?.respuesta, r.texto)
                 resultado = ResultadoConsulta(tipo, true,
                     if (subio) "¡Recargaste! " + mensajeConsulta(tipo, r.texto) else mensajeConsulta(tipo, r.texto), r.texto, celebrar = subio)
+                if (tipo == TipoConsulta.SALDO) org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.PRIMERA_CONSULTA)
+                if (subio) celebrar(org.arviko.connect.datos.Logro.PRIMERA_RECARGA)
                 revisarAlertas(tipo, r.texto)
                 alCambiarDatos()
             }
@@ -255,6 +263,7 @@ class Telefonia internal constructor(
         alcance.launch {
             repo.apuntarCompra(org.arviko.connect.datos.CompraApuntada(subId = subId, productoId = TRANSFERENCIA,
                 nombre = "Transferencia a $oculto", centimos = montoCup * 100, fechaMs = ahora))
+            org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.PRIMERA_TRANSFERENCIA)
         }
         return null
     }
@@ -304,6 +313,7 @@ class Telefonia internal constructor(
             }
             resultadoTransferencia = res
             mascota = if (res.exito) EstadoMascota.EXITO else EstadoMascota.ERROR
+            if (res.exito) celebrar(org.arviko.connect.datos.Logro.PRIMERA_RECARGA)
             val importe = (r as? RespuestaUssd.Correcta)?.let { org.arviko.connect.core.parser.ParserSms.leer(it.texto).importeCentimos }
             if (res.exito && importe != null && importe >= 100) {
                 repo.anotarRecarga(subId, java.time.LocalDate.now(), importe / 100); alCambiarDatos()
@@ -345,6 +355,7 @@ class Telefonia internal constructor(
         alcance.launch {
             repo.apuntarCompra(
                 org.arviko.connect.datos.CompraApuntada(subId = subId ?: -1, productoId = productoId, nombre = nombre, centimos = centimos, fechaMs = ahora))
+            org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.PRIMERA_COMPRA)
             // Sin consulta de saldo automática: si la ventana de ETECSA sigue abierta esperando el «1»,
             // otro código podría llegar como respuesta («Opción no válida»).
         }
@@ -421,7 +432,10 @@ class Telefonia internal constructor(
     @Composable fun recargas(): State<List<RecargaApuntada>> =
         remember(sim) { repo.recargas(sim?.subId ?: -1) }.collectAsState(emptyList())
 
-    fun anotarRecarga(dia: LocalDate, importe: Long) = alcance.launch { repo.anotarRecarga(sim?.subId ?: -1, dia, importe); alCambiarDatos() }
+    fun anotarRecarga(dia: LocalDate, importe: Long) = alcance.launch {
+        repo.anotarRecarga(sim?.subId ?: -1, dia, importe); alCambiarDatos()
+        org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.PRIMERA_RECARGA)
+    }
     fun borrarRecarga(id: Long) = alcance.launch { repo.borrarRecarga(id); alCambiarDatos() }
 }
 

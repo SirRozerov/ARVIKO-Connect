@@ -140,6 +140,17 @@ internal fun animoSaldo(respuestaSaldo: String?, umbralCup: Long): Animo {
     return if (c < umbralCup * 100) Animo.PREOCUPADO else Animo.CONTENTO
 }
 
+/** La cara de ARVIKO según el último saldo guardado (nunca se consulta para esto). */
+internal fun caraSaldo(respuestaSaldo: String?): org.arviko.connect.core.designsystem.EstadoMascota {
+    val c = (principalDe(TipoConsulta.SALDO, respuestaSaldo)?.cantidad as? Cantidad.Dinero)?.centimos
+        ?: return org.arviko.connect.core.designsystem.EstadoMascota.DORMIDO
+    return when {
+        c < 100_00 -> org.arviko.connect.core.designsystem.EstadoMascota.TRISTE
+        c <= 500_00 -> org.arviko.connect.core.designsystem.EstadoMascota.ALEGRE
+        else -> org.arviko.connect.core.designsystem.EstadoMascota.SORPRENDIDO
+    }
+}
+
 internal fun fraseAnimo(a: Animo, umbralCup: Long): String? = when (a) {
     Animo.SIN_DATOS -> null
     Animo.CONTENTO -> "¡Vas bien de saldo!"

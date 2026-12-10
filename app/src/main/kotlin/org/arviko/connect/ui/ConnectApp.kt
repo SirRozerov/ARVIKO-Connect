@@ -70,13 +70,14 @@ enum class Pestana(val titulo: String, val icono: ImageVector) {
  */
 @Composable
 fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: AjustesApariencia = AjustesApariencia(), primerArranque: Boolean = false,
-    bloqueo: org.arviko.connect.datos.Bloqueo? = null, pedirHuella: () -> (() -> Unit)? = { null }) {
+    bloqueo: org.arviko.connect.datos.Bloqueo? = null, pedirHuella: () -> (() -> Unit)? = { null }, gamaBaja: Boolean = false) {
     var pestana by rememberSaveable { mutableStateOf(pestanaInicial) }
     val contexto = androidx.compose.ui.platform.LocalContext.current
     var apariencia by rememberSaveable(stateSaver = GuardadoApariencia) { mutableStateOf(aparienciaInicial) }
     var verPermisos by rememberSaveable { mutableStateOf(primerArranque) }
     // Un atajo del icono lleva a Inicio, que lo atiende.
     androidx.compose.runtime.LaunchedEffect(Favoritos.pendiente) { if (Favoritos.pendiente != null) pestana = Pestana.INICIO }
+    androidx.compose.runtime.CompositionLocalProvider(org.arviko.connect.core.designsystem.LocalGamaBaja provides gamaBaja) {
     ConnectTheme(apariencia) { if (bloqueo?.bloqueada == true) PantallaBloqueo(bloqueo, pedirHuella()) else if (verPermisos) PantallaPermisos { verPermisos = false } else ConTelefonia {
         val menu = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
         val alcance = androidx.compose.runtime.rememberCoroutineScope()
@@ -121,6 +122,7 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
         }
         }
     } }
+    }
 }
 
 /** Tema, letra grande y animaciones se recuerdan al cerrar la app. */

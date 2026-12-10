@@ -3,6 +3,7 @@ package org.arviko.connect.ui
 import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 
 import androidx.compose.foundation.layout.Arrangement
@@ -121,7 +122,17 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
 
         SeccionAjustes("Ayuda", Iconos.Info, "ayuda preguntas dudas faq error temporal opcion no valida pin cobra sim nauta borrar",
             filtro, abierta, { abierta = it }) {
-            Bloque("Preguntas frecuentes", Iconos.Info) { AyudaSinInternet() }
+            Bloque("Preguntas frecuentes", Iconos.Info) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = e.xs)) {
+                    Mascota(EstadoMascota.GUINO, tamano = 48.dp)
+                    Text("Tranquilo, aquí te explico lo más común.", style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = e.s))
+                }
+                AyudaSinInternet()
+            }
+        }
+        SeccionAjustes("Logros", Iconos.Estrella, "logros medallas premios semana recarga compra nauta", filtro, abierta, { abierta = it }) {
+            Bloque("Tus logros", Iconos.Estrella) { ListaLogros() }
         }
         SeccionAjustes("Información y códigos", Iconos.Asterisco, "informacion util webs oficiales codigos avanzado ussd registro tecnico fallo depuracion", filtro, abierta, { abierta = it }) {
             InformacionUtil()
@@ -139,10 +150,11 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 TextButton(onClick = { verLicencias = true }) { Text("Ver licencias") }
             Text("Mascota", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
                 modifier = Modifier.padding(top = e.s))
-            Row(Modifier.fillMaxWidth().padding(top = e.xs), horizontalArrangement = Arrangement.SpaceBetween) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = e.xs), horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalArrangement = Arrangement.spacedBy(e.xs)) {
                 EstadoMascota.entries.forEach { estado ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Mascota(estado, tamano = 64.dp)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 4.dp)) {
+                        Mascota(estado, tamano = 56.dp)
                         Text(estado.nombreCorto(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                     }
                 }
@@ -235,6 +247,14 @@ private fun EstadoMascota.nombreCorto() = when (this) {
     EstadoMascota.EXITO -> "Éxito"
     EstadoMascota.ERROR -> "Error"
     EstadoMascota.VACIO -> "Vacío"
+    EstadoMascota.TRISTE -> "Triste"
+    EstadoMascota.ALEGRE -> "Alegre"
+    EstadoMascota.SORPRENDIDO -> "Sorpresa"
+    EstadoMascota.DORMIDO -> "Dormido"
+    EstadoMascota.CONECTANDO -> "Conectando"
+    EstadoMascota.CONECTADO -> "Conectado"
+    EstadoMascota.CELEBRA -> "Fiesta"
+    EstadoMascota.GUINO -> "Guiño"
 }
 
 @Composable
@@ -428,5 +448,45 @@ private fun RegistroTecnicoVista() {
             android.widget.Toast.makeText(contexto, "Copiado", android.widget.Toast.LENGTH_SHORT).show()
         }, enabled = lineas.isNotEmpty()) { Text("Copiar") }
         TextButton(onClick = { org.arviko.connect.telefonia.RegistroTecnico.borrar(); lineas = emptyList() }, enabled = lineas.isNotEmpty()) { Text("Borrar") }
+    }
+}
+
+@Composable
+private fun ListaLogros() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val hechos = remember { org.arviko.connect.datos.Logros.conseguidos(c) }
+    val formato = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag("es")) }
+    Text("Se guardan solo en este teléfono.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    org.arviko.connect.datos.Logro.entries.forEach { l ->
+        val cuando = hechos[l]
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+            .androidx_semanticaLogro(l.titulo, cuando != null)) {
+            MedallaPixel(cuando != null, Modifier.size(36.dp))
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text(l.titulo, style = MaterialTheme.typography.titleSmall,
+                    color = if (cuando != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (cuando != null) l.detalle + " · " + formato.format(java.time.Instant.ofEpochMilli(cuando).atZone(java.time.ZoneId.systemDefault()))
+                    else "Por conseguir", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private fun Modifier.androidx_semanticaLogro(titulo: String, hecho: Boolean) =
+    this.then(Modifier.semantics(mergeDescendants = true) { contentDescription = "$titulo, " + if (hecho) "conseguido" else "por conseguir" })
+
+/** Medalla de 8×8 píxeles: dorada si se consiguió, gris si falta. */
+@Composable
+private fun MedallaPixel(hecha: Boolean, modifier: Modifier) {
+    val oro = if (hecha) org.arviko.connect.core.designsystem.Marca.Oro else MaterialTheme.colorScheme.outlineVariant
+    val cinta = if (hecha) org.arviko.connect.core.designsystem.Marca.AzulClaro else MaterialTheme.colorScheme.outlineVariant
+    val brillo = if (hecha) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.outline
+    androidx.compose.foundation.Canvas(modifier) {
+        val p = size.minDimension / 8
+        fun px(x: Int, y: Int, col: androidx.compose.ui.graphics.Color) =
+            drawRect(col, androidx.compose.ui.geometry.Offset(x * p, y * p), androidx.compose.ui.geometry.Size(p, p))
+        listOf(1 to 0, 2 to 1, 5 to 0, 6 to 1).forEach { (x, y) -> px(x, y, cinta) }
+        for (y in 3..7) for (x in 1..6) if (!((y == 3 || y == 7) && (x == 1 || x == 6))) px(x, y, oro)
+        px(3, 4, brillo); px(4, 5, brillo)
     }
 }
