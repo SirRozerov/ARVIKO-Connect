@@ -101,4 +101,30 @@ class CapturasV3Test {
         regla.onNodeWithText("Permitir").assertExists()
         guardar("nauta-lista-oscuro")
     }
+
+    @Test fun avisoVersionCada3hPorDefectoYSinRomperLoGuardado() {
+        val app = RuntimeEnvironment.getApplication()
+        org.junit.Assert.assertEquals(3, org.arviko.connect.acerca.AvisoVersion.horas(app))
+        // Lo guardado por la versión anterior (activo y solo Wi-Fi) se respeta; un valor raro vuelve a 3 h.
+        app.getSharedPreferences("versiones", android.content.Context.MODE_PRIVATE).edit()
+            .putBoolean("activo", false).putBoolean("solo_wifi", true).putInt("horas", 5).commit()
+        org.junit.Assert.assertEquals(3, org.arviko.connect.acerca.AvisoVersion.horas(app))
+        org.junit.Assert.assertFalse(org.arviko.connect.acerca.AvisoVersion.activo(app))
+        org.junit.Assert.assertTrue(org.arviko.connect.acerca.AvisoVersion.soloWifi(app))
+    }
+
+    @Test @Config(qualifiers = "+h2400dp") fun actualizarYAcercaDe() {
+        RuntimeEnvironment.getApplication().getSharedPreferences("versiones", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.onNodeWithText("Buscar actualizaciones", substring = true).performScrollTo()
+        // La tarjeta ya no lleva interruptores.
+        regla.onNodeWithText("Avisarme de versiones nuevas").assertDoesNotExist()
+        guardar("actualizar-tarjeta")
+        regla.onAllNodesWithText("Acerca de")[0].performScrollTo().performClick()
+        regla.onNodeWithText("Avisarme de versiones nuevas").performScrollTo()
+        regla.onNodeWithText("3 h").assertExists()
+        regla.onNodeWithText("Solo con Wi-Fi").assertExists()
+        regla.onAllNodesWithText("Acerca de")[0].performScrollTo()
+        guardar("actualizar-acerca-de")
+    }
 }

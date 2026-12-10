@@ -463,7 +463,6 @@ private fun PanelLinea(
     }
 }
 
-/** Botón secundario dentro de la tarjeta de la línea: blanco translúcido, icono y texto, 48 dp. */
 @Composable
 private fun BotonLinea(texto: String, icono: androidx.compose.ui.graphics.vector.ImageVector, activo: Boolean, modifier: Modifier, alTocar: () -> Unit) {
     val toque = remember { MutableInteractionSource() }

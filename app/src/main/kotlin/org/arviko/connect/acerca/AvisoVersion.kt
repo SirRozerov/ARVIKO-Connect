@@ -20,7 +20,7 @@ import org.arviko.connect.R
 import java.util.concurrent.TimeUnit
 
 /**
- * «Avisarme de versiones nuevas»: cada 6 h, con internet, consulta el version.json de la web de ARVIKO
+ * «Avisarme de versiones nuevas»: cada 3 h (o 6, 12, 24, a elegir), con internet, consulta el version.json de la web de ARVIKO
  * (sin datos de la persona) y avisa UNA vez por versión. Se apaga en Más → Acerca de. Mientras no haya
  * nada publicado (404) no hace nada. Nunca descarga ni instala: la notificación abre ARVIKO.
  */
@@ -37,7 +37,10 @@ class AvisoVersion(contexto: Context, parametros: WorkerParameters) : CoroutineW
     }
 
     companion object {
-        const val HORAS = 6L
+        /** Cada cuántas horas se mira. 3 h por defecto (Roz, 10 dic 2026). */
+        val OPCIONES_HORAS = listOf(3, 6, 12, 24)
+        const val HORAS_POR_DEFECTO = 3
+        // El nombre del trabajo no cambia: así la versión nueva reemplaza al de 6 h en vez de duplicarlo.
         private const val NOMBRE = "aviso-version-6h"
         private const val CANAL = "versiones"
         private const val AVISADA = "avisada"
@@ -45,23 +48,25 @@ class AvisoVersion(contexto: Context, parametros: WorkerParameters) : CoroutineW
 
         fun activo(c: Context) = prefs(c).getBoolean("activo", true)
         fun soloWifi(c: Context) = prefs(c).getBoolean("solo_wifi", false)
+        fun horas(c: Context) = prefs(c).getInt("horas", HORAS_POR_DEFECTO).takeIf { it in OPCIONES_HORAS } ?: HORAS_POR_DEFECTO
 
         /** Una sola notificación por versión. */
         fun debeAvisar(yaAvisada: Int, nueva: Int) = nueva > yaAvisada
 
-        fun guardar(c: Context, activo: Boolean, soloWifi: Boolean) {
-            prefs(c).edit().putBoolean("activo", activo).putBoolean("solo_wifi", soloWifi).apply()
-            programar(c, reemplazar = true)
+        fun guardar(c: Context, activo: Boolean, soloWifi: Boolean, horas: Int = horas(c)) {
+            prefs(c).edit().putBoolean("activo", activo).putBoolean("solo_wifi", soloWifi)
+                .putInt("horas", horas.takeIf { it in OPCIONES_HORAS } ?: HORAS_POR_DEFECTO).apply()
+            programar(c)
         }
 
-        fun programar(c: Context, reemplazar: Boolean = false) = runCatching {
+        /** Siempre UPDATE: si cambió el intervalo (o venía el de 6 h de antes), se aplica sin duplicar. */
+        fun programar(c: Context) = runCatching {
             val wm = WorkManager.getInstance(c)
             if (!activo(c)) { wm.cancelUniqueWork(NOMBRE); return@runCatching }
             val red = if (soloWifi(c)) NetworkType.UNMETERED else NetworkType.CONNECTED
-            val pedido = PeriodicWorkRequestBuilder<AvisoVersion>(HORAS, TimeUnit.HOURS)
+            val pedido = PeriodicWorkRequestBuilder<AvisoVersion>(horas(c).toLong(), TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(red).build()).build()
-            wm.enqueueUniquePeriodicWork(NOMBRE,
-                if (reemplazar) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP, pedido)
+            wm.enqueueUniquePeriodicWork(NOMBRE, ExistingPeriodicWorkPolicy.UPDATE, pedido)
         }
 
         private fun avisar(c: Context, version: String) {

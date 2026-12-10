@@ -134,6 +134,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             var verLicencias by remember { mutableStateOf(false) }
             if (verLicencias) org.arviko.connect.acerca.PantallaLicencias { verLicencias = false }
             Bloque("Acerca de", Iconos.Info) {
+                Fila("Versión", org.arviko.connect.BuildConfig.VERSION_NAME)
                 Fila("Licencia", "GPL-3.0 (código abierto)")
                 TextButton(onClick = { verLicencias = true }) { Text("Ver licencias") }
             Text("Mascota", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
@@ -147,6 +148,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 }
             }
         }
+            Bloque("Versiones nuevas", Iconos.Importar) { org.arviko.connect.acerca.AjustesAvisoVersion() }
             org.arviko.connect.acerca.BloqueReportar()
         }
 
@@ -177,12 +179,11 @@ private fun SeccionAjustes(titulo: String, icono: androidx.compose.ui.graphics.v
             Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 14.dp)
                 .androidx_encabezado())
             val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
-            val giro by androidx.compose.animation.core.animateFloatAsState(if (abiertaAhora) 90f else 0f,
+            val giro by androidx.compose.animation.core.animateFloatAsState(if (abiertaAhora) 270f else 90f,
                 androidx.compose.animation.core.tween(if (quieta) 0 else 220), label = "flecha")
             if (!buscando) Icon(Iconos.Flecha, null, modifier = Modifier.graphicsLayer { rotationZ = giro })
         }
     }
-    // Abre y cierra con animación, salvo con «Reducir animaciones».
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
     androidx.compose.animation.AnimatedVisibility(abiertaAhora,
         enter = if (quieta) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),

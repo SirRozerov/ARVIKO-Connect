@@ -1,5 +1,8 @@
 package org.arviko.connect.acerca
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import org.arviko.connect.ui.BotonPrincipal
 import androidx.compose.material3.OutlinedButton
@@ -52,13 +55,15 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
     var resultado by remember { mutableStateOf<EstadoActualizacion?>(null) }
     val col = MaterialTheme.colorScheme
     // Como en ARVIKO Shop: tarjeta con degradado azul, la mascota al lado y un botón grande que «respira».
-    val degradado = androidx.compose.ui.graphics.Brush.linearGradient(listOf(col.primary.copy(alpha = 0.28f), col.secondary.copy(alpha = 0.14f)))
+    // Azul de marca a turquesa oscuro, como la tarjeta de ARVIKO Shop.
+    val degradado = androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+        androidx.compose.ui.graphics.Color(0xFF0B3FA8), androidx.compose.ui.graphics.Color(0xFF0A4D5C)))
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
     val respira = if (quieta || buscando) 1f else androidx.compose.animation.core.rememberInfiniteTransition(label = "respira").animateFloat(1f, 1.03f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100), androidx.compose.animation.core.RepeatMode.Reverse), label = "boton").value
     androidx.compose.material3.Surface(color = col.surfaceContainerHigh, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
         modifier = modifier.fillMaxWidth()) {
-        androidx.compose.foundation.layout.Column(Modifier.background(degradado).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.foundation.layout.Column(Modifier.background(degradado).destellos().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 org.arviko.connect.core.designsystem.Mascota(when {
                     buscando -> org.arviko.connect.core.designsystem.EstadoMascota.CARGANDO
@@ -67,8 +72,10 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
                     else -> org.arviko.connect.core.designsystem.EstadoMascota.VACIO
                 }, tamano = 72.dp)
                 androidx.compose.foundation.layout.Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text("ARVIKO Connect", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Text("Versión ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = col.onSurfaceVariant)
+                    Text("ARVIKO Connect", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = androidx.compose.ui.graphics.Color.White)
+                    Text("Versión ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium,
+                        color = androidx.compose.ui.graphics.Color(0xFFD3DEFF))
                     Text(when {
                         buscando -> "Estoy mirando si hay algo nuevo…"
                         resultado is EstadoActualizacion.Nueva -> "¡Tengo novedades para ti!"
@@ -76,7 +83,7 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
                         resultado == EstadoActualizacion.SinPublicar -> "Aún no hay versiones publicadas."
                         resultado is EstadoActualizacion.NoSePudo -> "Hoy no pude mirar. Prueba otra vez."
                         else -> "¿Quieres ver si hay una versión nueva? Tus datos siempre se quedan."
-                    }, style = MaterialTheme.typography.bodySmall, color = col.secondary, modifier = Modifier.padding(top = 4.dp))
+                    }, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF5EF0E6), modifier = Modifier.padding(top = 4.dp))
                 }
             }
             BotonPrincipal(onClick = { buscando = true; alcance.launch { resultado = buscar(); buscando = false } }, enabled = !buscando,
@@ -87,8 +94,8 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
                 Text(if (buscando) "  Comprobando…" else "  Buscar actualizaciones")
             }
             when (val r = resultado) {
-                EstadoActualizacion.AlDia -> Text("Tienes la última versión.", color = col.primary)
-                is EstadoActualizacion.NoSePudo -> Text("No se pudo comprobar: ${r.motivo}.", color = col.error)
+                EstadoActualizacion.AlDia -> Text("Tienes la última versión.", color = androidx.compose.ui.graphics.Color(0xFF5EF0E6))
+                is EstadoActualizacion.NoSePudo -> Text("No se pudo comprobar: ${r.motivo}.", color = androidx.compose.ui.graphics.Color(0xFFFFB4AB))
                 is EstadoActualizacion.Nueva -> AlertDialog(
                     onDismissRequest = { resultado = null },
                     title = { Text("Versión ${r.v.nombre} disponible") },
@@ -99,17 +106,35 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
                 )
                 else -> {}
             }
-            var aviso by remember { mutableStateOf(AvisoVersion.activo(c)) }
-            var soloWifi by remember { mutableStateOf(AvisoVersion.soloWifi(c)) }
-            FilaInterruptor("Avisarme de versiones nuevas", "Mira la web de ARVIKO cada 6 h; no envía datos tuyos.", aviso) {
-                aviso = it; AvisoVersion.guardar(c, it, soloWifi)
-            }
-            if (aviso) FilaInterruptor("Solo con Wi-Fi", "Para no gastar datos móviles.", soloWifi) {
-                soloWifi = it; AvisoVersion.guardar(c, aviso, it)
-            }
         }
     }
 }
+
+@Composable
+fun AjustesAvisoVersion() {
+    val c = LocalContext.current
+    var aviso by remember { mutableStateOf(AvisoVersion.activo(c)) }
+    var soloWifi by remember { mutableStateOf(AvisoVersion.soloWifi(c)) }
+    var horas by remember { mutableStateOf(AvisoVersion.horas(c)) }
+    FilaInterruptor("Avisarme de versiones nuevas", "Mira la web de ARVIKO cada $horas h; no envía datos tuyos.", aviso) {
+        aviso = it; AvisoVersion.guardar(c, it, soloWifi, horas)
+    }
+    if (aviso) {
+        Text("Cada", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp).androidx_grupo(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AvisoVersion.OPCIONES_HORAS.forEach { h ->
+                androidx.compose.material3.FilterChip(selected = h == horas, onClick = { horas = h; AvisoVersion.guardar(c, aviso, soloWifi, h) },
+                    label = { Text("$h h") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp))
+            }
+        }
+        FilaInterruptor("Solo con Wi-Fi", "Para no gastar datos móviles.", soloWifi) {
+            soloWifi = it; AvisoVersion.guardar(c, aviso, it, horas)
+        }
+    }
+}
+
+private fun Modifier.androidx_grupo() = this.then(Modifier.semantics { contentDescription = "Cada cuántas horas mirar" })
 
 /** Redes y web del proyecto ARVIKO: solo abren el navegador o la app de cada red. */
 @Composable
@@ -215,5 +240,13 @@ fun BloquePrivacidad(modifier: Modifier = Modifier) {
             "Sin anuncios, sin rastreadores, sin cuentas. Los SMS solo se leen si tú lo pides, y solo los de ETECSA.",
             "Con bloqueo activo, la app no sale en capturas ni en las apps recientes.",
         ).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
+    }
+}
+
+private fun Modifier.destellos() = this.drawBehind {
+    val puntos = listOf(0.12f to 0.18f, 0.86f to 0.14f, 0.72f to 0.62f, 0.32f to 0.82f, 0.93f to 0.88f, 0.52f to 0.30f)
+    puntos.forEachIndexed { i, (x, y) ->
+        drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = if (i % 2 == 0) 0.10f else 0.06f),
+            radius = (if (i % 3 == 0) 3f else 2f) * density, center = androidx.compose.ui.geometry.Offset(size.width * x, size.height * y))
     }
 }
