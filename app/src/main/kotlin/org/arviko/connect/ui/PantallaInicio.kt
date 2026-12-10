@@ -433,7 +433,8 @@ private fun PanelLinea(
                         Text(titulo, style = MaterialTheme.typography.labelMedium, color = BLANCO_70, maxLines = 1)
                         if (p == null && enCurso != null) Destello(Modifier.padding(vertical = 3.dp).width(56.dp).height(18.dp), claro = true)
                         else if (p == null && consulta == null) Text("Consultar", style = MaterialTheme.typography.labelLarge,
-                            color = CIAN_HALO, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(vertical = 2.dp))
+                            color = CIAN_HALO, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp), modifier = Modifier.padding(vertical = 2.dp))
                         else androidx.compose.foundation.layout.BoxWithConstraints {
                             // Estrecho: letra un punto menor para que «44 h 52 min» no se corte.
                             val estilo = if (maxWidth < 100.dp) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium
@@ -468,7 +469,7 @@ private fun BotonLinea(texto: String, icono: androidx.compose.ui.graphics.vector
             Row(Modifier.padding(horizontal = if (estrecho) 4.dp else 8.dp, vertical = 12.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 if (!estrecho) Icon(icono, null, modifier = Modifier.size(18.dp).padding(end = 0.dp))
-                Text(texto, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                Text(texto, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp),
                     modifier = Modifier.padding(start = if (estrecho) 0.dp else 6.dp))
             }
         }
@@ -540,7 +541,8 @@ private fun AccesoCompacto(a: Acceso, modifier: Modifier) {
         role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir", onClick = a.accion).padding(vertical = 8.dp).heightIn(min = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(a.icono, null, tint = a.tono, modifier = Modifier.size(24.dp))
-        Text(a.titulo, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Text(a.titulo, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize, stepSize = 0.5.sp))
     }
 }
 

@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.arviko.connect.core.designsystem.AjustesApariencia
 import org.arviko.connect.core.designsystem.ConnectTheme
 import org.arviko.connect.core.designsystem.EstadoMascota
@@ -178,7 +179,9 @@ private fun BarraInferior(actual: Pestana?, alElegir: (Pestana) -> Unit) {
                         val color = if (elegida) androidx.compose.ui.graphics.Color.White else c.onSurfaceVariant
                         Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(p.icono, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-                            Text(p.titulo, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1,
+                            Text(p.titulo, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, softWrap = false,
+                                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp,
+                                    maxFontSize = MaterialTheme.typography.labelSmall.fontSize, stepSize = 0.5.sp),
                                 fontWeight = if (elegida) androidx.compose.ui.text.font.FontWeight.Bold else null)
                         }
                     }

@@ -170,7 +170,9 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
     if (sesion.cuenta != null) {
         val enSesion = usables.firstOrNull { it.id == sesion.id }
         EstadoSesionDirecta(sesion, enSesion?.usuario, red ?: enSesion?.tipo, Modifier.aparecer(0))
-    } else Bloque(when (red) { TipoCuenta.HOGAR -> "Conectarte · Nauta Hogar"; TipoCuenta.WIFI -> "Conectarte · Wi-Fi ETECSA"; else -> "Conectarte" },
+    }
+    DialogoCierre(sesion, alcance)
+    if (sesion.cuenta == null) Bloque(when (red) { TipoCuenta.HOGAR -> "Conectarte · Nauta Hogar"; TipoCuenta.WIFI -> "Conectarte · Wi-Fi ETECSA"; else -> "Conectarte" },
         if (red == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, Modifier.aparecer(0)) {
         val textoDeRed = textoWifi(estadoWifi)
         val pedirUbicacion = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -511,6 +513,34 @@ private fun Autocompletado(modifier: Modifier = Modifier) {
     }
 }
 
+/** Lo que pasó al cerrar, si no fue bien. El portal es el último recurso, con el aviso de que puede no dejar salir. */
+@Composable
+private fun DialogoCierre(s: SesionDirecta, alcance: kotlinx.coroutines.CoroutineScope) {
+    val r = s.cierre ?: return
+    val contexto = LocalContext.current
+    val reintentar = s.cuenta != null && (r == org.arviko.connect.nauta.ResultadoCierre.SIN_RED || r == org.arviko.connect.nauta.ResultadoCierre.SIN_WIFI)
+    val portal = r != org.arviko.connect.nauta.ResultadoCierre.SIN_WIFI
+    AlertDialog(onDismissRequest = { s.cierre = null },
+        title = { Text(if (r == org.arviko.connect.nauta.ResultadoCierre.YA_CERRADA) "Sesión ya cerrada" else "No se cerró la sesión") },
+        text = {
+            Column {
+                Text(org.arviko.connect.nauta.NautaDirecto.mensaje(r))
+                if (portal) Text(org.arviko.connect.nauta.NautaDirecto.AVISO_PORTAL, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            }
+        },
+        confirmButton = {
+            if (reintentar) BotonPrincipal(onClick = { s.cerrar(alcance) }) { Text("Volver a intentar") }
+            else TextButton(onClick = { s.cierre = null }) { Text("Entendido") }
+        },
+        dismissButton = {
+            if (portal) TextButton(onClick = { s.cierre = null; abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443")) }) { Text("Abrir el portal") }
+            else if (reintentar) TextButton(onClick = { s.cierre = null; org.arviko.connect.nauta.NautaDirecto.olvidar(contexto); s.refrescar() }) {
+                Text("Olvidar esta sesión")
+            }
+        })
+}
+
 /** Estado de la sesión abierta con «Autenticar» (se recuerda aunque se cierre la app). */
 class SesionDirecta(private val c: Context) {
     var cuenta by mutableStateOf(org.arviko.connect.nauta.SesionNauta.alias(c))
@@ -519,6 +549,17 @@ class SesionDirecta(private val c: Context) {
     var inicio by mutableStateOf(org.arviko.connect.datos.ContadorSesion.inicio(c))
     var trabajando by mutableStateOf(false)
     var mensaje by mutableStateOf<String?>(null)
+    var cierre by mutableStateOf<org.arviko.connect.nauta.ResultadoCierre?>(null)
+    fun cerrar(alcance: kotlinx.coroutines.CoroutineScope) {
+        if (trabajando) return
+        trabajando = true; cierre = null; mensaje = null
+        alcance.launch {
+            val r = runCatching { org.arviko.connect.nauta.NautaDirecto.cerrar(c) }.getOrDefault(org.arviko.connect.nauta.ResultadoCierre.SIN_RED)
+            trabajando = false; refrescar()
+            if (r == org.arviko.connect.nauta.ResultadoCierre.CERRADA) android.widget.Toast.makeText(c, org.arviko.connect.nauta.NautaDirecto.mensaje(r), android.widget.Toast.LENGTH_SHORT).show()
+            else cierre = r
+        }
+    }
     fun refrescar() {
         cuenta = org.arviko.connect.nauta.SesionNauta.alias(c); id = org.arviko.connect.nauta.SesionNauta.cuenta(c)
         restante = org.arviko.connect.nauta.SesionNauta.restante(c); inicio = org.arviko.connect.datos.ContadorSesion.inicio(c)
@@ -554,16 +595,7 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
     var verAviso by remember { mutableStateOf(false) }
     var aviso by remember { mutableStateOf(org.arviko.connect.nauta.AvisoNauta.actual(contexto)) }
 
-    fun cerrar() {
-        s.trabajando = true
-        alcance.launch {
-            val ok = org.arviko.connect.nauta.NautaDirecto.cerrar(contexto)
-            s.mensaje = if (ok) "Sesión cerrada en ETECSA." else
-                "No pude confirmar el cierre con ETECSA. Si sigues conectado, ciérrala en la ventana oficial."
-            s.trabajando = false; s.refrescar(); aviso = null
-            if (!ok) abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443"))
-        }
-    }
+    fun cerrar() { s.cerrar(alcance); aviso = org.arviko.connect.nauta.AvisoNauta.actual(contexto) }
 
     // Tarjeta principal con los colores de ARVIKO (marino → azul), igual en claro y oscuro: texto blanco, contraste AA.
     androidx.compose.material3.Surface(shape = RoundedCornerShape(32.dp), color = androidx.compose.ui.graphics.Color.Transparent,
@@ -810,7 +842,7 @@ private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: (
     val alcance = rememberCoroutineScope()
     var estado by remember { mutableStateOf<org.arviko.connect.nauta.ResultadoLogin?>(null) }
     var trabajando by remember { mutableStateOf(false) }
-    val activo = remember { autocompletadoActivo(contexto) }
+    val activo = autocompletadoActivo(contexto)
     // Se pulsó «Autenticar»: empieza ya, sin otro botón.
     LaunchedEffect(cuenta.id) {
         trabajando = true
@@ -833,7 +865,13 @@ private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: (
                 is org.arviko.connect.nauta.ResultadoLogin.SinCertificado -> Text("ETECSA usa un certificado que Android no reconoce; por tu seguridad, ARVIKO no envía tu contraseña directamente. " +
                     if (activo) "Te la rellenamos en la ventana oficial: toca el usuario y elige «ARVIKO · ${cuenta.alias}»."
                     else "Activa el autocompletado de ARVIKO y te la rellenamos en la ventana oficial.")
-                is org.arviko.connect.nauta.ResultadoLogin.Rechazado -> Text("ETECSA respondió: «${r.mensaje}»")
+                is org.arviko.connect.nauta.ResultadoLogin.Rechazado -> Column {
+                    Text("ETECSA respondió: «${r.mensaje}»")
+                    // Sin los datos de esa otra sesión, ARVIKO no puede cerrarla: el portal tampoco deja.
+                    if (Regex("conectad", RegexOption.IGNORE_CASE).containsMatchIn(r.mensaje)) Text(
+                        "Esa cuenta ya tiene una sesión abierta fuera de ARVIKO. Para cerrarla, apaga el Wi-Fi y espera 1–2 min; luego vuelve a entrar desde aquí.",
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                }
                 is org.arviko.connect.nauta.ResultadoLogin.SinPortal -> Text(r.motivo)
             }
         } },

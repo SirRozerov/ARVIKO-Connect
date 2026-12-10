@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.arviko.connect.BuildConfig
 import org.arviko.connect.ui.Bloque
@@ -143,12 +144,14 @@ fun BloqueSiguenos(modifier: Modifier = Modifier) {
     Bloque("Síguenos", Iconos.Estrella, modifier) {
         Text("Novedades, consejos y avisos de ARVIKO Connect.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Con letra muy grande, un botón por fila: dos juntos cortaban «Instagram».
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 1 else 2) {
             FilledTonalButton(onClick = { abrirWeb(c, Enlaces.INSTAGRAM) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                androidx.compose.material3.Icon(Iconos.Instagram, null, Modifier.size(18.dp)); Text("  Instagram")
+                androidx.compose.material3.Icon(Iconos.Instagram, null, Modifier.size(18.dp)); Text("  Instagram", maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp))
             }
             FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WHATSAPP) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                androidx.compose.material3.Icon(Iconos.Whatsapp, null, Modifier.size(18.dp)); Text("  Canal")
+                androidx.compose.material3.Icon(Iconos.Whatsapp, null, Modifier.size(18.dp)); Text("  Canal", maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp))
             }
         }
         FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WEB) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp)) {

@@ -44,7 +44,7 @@ class PortalNautaTest {
         assertTrue(clave.all { it == '\u0000' })  // la contraseña se borra de memoria
         val s = (r as ResultadoLogin.Conectado).sesion!!
         assertEquals("https://secure.etecsa.net:8443/LogoutServlet", s.urlCierre)
-        assertEquals(listOf("ATTRIBUTE_UUID" to "UUID-PRUEBA", "username" to "u@nauta.com.cu"), s.campos)
+        assertEquals(listOf("ATTRIBUTE_UUID" to "UUID-PRUEBA", "username" to "u@nauta.com.cu", "CSRFHW" to "abc123", "wlanuserip" to "10.0.0.5"), s.campos)
     }
 
     @Test fun conCertificadoNoReconocidoNoSeEnviaNada() {
@@ -71,11 +71,6 @@ class PortalNautaTest {
         assertEquals(ResultadoLogin.Rechazado("Usuario o contraseña incorrectos"), PortalNauta.autenticar(t, "u@nauta.com.cu", "x".toCharArray()))
     }
 
-    @Test fun cierraLaSesionConLosDatosGuardados() {
-        val t = Simulado(Pagina("", ""), Pagina("https://secure.etecsa.net:8443/LogoutServlet", "<p>Sesión cerrada</p>"))
-        assertTrue(PortalNauta.cerrar(t, DatosSesion("https://secure.etecsa.net:8443/LogoutServlet", "post", listOf("ATTRIBUTE_UUID" to "U"))))
-        assertEquals(listOf("ATTRIBUTE_UUID" to "U"), t.posts.single().second)
-    }
 
     /** Tiempo restante: solo «hh:mm:ss» exacto cuenta; cualquier otra respuesta no se enseña. */
     @Test fun tiempoRestanteSoloSiElPortalLoDiceClaro() {

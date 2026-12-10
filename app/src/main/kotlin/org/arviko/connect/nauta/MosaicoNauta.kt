@@ -25,10 +25,9 @@ class MosaicoNauta : TileService() {
         if (!hayDatos(this)) { pintar(); return }
         qsTile?.apply { state = Tile.STATE_UNAVAILABLE; updateTile() }
         alcance.launch {
-            val ok = NautaDirecto.cerrar(applicationContext)
+            val r = runCatching { NautaDirecto.cerrar(applicationContext) }.getOrDefault(ResultadoCierre.SIN_RED)
             withContext(Dispatchers.Main) {
-                Toast.makeText(applicationContext, if (ok) "Sesión de Nauta cerrada" else "Sesión cerrada en ARVIKO. Si sigue el saldo corriendo, ciérrala en la ventana oficial.",
-                    Toast.LENGTH_LONG).show()
+                Toast.makeText(applicationContext, NautaDirecto.mensaje(r), Toast.LENGTH_LONG).show()
                 pintar()
             }
         }

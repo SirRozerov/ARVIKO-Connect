@@ -1,6 +1,8 @@
 package org.arviko.connect.nauta
 
+import java.io.ByteArrayOutputStream
 import java.net.URI
+import java.nio.CharBuffer
 
 /*
  * Inicio de sesión en el portal cautivo de Nauta (FUNCIÓN EN PRUEBAS: aún no hay HTML real del portal).
@@ -73,7 +75,12 @@ object LectorHtml {
 }
 
 /** Datos que deja el portal para cerrar la sesión luego (se guardan cifrados). */
-data class DatosSesion(val urlCierre: String, val metodo: String, val campos: List<Pair<String, String>>)
+data class DatosSesion(val urlCierre: String, val metodo: String, val campos: List<Pair<String, String>>) {
+    // ATTRIBUTE_UUID basta para cerrar la sesión de otra persona: que nunca salga en un registro o en un error.
+    override fun toString() = "DatosSesion(${campos.joinToString { it.first }})"
+}
+
+enum class ResultadoCierre { CERRADA, YA_CERRADA, SIN_RED, SIN_WIFI, SIN_DATOS }
 
 sealed interface ResultadoLogin {
     data class Conectado(val sesion: DatosSesion?) : ResultadoLogin
@@ -84,7 +91,7 @@ sealed interface ResultadoLogin {
 
 object PortalNauta {
     const val PORTAL = "https://secure.etecsa.net:8443/"
-    private val CIERRE = Regex("""logout|cerrar|desconect""", RegexOption.IGNORE_CASE)
+    private val PALABRAS_CIERRE = Regex("""logout|cerrar|desconect""", RegexOption.IGNORE_CASE)
     private val AVISOS_MAL = Regex("""incorrect|no v[aá]lid|inv[aá]lid|no existe|bloquead|saldo insuficiente|no tiene saldo|captcha|ya est[aá] conectad|error""",
         RegexOption.IGNORE_CASE)
 
@@ -107,7 +114,10 @@ object PortalNauta {
             val campos: List<Pair<String, Any>> = form.campos.filter { it.tipo != "submit" || it === form.campos.lastOrNull { c -> c.tipo == "submit" } }
                 .map { c -> c.nombre to (when { c === u -> usuario; c === k -> clave; else -> c.valor } as Any) }
             val resp = try { t.post(form.accion, campos) } catch (e: CertificadoNoValido) { return ResultadoLogin.SinCertificado }
-            return clasificar(resp)
+            return when (val r = clasificar(resp)) {
+                is ResultadoLogin.Conectado -> ResultadoLogin.Conectado(conDatosDelFormulario(r.sesion, form, usuario))
+                else -> r
+            }
         } finally {
             clave.fill('\u0000')
         }
@@ -120,13 +130,13 @@ object PortalNauta {
             return ResultadoLogin.Rechazado(aviso ?: LectorHtml.texto(p.html).take(200).ifBlank { "El portal no aceptó la entrada." })
         }
         val texto = LectorHtml.texto(p.html)
-        if (AVISOS_MAL.containsMatchIn(texto) && !CIERRE.containsMatchIn(p.html)) return ResultadoLogin.Rechazado(texto.take(200))
+        if (AVISOS_MAL.containsMatchIn(texto) && !PALABRAS_CIERRE.containsMatchIn(p.html)) return ResultadoLogin.Rechazado(texto.take(200))
         return ResultadoLogin.Conectado(conDatosDePagina(datosCierre(p), p.html))
     }
 
     /** Busca cómo cerrar la sesión: un formulario o un enlace de salida (con sus datos ocultos). */
     fun datosCierre(p: Pagina): DatosSesion? {
-        LectorHtml.formularios(p.html, p.url).firstOrNull { f -> CIERRE.containsMatchIn(f.accion) || f.campos.any { CIERRE.containsMatchIn(it.nombre + it.valor) } }
+        LectorHtml.formularios(p.html, p.url).firstOrNull { f -> PALABRAS_CIERRE.containsMatchIn(f.accion) || f.campos.any { PALABRAS_CIERRE.containsMatchIn(it.nombre + it.valor) } }
             ?.takeIf { oficial(it.accion) }
             ?.let { f -> return DatosSesion(f.accion, f.metodo, f.campos.filter { it.tipo == "hidden" }.map { it.nombre to it.valor }) }
         Regex("""(?:href|action)\s*=\s*["']([^"']*(?:logout|cerrar|desconect)[^"']*)["']""", RegexOption.IGNORE_CASE).find(p.html)?.let { m ->
@@ -167,9 +177,94 @@ object PortalNauta {
         return d?.copy(campos = d.campos + extra) ?: if (extra.any { it.first == "ATTRIBUTE_UUID" }) DatosSesion("", "post", extra) else null
     }
 
-    fun cerrar(t: Transporte, s: DatosSesion): Boolean = runCatching {
-        if (!oficial(s.urlCierre)) return false
-        if (s.metodo == "post") t.post(s.urlCierre, s.campos) else t.get(s.urlCierre)
-        true
-    }.getOrDefault(false)
+    fun serializar(d: DatosSesion): CharArray = (listOf(d.urlCierre, d.metodo) + d.campos.flatMap { listOf(it.first, it.second) })
+        .joinToString("\n") { it.replace("\\", "\\\\").replace("\n", "\\n") }.toCharArray()
+
+    fun deserializar(texto: String): DatosSesion {
+        val partes = texto.split("\n").map { p ->
+            buildString {
+                var i = 0
+                while (i < p.length) {
+                    if (p[i] == '\\' && i + 1 < p.length) { append(if (p[i + 1] == 'n') '\n' else p[i + 1]); i += 2 } else { append(p[i]); i++ }
+                }
+            }
+        }
+        return DatosSesion(partes[0], partes.getOrElse(1) { "get" }, partes.drop(2).chunked(2).filter { it.size == 2 }.map { it[0] to it[1] })
+    }
+
+    const val CIERRE = "https://secure.etecsa.net:8443/LogoutServlet"
+    private val CAMPOS_CIERRE = listOf("CSRFHW", "username", "ATTRIBUTE_UUID", "wlanuserip")
+
+    /** CSRFHW, wlanuserip y loggerId vienen ocultos en el formulario de entrada; el portal no los repite al entrar. */
+    fun conDatosDelFormulario(d: DatosSesion?, form: Formulario, usuario: String): DatosSesion {
+        val base = d ?: DatosSesion(CIERRE, "get", emptyList())
+        val ocultos = form.campos.filter { c -> c.tipo == "hidden" && CLAVES_SESION.any { it.equals(c.nombre, true) } }.map { it.nombre to it.valor } +
+            ("username" to usuario)
+        val nuevos = ocultos.filter { (n, v) -> v.isNotBlank() && base.campos.none { it.first.equals(n, true) } }
+        return base.copy(urlCierre = CIERRE, campos = base.campos + nuevos)
+    }
+
+    fun puedeCerrar(s: DatosSesion?): Boolean = s?.campos?.any { it.first.equals("ATTRIBUTE_UUID", true) && it.second.isNotBlank() } == true
+
+    private fun valor(s: DatosSesion, n: String) = s.campos.firstOrNull { it.first.equals(n, true) }?.second
+
+    /**
+     * Petición de cierre. [variante] 0 = GET con los datos en la dirección (como los clientes libres conocidos),
+     * 1 = POST con los mismos datos y loggerId. Respuesta con SUCCESS → cerrada; con FAILURE → ETECSA no la tiene abierta;
+     * cualquier otra cosa → null (no se sabe). Los fallos de red salen como excepción para reintentar.
+     */
+    fun pedirCierre(t: Transporte, s: DatosSesion, variante: Int): ResultadoCierre? {
+        val campos = CAMPOS_CIERRE.mapNotNull { n -> valor(s, n)?.let { n to it } } +
+            (if (variante == 1) listOfNotNull(valor(s, "loggerId")?.let { "loggerId" to it }) else emptyList())
+        val p = if (variante == 0) t.get(CIERRE + "?" + String(TransporteCodigo.codificar(campos), Charsets.US_ASCII)) else t.post(CIERRE, campos)
+        if (!oficial(p.url)) return null
+        return when {
+            Regex("""\bSUCCESS\b""").containsMatchIn(p.html) -> ResultadoCierre.CERRADA
+            Regex("""\bFAILURE\b""").containsMatchIn(p.html) -> ResultadoCierre.YA_CERRADA
+            else -> null
+        }
+    }
+
+    /** Hasta 3 intentos (el cierre se puede repetir sin riesgo): GET, POST, GET, con una espera corta entre ellos. */
+    fun cerrar(t: Transporte, s: DatosSesion?, esperar: (Long) -> Unit = { Thread.sleep(it) },
+        plazoMs: Long = Long.MAX_VALUE, intentoMaxMs: Long = 0, reloj: () -> Long = System::currentTimeMillis): ResultadoCierre {
+        if (s == null || !puedeCerrar(s)) return ResultadoCierre.SIN_DATOS
+        var ultimo = ResultadoCierre.SIN_RED
+        val inicio = reloj()
+        for (intento in 0 until 3) {
+            if (intento > 0 && reloj() - inicio + 1_500L * intento + intentoMaxMs > plazoMs) break
+            if (intento > 0) esperar(1_500L * intento)
+            val r = try { pedirCierre(t, s, intento % 2) } catch (e: Exception) { null }
+            if (r == ResultadoCierre.CERRADA) return r
+            if (r == ResultadoCierre.YA_CERRADA) ultimo = r
+        }
+        return ultimo
+    }
+}
+
+object TransporteCodigo {
+    /** Formulario codificado sin pasar la contraseña por un String. */
+    fun codificar(campos: List<Pair<String, Any>>): ByteArray {
+        val out = ByteArrayOutputStream()
+        fun bytes(v: Any): ByteArray = when (v) {
+            is CharArray -> Charsets.UTF_8.encode(CharBuffer.wrap(v)).let { b -> ByteArray(b.remaining()).also { b.get(it); b.clear(); while (b.hasRemaining()) b.put(0) } }
+            else -> v.toString().toByteArray(Charsets.UTF_8)
+        }
+        fun escribir(b: ByteArray) {
+            b.forEach { x ->
+                val c = x.toInt() and 0xFF
+                when {
+                    c in 'a'.code..'z'.code || c in 'A'.code..'Z'.code || c in '0'.code..'9'.code || c in "-_.*".map { it.code } -> out.write(c)
+                    c == ' '.code -> out.write('+'.code)
+                    else -> { out.write('%'.code); "%02X".format(c).forEach { out.write(it.code) } }
+                }
+            }
+            b.fill(0)
+        }
+        campos.forEachIndexed { i, (k, v) ->
+            if (i > 0) out.write('&'.code)
+            escribir(k.toByteArray(Charsets.UTF_8)); out.write('='.code); escribir(bytes(v))
+        }
+        return out.toByteArray()
+    }
 }

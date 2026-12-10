@@ -68,15 +68,22 @@ private fun Lista(numeros: List<NumeroServicio>, alLlamar: (NumeroServicio) -> U
     val col = MaterialTheme.colorScheme
     numeros.forEachIndexed { i, n ->
         if (i > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp), color = col.outlineVariant)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(n.nombre, style = MaterialTheme.typography.bodyLarge)
-                Text(n.mostrar + if (n.gratis) " · gratis" else "", style = MaterialTheme.typography.bodyMedium, color = col.onSurfaceVariant)
-            }
-            FilledTonalButton(onClick = { alLlamar(n) }, modifier = Modifier.heightIn(min = 48.dp)
+        // Con letra muy grande el botón va debajo: al lado, el nombre se partía letra a letra.
+        val apilar = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+        val texto: @Composable () -> Unit = {
+            Text(n.nombre, style = MaterialTheme.typography.bodyLarge)
+            Text(n.mostrar + if (n.gratis) " · gratis" else "", style = MaterialTheme.typography.bodyMedium, color = col.onSurfaceVariant)
+        }
+        val boton: @Composable (Modifier) -> Unit = { m ->
+            FilledTonalButton(onClick = { alLlamar(n) }, modifier = m.heightIn(min = 48.dp)
                 .semantics { contentDescription = "Llamar a ${n.nombre}, ${n.mostrar}" }) {
                 Icon(Iconos.Llamar, null); Text("Llamar", Modifier.padding(start = 6.dp))
             }
+        }
+        if (apilar) Column(Modifier.fillMaxWidth()) { texto(); boton(Modifier.padding(top = 6.dp)) }
+        else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { texto() }
+            boton(Modifier)
         }
     }
 }

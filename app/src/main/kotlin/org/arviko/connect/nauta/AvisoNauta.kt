@@ -66,13 +66,13 @@ object AvisoNauta {
             if (cerrar) "ARVIKO cierra la sesión como pediste." else "Si ya terminaste, cierra la sesión para no gastar tiempo.")
         if (cerrar) CoroutineScope(Dispatchers.IO).launch {
             try {
-                val ok = runCatching { NautaDirecto.cerrar(c) }.getOrDefault(false)
-                notificar(c, if (ok) "Sesión Nauta cerrada" else "No pude cerrar la sesión", if (ok) "ETECSA confirmó el cierre." else "Ciérrala tú en la ventana oficial.")
+                val r = runCatching { NautaDirecto.cerrar(c, desdeReceptor = true) }.getOrDefault(ResultadoCierre.SIN_RED)
+                notificar(c, if (r == ResultadoCierre.CERRADA) "Sesión Nauta cerrada" else "No se cerró la sesión Nauta", NautaDirecto.mensaje(r))
             } finally { alTerminar() }
         } else alTerminar()
     }
 
-    private fun notificar(c: Context, titulo: String, texto: String) {
+    internal fun notificar(c: Context, titulo: String, texto: String) {
         val nm = NotificationManagerCompat.from(c)
         if (!nm.areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java).createNotificationChannel(

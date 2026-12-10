@@ -36,14 +36,14 @@ internal fun siguienteRedireccion(actual: String, location: String?, saltos: Int
 }
 
 /** Habla con el portal por la red Wi-Fi (no por los datos móviles), con la verificación TLS de Android. */
-class TransporteWifi(private val red: Network) : Transporte {
+class TransporteWifi(private val red: Network, private val esperaConexion: Int = 15_000, private val esperaLectura: Int = 20_000) : Transporte {
     private val galletas = linkedMapOf<String, String>()
 
     private fun abrir(url: String): HttpsURLConnection {
         require(PortalNauta.oficial(url)) { "Dirección no oficial" }
         val con = red.openConnection(URL(url)) as? HttpsURLConnection ?: error("Solo HTTPS")
         // Sin TrustManager ni HostnameVerifier propios: los del sistema, estrictos.
-        con.connectTimeout = 15_000; con.readTimeout = 20_000
+        con.connectTimeout = esperaConexion; con.readTimeout = esperaLectura
         // Redirecciones a mano: solo se siguen a direcciones oficiales (ni galletas ni datos salen a otro sitio).
         con.instanceFollowRedirects = false
         con.useCaches = false
@@ -78,7 +78,7 @@ class TransporteWifi(private val red: Network) : Transporte {
     override fun get(url: String): Pagina = leer(abrir(url).apply { requestMethod = "GET" })
 
     override fun post(url: String, campos: List<Pair<String, Any>>): Pagina {
-        val cuerpo = codificar(campos)
+        val cuerpo = TransporteCodigo.codificar(campos)
         try {
             val con = abrir(url).apply {
                 requestMethod = "POST"; doOutput = true
@@ -92,32 +92,6 @@ class TransporteWifi(private val red: Network) : Transporte {
         }
     }
 
-    companion object {
-        /** Formulario codificado sin pasar la contraseña por un String. */
-        fun codificar(campos: List<Pair<String, Any>>): ByteArray {
-            val out = ByteArrayOutputStream()
-            fun bytes(v: Any): ByteArray = when (v) {
-                is CharArray -> Charsets.UTF_8.encode(CharBuffer.wrap(v)).let { b -> ByteArray(b.remaining()).also { b.get(it); b.clear(); while (b.hasRemaining()) b.put(0) } }
-                else -> v.toString().toByteArray(Charsets.UTF_8)
-            }
-            fun escribir(b: ByteArray) {
-                b.forEach { x ->
-                    val c = x.toInt() and 0xFF
-                    when {
-                        c in 'a'.code..'z'.code || c in 'A'.code..'Z'.code || c in '0'.code..'9'.code || c in "-_.*".map { it.code } -> out.write(c)
-                        c == ' '.code -> out.write('+'.code)
-                        else -> { out.write('%'.code); "%02X".format(c).forEach { out.write(it.code) } }
-                    }
-                }
-                b.fill(0)
-            }
-            campos.forEachIndexed { i, (k, v) ->
-                if (i > 0) out.write('&'.code)
-                escribir(k.toByteArray(Charsets.UTF_8)); out.write('='.code); escribir(bytes(v))
-            }
-            return out.toByteArray()
-        }
-    }
 }
 
 private fun java.io.InputStream.readNBytesSeguro(max: Int): ByteArray {
@@ -133,7 +107,8 @@ private fun Throwable.esDeCertificado(): Boolean =
 object SesionNauta {
     private const val AAD = "sesion_nauta_v1"
     private fun prefs(c: Context) = c.getSharedPreferences("sesion_nauta_directa", Context.MODE_PRIVATE)
-    private val cifrador = CifradorAesGcm(ClaveKeystore::obtener)
+    // Variable solo para las pruebas: Robolectric no tiene el almacén de claves de Android.
+    internal var cifrador = CifradorAesGcm(ClaveKeystore::obtener)
 
     fun cuenta(c: Context): String? = prefs(c).getString("cuenta", null)
     fun alias(c: Context): String? = prefs(c).getString("alias", null)
@@ -141,8 +116,7 @@ object SesionNauta {
     fun guardar(c: Context, cuenta: CuentaNauta, datos: DatosSesion?) {
         val e = prefs(c).edit().putString("cuenta", cuenta.id).putString("alias", cuenta.alias)
         if (datos != null) {
-            val texto = (listOf(datos.urlCierre, datos.metodo) + datos.campos.flatMap { listOf(it.first, it.second) })
-                .joinToString("\n") { it.replace("\\", "\\\\").replace("\n", "\\n") }.toCharArray()
+            val texto = PortalNauta.serializar(datos)
             val s = cifrador.cifrar(texto, AAD); texto.fill('\u0000')
             e.putString("iv", Base64.encodeToString(s.iv, Base64.NO_WRAP)).putString("datos", Base64.encodeToString(s.datos, Base64.NO_WRAP))
         }
@@ -152,8 +126,7 @@ object SesionNauta {
     fun leer(c: Context): DatosSesion? = runCatching {
         val p = prefs(c)
         val s = Sellado(Base64.decode(p.getString("iv", null) ?: return null, Base64.NO_WRAP), Base64.decode(p.getString("datos", null) ?: return null, Base64.NO_WRAP))
-        val partes = String(cifrador.descifrar(s, AAD)).split("\n").map { it.replace("\\n", "\n").replace("\\\\", "\\") }
-        DatosSesion(partes[0], partes[1], partes.drop(2).chunked(2).filter { it.size == 2 }.map { it[0] to it[1] })
+        PortalNauta.deserializar(String(cifrador.descifrar(s, AAD)))
     }.getOrNull()
 
     fun borrar(c: Context) = prefs(c).edit().clear().apply()
@@ -167,10 +140,18 @@ object SesionNauta {
 
 /** Inicio y cierre de sesión directos (FUNCIÓN EN PRUEBAS). */
 object NautaDirecto {
+    /**
+     * La Wi-Fi de verdad. Una VPN activa también dice «Wi-Fi» (hereda el transporte de la red que usa):
+     * si se eligiera, el login y el cierre saldrían por la VPN y el portal no los vería.
+     */
     fun redWifi(c: Context): Network? {
         val cm = c.getSystemService(ConnectivityManager::class.java) ?: return null
         @Suppress("DEPRECATION")
-        return cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+        return elegirWifi(cm.allNetworks.mapNotNull { n ->
+            cm.getNetworkCapabilities(n)?.let { k ->
+                n to RasgosRed(k.hasTransport(NetworkCapabilities.TRANSPORT_WIFI), k.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+            }
+        })
     }
 
     suspend fun autenticar(c: Context, cuenta: CuentaNauta): ResultadoLogin = withContext(Dispatchers.IO) {
@@ -197,22 +178,53 @@ object NautaDirecto {
         PortalNauta.tiempoRestante(TransporteWifi(red), d)?.also { SesionNauta.guardarRestante(c, it); ContadorSesion.renotificar(c) }
     }
 
-    /** Cierra en ETECSA si se puede; en todo caso deja de contar. Devuelve si ETECSA confirmó. */
-    suspend fun cerrar(c: Context): Boolean = withContext(Dispatchers.IO) {
+    /**
+     * Cierre nativo en ETECSA. Los datos de la sesión solo se borran si ETECSA la da por cerrada (o no hay con qué
+     * cerrarla): si falla la red, se conservan para volver a intentarlo, aunque Android haya matado la app.
+     */
+    suspend fun cerrar(c: Context, desdeReceptor: Boolean = false): ResultadoCierre = withContext(Dispatchers.IO) {
         val datos = SesionNauta.leer(c)
-        val red = redWifi(c)
-        val ok = datos != null && datos.urlCierre.isNotBlank() && red != null && PortalNauta.cerrar(TransporteWifi(red), datos)
+        val r = when {
+            !PortalNauta.puedeCerrar(datos) -> ResultadoCierre.SIN_DATOS
+            // Un receptor (botón de la notificación, alarma) debe acabar en unos 10 s o Android lo da por colgado.
+            desdeReceptor -> redWifi(c)?.let { PortalNauta.cerrar(TransporteWifi(it, 3_000, 4_000), datos, plazoMs = 9_000, intentoMaxMs = 7_000) } ?: ResultadoCierre.SIN_WIFI
+            else -> redWifi(c)?.let { PortalNauta.cerrar(TransporteWifi(it, 6_000, 8_000), datos) } ?: ResultadoCierre.SIN_WIFI
+        }
+        if (r == ResultadoCierre.CERRADA || r == ResultadoCierre.YA_CERRADA || r == ResultadoCierre.SIN_DATOS) olvidar(c)
+        r
+    }
+
+    /** Deja de recordar la sesión sin avisar a ETECSA (si allí siguiera abierta, caduca sola). */
+    fun olvidar(c: Context) {
         AvisoNauta.cancelar(c)
         SesionNauta.borrar(c)
         ContadorSesion.terminar(c)
-        ok
     }
+
+    fun mensaje(r: ResultadoCierre): String = when (r) {
+        ResultadoCierre.CERRADA -> "Sesión cerrada en ETECSA."
+        ResultadoCierre.YA_CERRADA -> "ETECSA dice que esa sesión ya no estaba abierta."
+        ResultadoCierre.SIN_RED -> "No se pudo cerrar la sesión. Vuelve a intentarlo."
+        ResultadoCierre.SIN_WIFI -> "Para cerrar la sesión, conéctate otra vez a la Wi-Fi de ETECSA y vuelve a intentarlo."
+        ResultadoCierre.SIN_DATOS -> "Esta sesión no guardó sus datos de cierre. Ciérrala en el portal."
+    }
+
+    const val AVISO_PORTAL = "En el portal, si dice «ya estás conectado», apaga el Wi-Fi y espera 1–2 min."
 }
+
+data class RasgosRed(val wifi: Boolean, val vpn: Boolean)
+
+fun <T> elegirWifi(redes: List<Pair<T, RasgosRed>>): T? = redes.firstOrNull { (_, r) -> r.wifi && !r.vpn }?.first
 
 /** Botón «Cerrar sesión» de la notificación. */
 class CerrarSesionReceptor : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val fin = goAsync()
-        CoroutineScope(Dispatchers.IO).launch { try { NautaDirecto.cerrar(c.applicationContext) } finally { fin.finish() } }
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val r = runCatching { NautaDirecto.cerrar(c.applicationContext, desdeReceptor = true) }.getOrDefault(ResultadoCierre.SIN_RED)
+                if (r != ResultadoCierre.CERRADA) AvisoNauta.notificar(c.applicationContext, "No se cerró la sesión Nauta", NautaDirecto.mensaje(r))
+            } finally { fin.finish() }
+        }
     }
 }

@@ -444,6 +444,8 @@ fun ConTelefonia(contenido: @Composable () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { RepositorioConsultas.de(contexto).limpiarErrores() } }
     }
+    // El permiso de Teléfono puede concederse en los ajustes de Android: al volver, las SIM se releen.
+    androidx.lifecycle.compose.LifecycleResumeEffect(t) { t.refrescarSims(); onPauseOrDispose { } }
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         val p = t.pendiente; t.pendiente = null
         if (p != null) {
