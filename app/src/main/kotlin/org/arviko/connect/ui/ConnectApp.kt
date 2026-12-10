@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -76,25 +77,47 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
     // Un atajo del icono lleva a Inicio, que lo atiende.
     androidx.compose.runtime.LaunchedEffect(Favoritos.pendiente) { if (Favoritos.pendiente != null) pestana = Pestana.INICIO }
     ConnectTheme(apariencia) { if (bloqueo?.bloqueada == true) PantallaBloqueo(bloqueo, pedirHuella()) else if (verPermisos) PantallaPermisos { verPermisos = false } else ConTelefonia {
+        val menu = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+        val alcance = androidx.compose.runtime.rememberCoroutineScope()
+        val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+        var seccion by rememberSaveable { mutableStateOf<SeccionMenu?>(null) }
+        val moverMenu = { abrir: Boolean ->
+            val destino = if (abrir) androidx.compose.material3.DrawerValue.Open else androidx.compose.material3.DrawerValue.Closed
+            alcance.launch { if (quieta) menu.snapTo(destino) else if (abrir) menu.open() else menu.close() }; Unit
+        }
+        androidx.activity.compose.BackHandler(menu.isOpen) { moverMenu(false) }
+        androidx.activity.compose.BackHandler(!menu.isOpen && seccion != null) { seccion = null }
+        // Con el menú cerrado, el arrastre solo nace en BordeMenu: si no, choca con el gesto «atrás» y con las listas horizontales.
+        androidx.compose.material3.ModalNavigationDrawer(drawerState = menu, gesturesEnabled = menu.isOpen || menu.isAnimationRunning,
+            drawerContent = { ContenidoMenu(pestana, seccion, { pestana = it; seccion = null; moverMenu(false) }, { seccion = it; moverMenu(false) }) }) {
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            bottomBar = { BarraInferior(pestana) { pestana = it } },
+            bottomBar = { BarraInferior(if (seccion == null) pestana else null) { pestana = it; seccion = null } },
         ) { relleno ->
             val e = ConnectTheme.espaciado
-            val margen = Modifier.fillMaxSize().halo(apariencia.negroPuro).statusBarsPadding()
-            val interior = PaddingValues(start = e.l, end = e.l, top = e.l, bottom = relleno.calculateBottomPadding() + e.l)
-            // Cambio de pestaña: fundido corto (nada si las animaciones están quitadas).
-            val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
-            AnimatedContent(pestana, label = "pestaña", transitionSpec = {
-                if (quieta) EnterTransition.None togetherWith ExitTransition.None
-                else (fadeIn(tween(200, delayMillis = 60)) + slideInVertically(tween(260)) { it / 40 }) togetherWith fadeOut(tween(90))
-            }) { actual -> when (actual) {
-                Pestana.INICIO -> PantallaInicio({ pestana = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
-                Pestana.COMPRAR -> PantallaComprar(interior, margen)
-                Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it; AparienciaGuardada.guardar(contexto, it) }, margen.verticalScroll(rememberScrollState()).padding(interior))
-                Pestana.NAUTA -> PantallaNauta(margen.verticalScroll(rememberScrollState()).padding(interior))
-            } }
+            Column(Modifier.fillMaxSize().halo(apariencia.negroPuro).statusBarsPadding()) {
+                BarraSuperior(seccion, { moverMenu(true) }, { seccion = null })
+                val margen = Modifier.fillMaxSize()
+                val interior = PaddingValues(start = e.l, end = e.l, top = e.s, bottom = relleno.calculateBottomPadding() + e.l)
+                AnimatedContent(seccion?.name ?: pestana.name, Modifier.weight(1f), label = "pestaña", transitionSpec = {
+                    if (quieta) EnterTransition.None togetherWith ExitTransition.None
+                    else (fadeIn(tween(200, delayMillis = 60)) + slideInVertically(tween(260)) { it / 40 }) togetherWith fadeOut(tween(90))
+                }) { clave ->
+                    val s = SeccionMenu.entries.firstOrNull { it.name == clave }
+                    if (s != null) PaginaSeccion(s, margen.verticalScroll(rememberScrollState()).padding(interior))
+                    else when (Pestana.valueOf(clave)) {
+                        Pestana.INICIO -> PantallaInicio({ pestana = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
+                        Pestana.COMPRAR -> PantallaComprar(interior, margen)
+                        Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it; AparienciaGuardada.guardar(contexto, it) }, margen.verticalScroll(rememberScrollState()).padding(interior))
+                        Pestana.NAUTA -> PantallaNauta(margen.verticalScroll(rememberScrollState()).padding(interior))
+                    }
+                }
+            }
+        }
+        if (!menu.isOpen) BordeMenu({ moverMenu(true) }, Modifier.align(Alignment.CenterStart).padding(bottom = 120.dp))
+        }
         }
     } }
 }
@@ -122,7 +145,18 @@ private val GuardadoApariencia = androidx.compose.runtime.saveable.Saver<Ajustes
 )
 
 @Composable
-private fun BarraInferior(actual: Pestana, alElegir: (Pestana) -> Unit) {
+private fun BarraSuperior(seccion: SeccionMenu?, abrirMenu: () -> Unit, volver: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (seccion == null) androidx.compose.material3.IconButton(onClick = abrirMenu) {
+            Icon(Iconos.Menu, contentDescription = "Abrir menú")
+        } else androidx.compose.material3.IconButton(onClick = volver) {
+            Icon(Iconos.Atras, contentDescription = "Volver")
+        }
+    }
+}
+
+@Composable
+private fun BarraInferior(actual: Pestana?, alElegir: (Pestana) -> Unit) {
     val c = MaterialTheme.colorScheme
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
     // Pastilla flotante translúcida (sin desenfoque: barato en gama baja); la pestaña activa, en degradado azul.

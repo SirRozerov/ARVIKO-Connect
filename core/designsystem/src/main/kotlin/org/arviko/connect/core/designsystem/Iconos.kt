@@ -177,4 +177,14 @@ object Iconos {
     val Mensaje = icono("mensaje") {
         moveTo(4f, 5f); lineTo(20f, 5f); lineTo(20f, 16f); lineTo(10f, 16f); lineTo(5.5f, 20f); lineTo(5.5f, 16f); lineTo(4f, 16f); close()
     }
+    val Menu = icono("menu") {
+        moveTo(4f, 7f); lineTo(20f, 7f); moveTo(4f, 12f); lineTo(20f, 12f); moveTo(4f, 17f); lineTo(14f, 17f)
+    }
+    val Senal = icono("senal") {
+        moveTo(5f, 19f); lineTo(5f, 16f); moveTo(9.5f, 19f); lineTo(9.5f, 12f); moveTo(14f, 19f); lineTo(14f, 8f); moveTo(18.5f, 19f); lineTo(18.5f, 4f)
+    }
+    val Pregunta = icono("pregunta", relleno = { circulo(12f, 17.5f, 1.2f) }) {
+        moveTo(9f, 9f); arcTo(3f, 3f, 0f, false, true, 15f, 9f); arcTo(3f, 3f, 0f, false, true, 12.5f, 12f); lineTo(12f, 12.3f); lineTo(12f, 14f)
+    }
+    val Atras = icono("atras") { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) }
 }

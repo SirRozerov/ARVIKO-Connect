@@ -269,7 +269,7 @@ private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irACom
         dismissButton = { TextButton(onClick = { alEditar(false); irAComprar() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ir a Comprar") } })
 }
 
-private fun idDe(tipo: TipoConsulta) = when (tipo) {
+internal fun idDe(tipo: TipoConsulta) = when (tipo) {
     TipoConsulta.SALDO -> "saldo"
     TipoConsulta.BONO -> "bono"
     TipoConsulta.DATOS -> "datos"
