@@ -26,6 +26,11 @@ import org.arviko.connect.telefonia.RespuestaUssd
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -181,10 +186,15 @@ class InicioTest {
         guardar("panel-transferir")
         regla.onNodeWithText("Transferir 100 CUP").performScrollTo().performClick()
         esperarTexto("Vas a transferir 100 CUP a 5*****23")
-        regla.onNodeWithText("Transferir 100 CUP ahora", substring = false).assertExists()
+        regla.onNodeWithTag("deslizar-confirmar").assertContentDescriptionEquals("Transferir 100 CUP ahora")
+        regla.onNodeWithTag("resumen-grande").assertTextEquals("100 CUP")
         regla.onNodeWithText("Se guardará en frecuentes como «Mamá».").assertExists()
         guardar("resumen-transferencia", regla.onNode(isDialog()))
-        regla.onNodeWithText("Transferir 100 CUP ahora", substring = false).performClick()
+        // Un toque no basta: hay que deslizar hasta el final.
+        regla.onNodeWithTag("deslizar-confirmar").performTouchInput { click(centerLeft + androidx.compose.ui.geometry.Offset(20f, 0f)) }
+        regla.onNodeWithTag("deslizar-confirmar").assertExists()
+        regla.mainClock.autoAdvance = true
+        regla.onNodeWithTag("deslizar-confirmar").performTouchInput { swipeRight(startX = left + 20f, endX = right, durationMillis = 400) }
         // Se abre la ventana de ETECSA (como las compras): allí se ve si se hizo.
         esperarTexto("Mira la ventana de ETECSA")
         // De verdad sale el código hacia el teléfono (llamada directa o, sin permiso, el marcador).
