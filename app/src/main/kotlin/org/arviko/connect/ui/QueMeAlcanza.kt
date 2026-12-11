@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.arviko.connect.core.catalog.CategoriaPlan
 import org.arviko.connect.core.catalog.Plan
 import org.arviko.connect.core.designsystem.CIFRAS
 import org.arviko.connect.core.designsystem.EstadoMascota
@@ -32,42 +33,68 @@ import org.arviko.connect.core.model.Cantidad
 import org.arviko.connect.core.model.Moneda
 import kotlin.math.roundToLong
 
-data class Alcance(val saldoCentimos: Long, val alcanzan: List<Plan>, val siguiente: Plan?, val faltaCentimos: Long?)
+/** Lo que alcanza en un tipo de paquete; [alcanzan] va del mejor (más grande) al más pequeño. */
+data class GrupoAlcance(val titulo: String, val alcanzan: List<Plan>, val siguiente: Plan?, val faltaCentimos: Long?)
+
+data class Alcance(val saldoCentimos: Long, val grupos: List<GrupoAlcance>) {
+    val alcanzan: List<Plan> get() = grupos.flatMap { it.alcanzan }
+    fun grupo(titulo: String) = grupos.firstOrNull { it.titulo == titulo }
+}
 
 internal fun Plan.centimos(): Long = (precio * 100).roundToLong()
 
-/** Solo planes verificados que ARVIKO sabe comprar por *133#; el más caro que alcanza va primero. */
+// Roz (11 dic 2026): primero datos, luego SMS y luego voz. Mensajería (toDus) va al final.
+private val GRUPOS = listOf(
+    "Datos" to setOf(CategoriaPlan.DATOS, CategoriaPlan.COMBINADO),
+    "SMS" to setOf(CategoriaPlan.SMS),
+    "Voz" to setOf(CategoriaPlan.VOZ),
+    "Mensajería" to setOf(CategoriaPlan.TODUS),
+)
+
 fun queMeAlcanza(saldoCentimos: Long, planes: List<Plan>): Alcance {
     val comprables = planes.filter { it.verificado && it.moneda == Moneda.CUP && seCompraAqui(it) }
-    val alcanzan = comprables.filter { it.centimos() <= saldoCentimos }.sortedWith(compareByDescending<Plan> { it.centimos() }.thenBy { it.nombre })
-    val siguiente = comprables.filter { it.centimos() > saldoCentimos }.minWithOrNull(compareBy<Plan> { it.centimos() }.thenBy { it.nombre })
-    return Alcance(saldoCentimos, alcanzan, siguiente, siguiente?.let { it.centimos() - saldoCentimos })
+    val grupos = GRUPOS.mapNotNull { (titulo, categorias) ->
+        val del = comprables.filter { it.categoria in categorias }
+        if (del.isEmpty()) return@mapNotNull null
+        val alcanzan = del.filter { it.centimos() <= saldoCentimos }
+            .sortedWith(compareByDescending<Plan> { it.centimos() }.thenByDescending { it.contenido.datosMb ?: 0 }.thenBy { it.nombre })
+        val siguiente = del.filter { it.centimos() > saldoCentimos }.minWithOrNull(compareBy<Plan> { it.centimos() }.thenBy { it.nombre })
+        GrupoAlcance(titulo, alcanzan, siguiente, siguiente?.let { it.centimos() - saldoCentimos })
+    }
+    return Alcance(saldoCentimos, grupos)
 }
 
 internal fun saldoCupDe(respuesta: String?): Long? =
     (principalDe(org.arviko.connect.core.model.TipoConsulta.SALDO, respuesta)?.cantidad as? Cantidad.Dinero)
         ?.takeIf { it.moneda == Moneda.CUP }?.centimos
 
-internal fun resumenAlcance(a: Alcance): String = when (a.alcanzan.size) {
-    0 -> a.siguiente?.let { "Te faltan ${cupTexto(a.faltaCentimos!!)} para ${it.nombre}" } ?: "Con tu saldo aún no alcanza para un plan"
-    1 -> "Con tu saldo te alcanza para ${a.alcanzan.first().nombre}"
-    else -> "Con tu saldo te alcanzan ${a.alcanzan.size} planes"
-}
+internal fun fraseGrupo(g: GrupoAlcance): String = g.alcanzan.firstOrNull()?.let { "Te alcanza para ${it.nombre}" }
+    ?: g.siguiente?.let { "Te faltan ${cupTexto(g.faltaCentimos!!)} para ${it.nombre}" } ?: "Sin paquetes"
+
+internal fun resumenAlcance(a: Alcance): String = (a.grupo("Datos") ?: a.grupos.firstOrNull())?.let(::fraseGrupo) ?: "Sin paquetes para comprar aquí"
+
+internal fun resumenSecundario(a: Alcance): String? = listOfNotNull(a.grupo("SMS"), a.grupo("Voz")).joinToString(" · ") { g ->
+    g.alcanzan.firstOrNull()?.let { "${g.titulo}: ${it.nombre}" } ?: "${g.titulo}: faltan ${cupTexto(g.faltaCentimos ?: 0)}"
+}.ifEmpty { null }
 
 private fun cupTexto(centimos: Long) = "${cantidadTexto(centimos / 100.0)} CUP"
 
 @Composable
 fun LineaAlcance(a: Alcance, abrir: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val datos = a.grupo("Datos")
     Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
         border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = modifier.fillMaxWidth()) {
         Row(Modifier.clickable(role = Role.Button, onClickLabel = "Ver qué me alcanza", onClick = abrir)
             .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp).testTag("linea-alcance"),
             verticalAlignment = Alignment.CenterVertically) {
-            Mascota(if (a.alcanzan.isEmpty()) EstadoMascota.TRISTE else EstadoMascota.ALEGRE, tamano = 36.dp)
+            Mascota(if (datos?.alcanzan.isNullOrEmpty()) EstadoMascota.TRISTE else EstadoMascota.ALEGRE, tamano = 36.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text("¿Qué me alcanza?", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
                 Text(resumenAlcance(a), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
+                resumenSecundario(a)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = CIFRAS), color = c.onSurfaceVariant)
+                }
             }
             Icon(Iconos.Comprar, null, tint = c.primary, modifier = Modifier.size(22.dp))
         }
@@ -88,21 +115,23 @@ fun TarjetaAlcance(a: Alcance, comprar: (Plan) -> Unit, modifier: Modifier = Mod
                         color = c.onSurfaceVariant)
                 }
             }
-            a.alcanzan.take(MAX_VISIBLES).forEach { p ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.nombre, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        Text((p.contenido.resumen() + "${precioTexto(p.precio)} CUP").joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = CIFRAS), color = c.onSurfaceVariant)
+            a.grupos.filter { it.titulo != "Mensajería" }.forEach { g ->
+                Text(g.titulo, style = MaterialTheme.typography.labelLarge, color = c.primary, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp).semantics { heading() })
+                g.alcanzan.take(MAX_VISIBLES).forEach { p ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.nombre, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Text((p.contenido.resumen() + "${precioTexto(p.precio)} CUP").joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = CIFRAS), color = c.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { comprar(p) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
                     }
-                    TextButton(onClick = { comprar(p) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
                 }
-            }
-            if (a.alcanzan.size > MAX_VISIBLES) Text("Y ${a.alcanzan.size - MAX_VISIBLES} más en la lista de abajo.",
-                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            a.siguiente?.let { s ->
-                Text("Te faltan ${cupTexto(a.faltaCentimos!!)} para ${s.nombre} (${precioTexto(s.precio)} CUP).",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = CIFRAS), color = c.primary, fontWeight = FontWeight.SemiBold)
+                g.siguiente?.let { s ->
+                    Text("Te faltan ${cupTexto(g.faltaCentimos!!)} para ${s.nombre} (${precioTexto(s.precio)} CUP).",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = CIFRAS), color = c.onSurfaceVariant)
+                }
             }
             Text("Es una guía: el saldo puede haber cambiado desde la última consulta.", style = MaterialTheme.typography.labelSmall,
                 color = c.onSurfaceVariant)
@@ -110,4 +139,4 @@ fun TarjetaAlcance(a: Alcance, comprar: (Plan) -> Unit, modifier: Modifier = Mod
     }
 }
 
-private const val MAX_VISIBLES = 4
+private const val MAX_VISIBLES = 2

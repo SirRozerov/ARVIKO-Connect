@@ -144,7 +144,8 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         Favoritos.plan(id)?.let { comprando = it }
     }
     val contextoInicio = androidx.compose.ui.platform.LocalContext.current
-    androidx.lifecycle.compose.LifecycleResumeEffect(t) { t?.alVolver(); onPauseOrDispose { } }
+    androidx.lifecycle.compose.LifecycleResumeEffect(t) { t?.alVolver(); t?.revisarEspera(); onPauseOrDispose { } }
+    val espera = t?.let { segundosDeEspera(it) } ?: 0L
     // Un atajo del icono: se atiende una vez.
     LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
 
@@ -158,7 +159,8 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         }
         if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
-        if (t?.saldoPorVer == true) SaldoPorVer(t.enCurso == null, { consultar(TipoConsulta.SALDO) }, { t.olvidarSaldoPorVer() })
+        if (t?.saldoPorVer == true) SaldoPorVer(t.enCurso == null, espera, { consultar(TipoConsulta.SALDO) }, { t.olvidarSaldoPorVer() })
+        else if (espera > 0) AvisoEspera(espera)
         PanelLinea(ultimas, recargas, t?.compras()?.value.orEmpty(), t?.enCurso, t?.mascota, t?.fiesta ?: 0, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
         val planesAlcance = remember { catalogo.planes }
@@ -190,14 +192,40 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SaldoPorVer(activo: Boolean, ver: () -> Unit, ahoraNo: () -> Unit) {
+private fun segundosDeEspera(t: Telefonia): Long {
+    var s by remember { androidx.compose.runtime.mutableLongStateOf(t.segundosDeEspera()) }
+    LaunchedEffect(t.esperaHasta) {
+        while (true) { s = t.segundosDeEspera(); if (s == 0L) break; delay(250) }
+    }
+    return s
+}
+
+internal fun textoEspera(segundos: Long) = "Espera $segundos s: ETECSA aún está terminando la operación anterior. Luego vuelve a tocar."
+
+@Composable
+private fun AvisoEspera(segundos: Long) {
+    Surface(shape = RoundedCornerShape(20.dp), color = ConnectTheme.estado.avisoFondo, contentColor = ConnectTheme.estado.aviso,
+        modifier = Modifier.fillMaxWidth().testTag("aviso-espera")) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Iconos.Reloj, null, modifier = Modifier.size(22.dp))
+            Text(textoEspera(segundos), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = CIFRAS),
+                modifier = Modifier.padding(start = 12.dp))
+        }
+    }
+}
+
+@Composable
+private fun SaldoPorVer(libre: Boolean, espera: Long, ver: () -> Unit, ahoraNo: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(24.dp), color = c.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(24.dp), color = c.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("saldo-por-ver")) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
-            Text("Toca para ver tu saldo nuevo", style = MaterialTheme.typography.bodyLarge, color = c.onSecondaryContainer)
+            Text(if (espera > 0) "ETECSA está terminando la operación. Podrás ver tu saldo nuevo en $espera s."
+                else "Toca para ver tu saldo nuevo", style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = CIFRAS),
+                color = c.onSecondaryContainer)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = ahoraNo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ahora no") }
-                androidx.compose.material3.FilledTonalButton(onClick = ver, enabled = activo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver saldo") }
+                androidx.compose.material3.FilledTonalButton(onClick = ver, enabled = libre && espera == 0L,
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text(if (espera > 0) "Ver saldo en $espera s" else "Ver saldo") }
             }
         }
     }
@@ -1062,15 +1090,22 @@ private fun DialogoAnotarRecarga(alCerrar: () -> Unit, alGuardar: (LocalDate, Lo
 /** Solo si hay una sesión apuntada con el contador; si no, nada. */
 @Composable
 private fun TarjetaNauta(abrir: () -> Unit, modifier: Modifier = Modifier) {
-    val contexto = LocalContext.current
-    val inicio = remember { ContadorSesion.inicio(contexto) } ?: return
-    Bloque("Sesión Nauta abierta", Iconos.Wifi, modifier) {
+    val s = rememberSesionDirecta()
+    val alcance = rememberCoroutineScope()
+    val inicio = s.inicio ?: return
+    val directa = s.id != null
+    Bloque(if (directa) "Tienes Nauta conectada" else "Contador de Nauta en marcha", Iconos.Wifi, modifier.testTag("tarjeta-nauta")) {
         Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
-            Text("Empezó ${antiguedad(inicio, System.currentTimeMillis())}. Recuerda cerrarla en la ventana oficial.",
+            Text((s.cuenta?.let { "$it · " } ?: "") + "empezó ${antiguedad(inicio, System.currentTimeMillis())}.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = abrir, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Ir a Nauta") }
+            if (directa) BotonPrincipal(onClick = { s.cerrar(alcance) }, enabled = !s.trabajando,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (s.trabajando) "Cerrando…" else "Cerrar sesión") }
+            else OutlinedButton(onClick = { ContadorSesion.terminar(s.contexto); s.refrescar() },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Ya cerré la sesión") }
+            TextButton(onClick = abrir, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver en Nauta") }
         }
     }
+    DialogoCierre(s, alcance)
 }
 
 /** Cambiar la clave de transferencia. Las claves solo viven en memoria (remember) y se borran al enviar. */

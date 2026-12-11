@@ -8,7 +8,8 @@
   - INTERNET y ACCESS_NETWORK_STATE: entrar y salir del portal oficial de Nauta (solo HTTPS a secure.etecsa.net, al tocar «Autenticar»).
   Sin tráfico de red sin cifrar.
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Solo para entrar y salir del portal oficial de Nauta (secure.etecsa.net) cuando la persona toca «Autenticar». -->
@@ -19,8 +20,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <!-- Opcional y a demanda: solo se leen los SMS de remitentes de ETECSA. Sin RECEIVE_SMS. -->
-    <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- Roz (11 dic 2026): sin lectura de SMS; Play Protect marcaba la app. Ninguna dependencia debe volver a pedirlo. -->
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Se instala también en tabletas sin línea: allí las consultas USSD no estarán disponibles. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />

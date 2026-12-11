@@ -24,14 +24,24 @@ object VentanaEtecsa {
             .putInt("${CLAVE}_encendido", encendido(c)).commit()
     }
 
-    fun abierta(c: Context, ahora: Long = System.currentTimeMillis()): Boolean {
-        if (compraAbierta()) return true
+    fun abierta(c: Context, ahora: Long = System.currentTimeMillis()): Boolean = restanteMs(c, ahora) > 0
+
+    /**
+     * Cuánto falta para que se cierre, nunca más de [DURACION_MS]. En el mismo encendido manda el reloj
+     * desde el encendido (cambiar la hora no alarga ni salta la espera); tras reiniciar, lo mayor entre el
+     * tiempo desde el encendido y la hora guardada.
+     * Un probador vio las consultas bloqueadas sin explicación: por eso el tope es absoluto.
+     */
+    fun restanteMs(c: Context, ahora: Long = System.currentTimeMillis(), reloj: Long = SystemClock.elapsedRealtime()): Long {
+        val enMemoria = (compraAbiertaHasta - reloj).coerceIn(0L, VENTANA_COMPRA_MS)
         val p = prefs(c)
         val antes = p.getLong(CLAVE, 0L)
-        if (antes == 0L) return false
-        if (ahora - antes in -600_000 until DURACION_MS) return true
-        val mismoEncendido = p.getInt("${CLAVE}_encendido", -2) == encendido(c)
-        val desde = SystemClock.elapsedRealtime() - p.getLong("${CLAVE}_arranque", Long.MIN_VALUE / 2)
-        return mismoEncendido && desde in 0 until DURACION_MS
+        if (antes == 0L) return enMemoria
+        val desde = reloj - p.getLong("${CLAVE}_arranque", Long.MIN_VALUE / 2)
+        val mismoEncendido = p.getInt("${CLAVE}_encendido", -2) == encendido(c) && desde >= 0
+        // Tras reiniciar, al menos ha pasado el tiempo desde el encendido aunque la hora se haya atrasado.
+        val pasado = if (mismoEncendido) desde else maxOf(reloj, ahora - antes)
+        val enDisco = DURACION_MS - pasado
+        return maxOf(enMemoria, enDisco.coerceIn(0L, DURACION_MS))
     }
 }

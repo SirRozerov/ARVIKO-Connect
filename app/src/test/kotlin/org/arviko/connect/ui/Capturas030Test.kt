@@ -16,6 +16,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import kotlinx.coroutines.runBlocking
@@ -98,8 +101,24 @@ class Capturas030Test {
         guardar("1-inicio-franja-recarga")
     }
 
+    @Test fun inicioConNautaAbajo() {
+        conDatos("30.00")
+        org.arviko.connect.nauta.SesionNauta.guardar(c, org.arviko.connect.datos.CuentaNauta("a", "prueba1@nauta.com.cu", "Móvil",
+            org.arviko.connect.datos.TipoCuenta.WIFI, null, null), null)
+        org.arviko.connect.datos.ContadorSesion.iniciar(c, titulo = "Conectado con Móvil", alias = "Móvil")
+        regla.mainClock.autoAdvance = false
+        regla.setContent { ConnectApp(Pestana.INICIO, oscuro) }
+        regla.mainClock.advanceTimeBy(1500)
+        regla.mainClock.autoAdvance = true
+        regla.onNode(androidx.compose.ui.test.hasTestTag("tarjeta-nauta")).performScrollTo()
+        repeat(4) { regla.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performTouchInput { swipeUp() } }
+        regla.waitForIdle()
+        regla.mainClock.autoAdvance = false
+        guardar("8-inicio-nauta-abajo")
+    }
+
     @Test fun queMeAlcanza() = pieza("2-que-me-alcanza") {
-        TarjetaAlcance(queMeAlcanza(250_00, CargadorCatalogo.incluido().planes), {})
+        TarjetaAlcance(queMeAlcanza(30_00, CargadorCatalogo.incluido().planes), {})
     }
 
     @Test fun widgetArviko() {

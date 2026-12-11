@@ -79,8 +79,14 @@ class Telefonia internal constructor(
         mascota = EstadoMascota.CELEBRA; fiesta++
         org.arviko.connect.datos.Logros.conseguir(contexto, logro)
     }
-    var aviso by mutableStateOf<String?>(null); private set
-    /** El último aviso para enseñar arriba (null = ninguno). */
+    /** Hasta cuándo (elapsedRealtime) no sale ninguna consulta porque ETECSA sigue con la operación anterior. */
+    var esperaHasta by mutableStateOf(0L); private set
+    fun segundosDeEspera(reloj: Long = android.os.SystemClock.elapsedRealtime()): Long =
+        ((esperaHasta - reloj).coerceAtLeast(0L) + 999) / 1000
+    fun revisarEspera(reloj: Long = android.os.SystemClock.elapsedRealtime()) {
+        val ms = org.arviko.connect.telefonia.VentanaEtecsa.restanteMs(contexto, reloj = reloj)
+        esperaHasta = if (ms > 0) reloj + ms else 0L
+    }
     var resultado by mutableStateOf<ResultadoConsulta?>(null); internal set
     internal var pendiente by mutableStateOf<Pair<TipoConsulta, String>?>(null)
     internal var pedirPermiso: () -> Unit = {}
@@ -129,8 +135,9 @@ class Telefonia internal constructor(
     fun consultarSeguidas(lista: List<Pair<TipoConsulta, String>>) {
         if (enCurso != null || lista.isEmpty()) return
         // Con la ventana de ETECSA de una operación de dinero abierta, ninguna consulta sale.
-        if (ventanaAbierta()) { aviso = textoVentana; return }
-        enCurso = lista.first().first; mascota = EstadoMascota.CARGANDO; aviso = null
+        revisarEspera()
+        if (esperaHasta != 0L) return
+        enCurso = lista.first().first; mascota = EstadoMascota.CARGANDO
         alcance.launch {
             var seguir = true
             for ((tipo, codigo) in lista) { if (seguir) seguir = ejecutar(tipo, codigo) }
@@ -141,8 +148,17 @@ class Telefonia internal constructor(
     private suspend fun ejecutar(tipo: TipoConsulta, codigo: String): Boolean {
         val subId = sim?.subId ?: -1
         enCurso = tipo; mascota = EstadoMascota.CARGANDO
-        val antes = if (tipo == TipoConsulta.SALDO) repo.ultima(subId, tipo) else null
-        val r = repo.consultar(subId, tipo, codigo)
+        // Si algo lanza, enCurso quedaría puesto y todos los botones de consulta dejarían de responder.
+        var antes: ConsultaGuardada? = null
+        val r = try {
+            if (tipo == TipoConsulta.SALDO) antes = repo.ultima(subId, tipo)
+            repo.consultar(subId, tipo, codigo)
+        }
+            catch (e: kotlinx.coroutines.CancellationException) { enCurso = null; mascota = null; throw e }
+            catch (e: Exception) {
+                org.arviko.connect.telefonia.RegistroTecnico.anotar("consulta", "error ${e.javaClass.simpleName}")
+                RespuestaUssd.Fallida("No se pudo enviar la consulta. Vuelve a intentarlo.")
+            }
         enCurso = null
         when (r) {
             is RespuestaUssd.Correcta -> {

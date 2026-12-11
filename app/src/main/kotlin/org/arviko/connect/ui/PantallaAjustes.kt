@@ -75,7 +75,6 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 }
             }
             TuRed()
-            MensajesEtecsa()
         }
 
         // Historial: su propia sección desplegable, cerrada al abrir Más (Roz, 9 dic 2026).

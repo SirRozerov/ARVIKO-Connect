@@ -240,7 +240,7 @@ fun BloquePrivacidad(modifier: Modifier = Modifier) {
             "Todo se guarda solo en este teléfono: consultas, historial, favoritos y cuentas Nauta (las contraseñas, cifradas).",
             "Tu PIN de transferencia y el código de recarga nunca se guardan.",
             "ARVIKO solo se conecta a: ETECSA por USSD (las consultas y compras que tú pides), al portal Nauta secure.etecsa.net (al autenticar) y a la web de ARVIKO para ver si hay versión nueva, sin datos tuyos.",
-            "Sin anuncios, sin rastreadores, sin cuentas. Los SMS solo se leen si tú lo pides, y solo los de ETECSA.",
+            "Sin anuncios, sin rastreadores, sin cuentas. ARVIKO no lee tus SMS.",
             "Con bloqueo activo, la app no sale en capturas ni en las apps recientes.",
         ).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
     }

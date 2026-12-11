@@ -43,7 +43,7 @@ class MenuLateralTest {
 
     @Test fun menuOscuroYClaro() {
         abrir(ModoTema.OSCURO)
-        listOf("Información útil", "Registro", "SMS de ETECSA", "Servicios", "Red", "Ayuda", "Portal ETECSA", "Portal Nauta").forEach {
+        listOf("Información útil", "Registro", "Servicios", "Red", "Ayuda", "Portal ETECSA", "Portal Nauta").forEach {
             regla.onNodeWithText(it).assertExists()
         }
         guardar("menu-lateral", "menu-oscuro")

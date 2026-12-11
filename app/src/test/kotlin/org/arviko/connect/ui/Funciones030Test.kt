@@ -13,29 +13,35 @@ class Funciones030Test {
     private val planes = CargadorCatalogo.incluido().planes
     private val hoy = LocalDate.of(2026, 12, 10)
 
-    @Test fun conMuchoSaldoAlcanzanTodosLosPlanesComprables() {
-        val a = queMeAlcanza(1_000_000_00, planes)
-        val comprables = planes.filter { it.verificado && seCompraAqui(it) }
-        assertEquals(comprables.size, a.alcanzan.size)
-        assertNull(a.siguiente)
-        assertEquals(a.alcanzan.map { it.centimos() }.sortedDescending(), a.alcanzan.map { it.centimos() })
+    @Test fun losGruposVanDatosSmsVoz() {
+        assertEquals(listOf("Datos", "SMS", "Voz", "Mensajería"), queMeAlcanza(0, planes).grupos.map { it.titulo })
     }
 
-    @Test fun sinSaldoDiceCuantoFaltaParaElMasBarato() {
+    @Test fun conSaldoCero() {
         val a = queMeAlcanza(0, planes)
         assertTrue(a.alcanzan.isEmpty())
-        val barato = planes.filter { it.verificado && seCompraAqui(it) }.minOf { it.centimos() }
-        assertEquals(barato, a.faltaCentimos)
-        assertTrue(resumenAlcance(a).startsWith("Te faltan"))
+        assertEquals("Te faltan 25,00 CUP para Plan Diario 200 MB", resumenAlcance(a))
+        assertEquals("SMS: faltan 15,00 CUP · Voz: faltan 37,50 CUP", resumenSecundario(a))
     }
 
-    @Test fun elSiguientePlanEsElMasBaratoQueNoAlcanza() {
-        val precios = planes.filter { it.verificado && seCompraAqui(it) }.map { it.centimos() }.distinct().sorted()
-        val saldo = precios[1]
-        val a = queMeAlcanza(saldo, planes)
-        assertTrue(a.alcanzan.all { it.centimos() <= saldo })
-        assertEquals(precios[2], a.siguiente!!.centimos())
-        assertEquals(precios[2] - saldo, a.faltaCentimos)
+    @Test fun conSaldoDe196() {
+        assertEquals("Te faltan 23,04 CUP para Plan Diario 200 MB", resumenAlcance(queMeAlcanza(1_96, planes)))
+    }
+
+    @Test fun conSaldoDe30() {
+        val a = queMeAlcanza(30_00, planes)
+        assertEquals("Te alcanza para Plan Diario 200 MB", resumenAlcance(a))
+        assertEquals("SMS: 50 SMS · Voz: faltan 7,50 CUP", resumenSecundario(a))
+        assertEquals("Combinado 2 GB", a.grupo("Datos")!!.siguiente!!.nombre)
+        assertEquals(90_00L, a.grupo("Datos")!!.faltaCentimos)
+    }
+
+    @Test fun conSaldoDe300() {
+        val a = queMeAlcanza(300_00, planes)
+        assertEquals("Te alcanza para Datos 4,5 GB", resumenAlcance(a))
+        assertEquals("SMS: 120 SMS · Voz: Voz 40 min", resumenSecundario(a))
+        assertEquals("Combinado 6 GB", a.grupo("Datos")!!.siguiente!!.nombre)
+        assertNull(a.grupo("SMS")!!.siguiente)
     }
 
     @Test fun losPlanesSinVerificarNoSeOfrecen() {

@@ -516,7 +516,7 @@ private fun Autocompletado(modifier: Modifier = Modifier) {
 
 /** Lo que pasó al cerrar, si no fue bien. El portal es el último recurso, con el aviso de que puede no dejar salir. */
 @Composable
-private fun DialogoCierre(s: SesionDirecta, alcance: kotlinx.coroutines.CoroutineScope) {
+internal fun DialogoCierre(s: SesionDirecta, alcance: kotlinx.coroutines.CoroutineScope) {
     val r = s.cierre ?: return
     val contexto = LocalContext.current
     val reintentar = s.cuenta != null && (r == org.arviko.connect.nauta.ResultadoCierre.SIN_RED || r == org.arviko.connect.nauta.ResultadoCierre.SIN_WIFI)
@@ -544,6 +544,7 @@ private fun DialogoCierre(s: SesionDirecta, alcance: kotlinx.coroutines.Coroutin
 
 /** Estado de la sesión abierta con «Autenticar» (se recuerda aunque se cierre la app). */
 class SesionDirecta(private val c: Context) {
+    val contexto: Context get() = c
     var cuenta by mutableStateOf(org.arviko.connect.nauta.SesionNauta.alias(c))
     var id by mutableStateOf(org.arviko.connect.nauta.SesionNauta.cuenta(c))
     var restante by mutableStateOf(org.arviko.connect.nauta.SesionNauta.restante(c))
@@ -568,7 +569,7 @@ class SesionDirecta(private val c: Context) {
 }
 
 @Composable
-private fun rememberSesionDirecta(): SesionDirecta {
+internal fun rememberSesionDirecta(): SesionDirecta {
     val c = LocalContext.current
     val s = remember { SesionDirecta(c) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { s.refrescar(); onPauseOrDispose { } }

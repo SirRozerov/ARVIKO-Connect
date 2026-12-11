@@ -48,7 +48,6 @@ import org.arviko.connect.core.model.TipoConsulta
 enum class SeccionMenu(val titulo: String, val icono: ImageVector) {
     INFO("Información útil", Iconos.Info),
     REGISTRO("Registro", Iconos.Reloj),
-    SMS("SMS de ETECSA", Iconos.Mensaje),
     SERVICIOS("Servicios", Iconos.Web),
     RED("Red", Iconos.Senal),
     AYUDA("Ayuda", Iconos.Pregunta),
@@ -111,7 +110,6 @@ fun PaginaSeccion(seccion: SeccionMenu, modifier: Modifier = Modifier) {
         when (seccion) {
             SeccionMenu.INFO -> { ConsultasRapidas(); Tarifas(); InformacionUtil(titulo = "Datos útiles") }
             SeccionMenu.REGISTRO -> Historial()
-            SeccionMenu.SMS -> MensajesEtecsa()
             SeccionMenu.SERVICIOS -> { NumerosServicio(); EnlacesOficiales() }
             SeccionMenu.RED -> PantallaRed()
             SeccionMenu.AYUDA -> Bloque("Preguntas frecuentes", Iconos.Pregunta) { AyudaSinInternet() }
