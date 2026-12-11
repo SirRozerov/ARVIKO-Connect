@@ -122,7 +122,7 @@ object CopiaSeguridad {
         BaseConnect.de(c).clearAllTables()
         org.arviko.connect.nauta.AvisoNauta.cancelar(c)
         listOf("avisos", "favoritos", "sesion_nauta", "sesion_nauta_directa", "apariencia", "nauta_ui", "inicio",
-            UltimosNumeros.ARCHIVO, Logros.ARCHIVO, HistorialNauta.ARCHIVO, Alertas.ARCHIVO_FECHAS, org.arviko.connect.ui.NumeroPropio.ARCHIVO).forEach {
+            UltimosNumeros.ARCHIVO, Logros.ARCHIVO, HistorialNauta.ARCHIVO, Alertas.ARCHIVO_FECHAS, org.arviko.connect.ui.NumeroPropio.ARCHIVO, Preferencias.ARCHIVO).forEach {
             c.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply()
         }
         org.arviko.connect.telefonia.RegistroTecnico.iniciar(c)

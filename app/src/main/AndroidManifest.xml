@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Permiso normal (sin diálogo): deja que el contador de Nauta salga en la barra en Android 16+, solo si se activa en Ajustes. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Roz (11 dic 2026): sin lectura de SMS; Play Protect marcaba la app. Ninguna dependencia debe volver a pedirlo. -->
     <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />

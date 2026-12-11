@@ -75,6 +75,11 @@ class WidgetSaldo : AppWidgetProvider() {
             datos = lineaDatos(datosPlan, datosPlanMs),
         )
 
+        fun ocultarMontos(d: DatosWidget): DatosWidget {
+            fun tapar(t: String) = Regex("""^[^A-Za-z]+(CUP|USD|MLC)$""").find(t.trim())?.let { "${org.arviko.connect.datos.MONTO_OCULTO} ${it.groupValues[1]}" } ?: t
+            return d.copy(saldo = tapar(d.saldo), bono = tapar(d.bono))
+        }
+
         /** Línea del widget pequeño: los datos si se consultaron; si no, la recarga. */
         fun lineaMini(d: DatosWidget): String = d.datos.ifEmpty { d.recarga }
 
@@ -86,6 +91,7 @@ class WidgetSaldo : AppWidgetProvider() {
             val d = datos(saldo?.respuesta, bono?.respuesta, AvisoRecarga.estadoActual(c),
                 listOfNotNull(saldo?.fechaMs, bono?.fechaMs).maxOrNull(), datosPlan = ultimas[TipoConsulta.DATOS.name]?.respuesta,
                 datosPlanMs = ultimas[TipoConsulta.DATOS.name]?.fechaMs)
+                .let { if (org.arviko.connect.datos.Preferencias.ocultarMontos(c)) ocultarMontos(it) else it }
             val abrir = c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
                 PendingIntent.getActivity(c, 2, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
             }

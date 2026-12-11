@@ -28,6 +28,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -104,11 +105,15 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 apariencia.reducirAnimaciones) {
                 alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
             }
+            InterruptoresPreferencias(listOf(Triple("Vibrar al terminar", "Un toque corto cuando una consulta o una compra sale bien o falla.",
+                org.arviko.connect.datos.Preferencias::vibrar to org.arviko.connect.datos.Preferencias::ponerVibrar)))
         }
         }
 
         SeccionAjustes("Seguridad y privacidad", Iconos.Candado, "pin huella bloqueo seguridad privacidad capturas contraseña datos conexion", filtro, abierta, { abierta = it }) {
             BloqueSeguridad(bloqueo)
+            InterruptoresPreferencias(listOf(Triple("Ocultar cantidades", "Tu saldo sale como •••• CUP en Inicio y en el widget. También se cambia con el ojo de Inicio.",
+                org.arviko.connect.datos.Preferencias::ocultarMontos to org.arviko.connect.datos.Preferencias::ponerOcultarMontos)))
             org.arviko.connect.acerca.BloquePrivacidad()
         }
 
@@ -116,6 +121,9 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             Bloque("Alertas", Iconos.Info) {
                 InterruptorDiaRecarga()
                 AlertasDeSaldo()
+                InterruptoresPreferencias(listOf(Triple("Contador de Nauta en la barra",
+                    "Con Nauta abierta, el tiempo sale arriba en la barra de estado (Android 16 o más nuevo).",
+                    org.arviko.connect.datos.Preferencias::contadorEnBarra to org.arviko.connect.datos.Preferencias::ponerContadorEnBarra)))
             }
             Bloque("Permisos", Iconos.Candado) { EstadoPermisos() }
         }
@@ -269,6 +277,15 @@ private fun Fila(titulo: String, valor: String) {
             Text(valor, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Iconos.Flecha, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun InterruptoresPreferencias(lista: List<Triple<String, String, Pair<(android.content.Context) -> Boolean, (android.content.Context, Boolean) -> Unit>>>) {
+    val contexto = LocalContext.current
+    @Suppress("UNUSED_VARIABLE") val v = org.arviko.connect.datos.Preferencias.version
+    lista.forEach { (titulo, detalle, leerYPoner) ->
+        Interruptor(titulo, detalle, leerYPoner.first(contexto)) { leerYPoner.second(contexto, it) }
     }
 }
 

@@ -31,6 +31,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -165,7 +166,9 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
         val planesAlcance = remember { catalogo.planes }
         saldoCupDe(ultimas[TipoConsulta.SALDO.name]?.respuesta)?.let { centimos ->
-            LineaAlcance(remember(centimos) { queMeAlcanza(centimos, planesAlcance) }, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1))
+            @Suppress("UNUSED_VARIABLE") val vp = org.arviko.connect.datos.Preferencias.version
+            LineaAlcance(remember(centimos) { queMeAlcanza(centimos, planesAlcance) }, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1),
+                oculto = org.arviko.connect.datos.Preferencias.ocultarMontos(contextoInicio))
         }
         AccesosRapidos(abrir = { hoja = it }, irA = irA, editar = { editarFavoritos = true }, modifier = Modifier.aparecer(1))
         TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, editarFavoritos, { editarFavoritos = it }, Modifier.aparecer(2))
@@ -307,7 +310,9 @@ private fun AvisoResultado(r: ResultadoConsulta?, cerrar: () -> Unit) {
     val quieta = sinAnimaciones()
     var verRespuesta by remember(r?.cuando) { mutableStateOf(false) }
     // Se va solo a los 8 s, salvo que la persona esté leyendo la respuesta.
-    LaunchedEffect(r?.cuando, verRespuesta) { if (r != null && !verRespuesta) { delay(8000); cerrar() } }
+    LaunchedEffect(r?.cuando, verRespuesta) { if (r != null && !verRespuesta && !esEtecsaOcupada(r)) { delay(8000); cerrar() } }
+    val vista = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(r?.cuando) { r?.let { vibrar(vista, it.correcto) } }
     AnimatedVisibility(r != null,
         enter = if (quieta) fadeIn(tween(0)) else slideInVertically { -it / 2 } + fadeIn(),
         exit = if (quieta) fadeOut(tween(0)) else slideOutVertically { -it / 2 } + fadeOut()) {
@@ -342,14 +347,47 @@ private fun AvisoResultado(r: ResultadoConsulta?, cerrar: () -> Unit) {
     }
 }
 
+internal val PASOS = listOf("Enviando", "ETECSA responde", "Guardado")
+
+@Composable
+private fun PasosConsulta(paso: Int) {
+    Row(Modifier.padding(end = 12.dp, bottom = 4.dp).testTag("pasos-consulta").semantics(mergeDescendants = true) {
+        contentDescription = PASOS.getOrElse(paso - 1) { "" }
+    }, verticalAlignment = Alignment.CenterVertically) {
+        PASOS.forEachIndexed { i, nombre ->
+            val hecho = i < paso
+            val actual = i == paso - 1
+            if (i > 0) Box(Modifier.padding(horizontal = 6.dp).width(14.dp).height(2.dp)
+                .background(if (hecho) Color.White else Color.White.copy(alpha = 0.3f)))
+            Text((if (hecho && !(actual && paso == 1)) "✓ " else "") + nombre, style = MaterialTheme.typography.labelMedium,
+                color = if (hecho) Color.White else BLANCO_70.copy(alpha = 0.6f),
+                fontWeight = if (actual) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+        }
+    }
+}
+
+internal fun esEtecsaOcupada(r: ResultadoConsulta) = !r.correcto && r.respuesta == org.arviko.connect.telefonia.ETECSA_OCUPADA
+internal const val ESPERA_OCUPADA_S = 60L
+
 @Composable
 private fun SalidaError(r: ResultadoConsulta, color: Color, cerrar: () -> Unit) {
     val t = LocalTelefonia.current
     val contexto = androidx.compose.ui.platform.LocalContext.current
     val codigo = r.codigo
+    var faltan by remember(r.cuando) { androidx.compose.runtime.mutableLongStateOf(if (esEtecsaOcupada(r)) ESPERA_OCUPADA_S else 0L) }
+    LaunchedEffect(r.cuando) {
+        if (esEtecsaOcupada(r)) while (true) {
+            faltan = (ESPERA_OCUPADA_S - (System.nanoTime() - r.cuando) / 1_000_000_000L).coerceAtLeast(0L)
+            if (faltan == 0L) break
+            delay(500)
+        }
+    }
     when (r.salida) {
         org.arviko.connect.telefonia.Salida.REINTENTAR -> if (codigo != null)
-            TextButton(onClick = { cerrar(); t?.consultar(r.tipo, codigo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar", color = color) }
+            TextButton(onClick = { cerrar(); t?.consultar(r.tipo, codigo) }, enabled = faltan == 0L, modifier = Modifier.heightIn(min = 48.dp).testTag("reintentar")) {
+                Text(if (faltan > 0) "Reintentar en $faltan s" else "Reintentar", color = if (faltan > 0) color.copy(alpha = 0.6f) else color,
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = CIFRAS))
+            }
         org.arviko.connect.telefonia.Salida.MARCADOR -> Row {
             if (codigo != null) TextButton(onClick = { cerrar(); t?.consultar(r.tipo, codigo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar", color = color) }
             if (codigo != null) TextButton(onClick = { cerrar(); t?.marcar(codigo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Usar el marcador", color = color) }
@@ -406,6 +444,8 @@ private fun PanelLinea(
             val umbral = remember { org.arviko.connect.datos.Alertas.umbralCup(contexto) }
             val animo = animoSaldo(saldo?.respuesta, umbral)
             val vSaldo = principalDe(TipoConsulta.SALDO, saldo?.respuesta)?.cantidad
+            @Suppress("UNUSED_VARIABLE") val vp = org.arviko.connect.datos.Preferencias.version
+            val oculto = org.arviko.connect.datos.Preferencias.ocultarMontos(contexto)
             // Fila de arriba: cuándo se actualizó y el ÚNICO botón de refrescar (pregunta todo en cola).
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(when {
@@ -414,17 +454,26 @@ private fun PanelLinea(
                     else -> "Saldo principal"
                 }, style = MaterialTheme.typography.labelLarge, color = BLANCO_70, modifier = Modifier.weight(1f)
                     .semantics { liveRegion = LiveRegionMode.Polite })
+                androidx.compose.material3.IconButton(onClick = { org.arviko.connect.datos.Preferencias.ponerOcultarMontos(contexto, !oculto) },
+                    modifier = Modifier.size(48.dp).testTag("ojo")
+                        .semantics { contentDescription = if (oculto) "Mostrar cantidades" else "Ocultar cantidades" }) {
+                    Icon(if (oculto) Iconos.Oculto else Iconos.Ojo, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                }
                 androidx.compose.material3.IconButton(onClick = actualizar, enabled = enCurso == null, modifier = Modifier.size(48.dp)
                     .semantics { contentDescription = "Actualizar saldo, bono y datos" }) {
                     if (enCurso != null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                     else Icon(Iconos.Recargar, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }
             }
+            LocalTelefonia.current?.paso?.takeIf { it > 0 }?.let { PasosConsulta(it) }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp)) {
                 Column(Modifier.weight(1f).offset(x = (-6).dp).testTag("saldo").tocable(enCurso == null) { consultar(TipoConsulta.SALDO) }) {
                     when {
                         vSaldo is Cantidad.Dinero -> Row(verticalAlignment = Alignment.Bottom) {
-                            CifraAnimada(cantidadTexto(vSaldo.centimos / 100.0), MaterialTheme.typography.displayMedium.copy(
+                            if (oculto) Text(org.arviko.connect.datos.MONTO_OCULTO, style = MaterialTheme.typography.displayMedium.copy(
+                                fontSize = 40.sp, lineHeight = 44.sp, color = Color.White), fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.semantics { contentDescription = "Saldo oculto" })
+                            else CifraAnimada(cantidadTexto(vSaldo.centimos / 100.0), MaterialTheme.typography.displayMedium.copy(
                                 fontSize = 40.sp, lineHeight = 44.sp, color = Color.White, fontFeatureSettings = CIFRAS), FontWeight.ExtraBold)
                             Text(" ${vSaldo.moneda}", style = MaterialTheme.typography.titleSmall, color = BLANCO_70, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(bottom = 7.dp))
@@ -439,7 +488,7 @@ private fun PanelLinea(
                     // Bono: una línea secundaria pequeña.
                     val vBono = principalDe(TipoConsulta.BONO, bono?.respuesta)?.cantidad
                     if (vBono != null || bono != null) Text(
-                        "Bono " + (vBono?.texto() ?: "ver aviso") + (venceDe(TipoConsulta.BONO, bono)?.let { " · vence ${FECHA_CORTA.format(it)}" } ?: ""),
+                        "Bono " + (if (oculto && vBono is Cantidad.Dinero) "${org.arviko.connect.datos.MONTO_OCULTO} ${vBono.moneda}" else vBono?.texto() ?: "ver aviso") + (venceDe(TipoConsulta.BONO, bono)?.let { " · vence ${FECHA_CORTA.format(it)}" } ?: ""),
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = CIFRAS), color = BLANCO_70,
                         modifier = Modifier.padding(top = 2.dp))
                     fraseAnimo(animo, umbral)?.takeIf { animo == Animo.PREOCUPADO }?.let {
@@ -995,6 +1044,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
         "transferir" -> if (destino != null && cup != null) HojaResumen(
             titulo = "Revisa la transferencia",
             lineas = listOf("Vas a transferir $cup CUP a ${numeroOculto(destino)}", "Desde $simTexto"),
+            grande = "$cup CUP", deslizar = true,
             nota = "Se abre la ventana de ETECSA con la transferencia; allí ves si se hizo. El PIN no se guarda." +
                 if (!TRANSFERENCIA_VERIFICADA) " Es una función nueva: si ETECSA contesta algo raro, cuéntanoslo." else "",
             confirmar = "Transferir $cup CUP ahora",
@@ -1044,21 +1094,26 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
 
 @Composable
 private fun HojaResumen(titulo: String, lineas: List<String>, nota: String, confirmar: String, alCerrar: () -> Unit,
-    extra: (@Composable () -> Unit)? = null, alConfirmar: () -> Unit) {
+    extra: (@Composable () -> Unit)? = null, grande: String? = null, deslizar: Boolean = false, alConfirmar: () -> Unit) {
     AlertDialog(onDismissRequest = alCerrar,
         icon = { Mascota(EstadoMascota.CARGANDO, tamano = 56.dp) },
         title = { Text(titulo) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                grande?.let {
+                    Text(it, style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.fillMaxWidth().testTag("resumen-grande"), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
                 lineas.forEachIndexed { i, l ->
                     Text(l, style = if (i == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
                         fontWeight = if (i == 0) FontWeight.SemiBold else null)
                 }
                 Text(nota, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 extra?.invoke()
+                if (deslizar) ConfirmarDeslizando(confirmar, alConfirmar, Modifier.padding(top = 8.dp))
             }
         },
-        confirmButton = { BotonPrincipal(onClick = alConfirmar, modifier = Modifier.heightIn(min = 48.dp)) { Text(confirmar) } },
+        confirmButton = { if (!deslizar) BotonPrincipal(onClick = alConfirmar, modifier = Modifier.heightIn(min = 48.dp)) { Text(confirmar) } },
         dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
 }
 

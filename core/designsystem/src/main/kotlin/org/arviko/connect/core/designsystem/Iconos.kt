@@ -107,6 +107,11 @@ object Iconos {
         moveTo(4f, 4f); lineTo(20f, 20f)
     }
 
+    val Ojo = icono("ojo") {
+        moveTo(3f, 12f); curveTo(6f, 6f, 18f, 6f, 21f, 12f); curveTo(18f, 18f, 6f, 18f, 3f, 12f)
+        circulo(12f, 12f, 2.5f)
+    }
+
     val Ajustes = icono("ajustes") {
         moveTo(4f, 7f); lineTo(20f, 7f); moveTo(4f, 17f); lineTo(20f, 17f)
         circulo(9f, 7f, 2.2f); circulo(15f, 17f, 2.2f)

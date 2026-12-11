@@ -87,6 +87,8 @@ class Telefonia internal constructor(
         val ms = org.arviko.connect.telefonia.VentanaEtecsa.restanteMs(contexto, reloj = reloj)
         esperaHasta = if (ms > 0) reloj + ms else 0L
     }
+    /** 0 = nada; 1 = enviando; 2 = ETECSA respondió; 3 = guardado. Solo para enseñar el progreso. */
+    var paso by mutableStateOf(0); private set
     var resultado by mutableStateOf<ResultadoConsulta?>(null); internal set
     internal var pendiente by mutableStateOf<Pair<TipoConsulta, String>?>(null)
     internal var pedirPermiso: () -> Unit = {}
@@ -141,6 +143,7 @@ class Telefonia internal constructor(
         alcance.launch {
             var seguir = true
             for ((tipo, codigo) in lista) { if (seguir) seguir = ejecutar(tipo, codigo) }
+            delay(1800); if (enCurso == null) paso = 0
             if (pendiente == null) { delay(3500); if (enCurso == null) mascota = null }
         }
     }
@@ -149,6 +152,7 @@ class Telefonia internal constructor(
         val subId = sim?.subId ?: -1
         enCurso = tipo; mascota = EstadoMascota.CARGANDO
         // Si algo lanza, enCurso quedaría puesto y todos los botones de consulta dejarían de responder.
+        paso = 1
         var antes: ConsultaGuardada? = null
         val r = try {
             if (tipo == TipoConsulta.SALDO) antes = repo.ultima(subId, tipo)
@@ -160,6 +164,7 @@ class Telefonia internal constructor(
                 RespuestaUssd.Fallida("No se pudo enviar la consulta. Vuelve a intentarlo.")
             }
         enCurso = null
+        paso = if (r is RespuestaUssd.Correcta) 3 else if (r is RespuestaUssd.Fallida) 2 else 0
         when (r) {
             is RespuestaUssd.Correcta -> {
                 mascota = EstadoMascota.EXITO

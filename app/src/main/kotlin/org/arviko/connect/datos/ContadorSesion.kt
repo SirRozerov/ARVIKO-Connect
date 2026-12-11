@@ -72,6 +72,8 @@ object ContadorSesion {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(abrir)
             .apply {
+                // Android 16+: el contador sale como «Live Update» en la barra de estado. Solo si la persona lo activa.
+                if (Preferencias.contadorEnBarra(c)) setRequestPromotedOngoing(true)
                 if (directa) addAction(0, "Cerrar sesión", PendingIntent.getBroadcast(c, 4,
                     Intent(c, org.arviko.connect.nauta.CerrarSesionReceptor::class.java), PendingIntent.FLAG_IMMUTABLE))
             }

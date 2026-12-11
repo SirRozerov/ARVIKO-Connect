@@ -80,7 +80,7 @@ internal fun resumenSecundario(a: Alcance): String? = listOfNotNull(a.grupo("SMS
 private fun cupTexto(centimos: Long) = "${cantidadTexto(centimos / 100.0)} CUP"
 
 @Composable
-fun LineaAlcance(a: Alcance, abrir: () -> Unit, modifier: Modifier = Modifier) {
+fun LineaAlcance(a: Alcance, abrir: () -> Unit, modifier: Modifier = Modifier, oculto: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val datos = a.grupo("Datos")
     Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
@@ -91,8 +91,9 @@ fun LineaAlcance(a: Alcance, abrir: () -> Unit, modifier: Modifier = Modifier) {
             Mascota(if (datos?.alcanzan.isNullOrEmpty()) EstadoMascota.TRISTE else EstadoMascota.ALEGRE, tamano = 36.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text("¿Qué me alcanza?", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-                Text(resumenAlcance(a), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
-                resumenSecundario(a)?.let {
+                Text(if (oculto) "Toca para ver qué te alcanza" else resumenAlcance(a),
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
+                if (!oculto) resumenSecundario(a)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = CIFRAS), color = c.onSurfaceVariant)
                 }
             }

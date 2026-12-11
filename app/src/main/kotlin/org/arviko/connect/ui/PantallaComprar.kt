@@ -52,6 +52,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -415,10 +416,12 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                     else "¿Comprar ${cosa.nombre}" + (cosa.precio?.let { " por ${precioTexto(it)} CUP" } ?: "") + " con la SIM $ranura?") },
                 text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!enviado) {
+                        precio?.let { Text(it, style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = CIFRAS),
+                            fontWeight = FontWeight.ExtraBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().testTag("resumen-grande")) }
                         Text(cosa.nombre, style = MaterialTheme.typography.titleMedium)
-                        precio?.let { Text("Precio: $it", fontWeight = FontWeight.SemiBold) }
                         Text("Se cobra del saldo de la SIM $ranura.")
-                        Text("Al tocar «Comprar», ETECSA te preguntará «¿Desea comprar…? Marque 1 para confirmar». Escribe 1 y pulsa Enviar.")
+                        Text("Al deslizar, ETECSA te preguntará «¿Desea comprar…? Marque 1 para confirmar». Escribe 1 y pulsa Enviar.")
                         if (!paso.comprobado) Surface(color = ConnectTheme.estado.avisoFondo, shape = RoundedCornerShape(12.dp)) {
                             Text("Este código sigue el mismo camino que los ya probados. La primera vez, comprueba que ETECSA te pide confirmar; si no aparece esa pregunta, cancela.",
                                 color = ConnectTheme.estado.aviso, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
@@ -428,6 +431,12 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                             Text("Bueno saber", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             info.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                         }
+                        ConfirmarDeslizando("Desliza para comprar", {
+                            if (t == null) { marcar(paso.codigo); return@ConfirmarDeslizando }
+                            val motivo = t.comprar(cosa.id, cosa.nombre, ((cosa.precio ?: 0.0) * 100).toLong(), paso.codigo)
+                            if (motivo == null) enviado = true
+                            else { android.widget.Toast.makeText(contexto, motivo, android.widget.Toast.LENGTH_LONG).show(); alCerrar() }
+                        }, Modifier.padding(top = 8.dp))
                     } else {
                         Text("Escribe 1 y pulsa Enviar en la ventana de ETECSA. Si cancelas allí, no se cobra nada.")
                         Text("Si ETECSA dice «Opción no válida», no se compró nada: cancela y avísanos.", style = MaterialTheme.typography.bodySmall)
@@ -435,13 +444,7 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                     }
                 } },
                 confirmButton = {
-                    if (!enviado) BotonPrincipal(onClick = {
-                        if (t == null) { marcar(paso.codigo); return@BotonPrincipal }
-                        val motivo = t.comprar(cosa.id, cosa.nombre, ((cosa.precio ?: 0.0) * 100).toLong(), paso.codigo)
-                        if (motivo == null) enviado = true
-                        else android.widget.Toast.makeText(contexto, motivo, android.widget.Toast.LENGTH_LONG).show()
-                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
-                    else BotonPrincipal(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
+                    if (enviado) BotonPrincipal(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
                 },
                 dismissButton = { if (!enviado) TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
         }
