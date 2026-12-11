@@ -24,7 +24,11 @@ fun codigoCambioClave(vieja: CharArray, nueva: CharArray): String? {
 const val TRANSFERENCIA_VERIFICADA = false
 
 /** Lo que ETECSA contestó a una transferencia, en palabras sencillas. */
-data class ResultadoTransferencia(val exito: Boolean, val titulo: String, val detalle: String?, val respuesta: String)
+data class ResultadoTransferencia(val exito: Boolean, val titulo: String, val detalle: String?, val respuesta: String,
+    val comprobante: Comprobante? = null)
+
+/** Lo único que lleva el comprobante para compartir: sin saldo restante y con el número tapado. */
+data class Comprobante(val montoCentimos: Long, val destinoOculto: String, val cuandoMs: Long)
 
 fun interpretarTransferencia(respuesta: String, montoCup: Long, numeroOculto: String): ResultadoTransferencia {
     val sms = ParserSms.leer(respuesta)
@@ -32,7 +36,8 @@ fun interpretarTransferencia(respuesta: String, montoCup: Long, numeroOculto: St
     val saldo = sms.saldoCentimos?.let { "Tu saldo ahora: ${cup(it)} CUP" }
     return when {
         sms.tipo == ParserSms.Tipo.TRANSFERENCIA_ENVIADA ->
-            ResultadoTransferencia(true, "Transferiste ${sms.importeCentimos?.let(::cup) ?: montoCup} CUP a $numeroOculto", saldo, respuesta)
+            ResultadoTransferencia(true, "Transferiste ${sms.importeCentimos?.let(::cup) ?: montoCup} CUP a $numeroOculto", saldo, respuesta,
+                Comprobante(sms.importeCentimos ?: montoCup * 100, numeroOculto, System.currentTimeMillis()))
         sms.tipo == ParserSms.Tipo.TRANSFERENCIA_FALLIDA || "saldo insuficiente" in t ->
             ResultadoTransferencia(false, "No tienes saldo suficiente", saldo?.replace("ahora", "es de") ?: "Revisa tu saldo e inténtalo con menos.", respuesta)
         ("pin" in t || "clave" in t) && listOf("incorrect", "invalid", "erron", "no valid").any { it in t } ->

@@ -34,6 +34,23 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).build())
     }
 
+    /** Huella o el bloqueo del teléfono (PIN, patrón) antes de mover dinero por encima del límite elegido. */
+    fun verificar(titulo: String, alPasar: () -> Unit) {
+        val permitidos = if (android.os.Build.VERSION.SDK_INT >= 30)
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        else BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { alPasar() }
+            override fun onAuthenticationError(codigo: Int, texto: CharSequence) {
+                if (codigo == BiometricPrompt.ERROR_USER_CANCELED || codigo == BiometricPrompt.ERROR_CANCELED ||
+                    codigo == BiometricPrompt.ERROR_NEGATIVE_BUTTON) return
+                android.widget.Toast.makeText(this@MainActivity, "No se pudo comprobar que eres tú: $texto. " +
+                    "Revisa el bloqueo del teléfono o cambia el límite en Ajustes.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(titulo)
+            .setSubtitle("Con tu huella o el bloqueo del teléfono").setAllowedAuthenticators(permitidos).build())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Pantalla completa: el contenido pasa por debajo de las barras de Android.

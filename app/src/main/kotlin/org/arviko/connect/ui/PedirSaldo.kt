@@ -86,6 +86,45 @@ fun tarjetaPedirSaldo(numero: String, traje: Traje): Bitmap {
     return bmp
 }
 
+fun imagenComprobante(comp: Comprobante, traje: Traje, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): Bitmap {
+    val ancho = 720; val alto = 900
+    val bmp = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+    val lienzo = android.graphics.Canvas(bmp)
+    lienzo.drawPaint(Paint().apply {
+        shader = LinearGradient(0f, 0f, ancho.toFloat(), alto.toFloat(), intArrayOf(0xFF0A6CFF.toInt(), 0xFF0743B8.toInt(), 0xFF020F4F.toInt()),
+            null, Shader.TileMode.CLAMP)
+    })
+    val cara = Bitmap.createScaledBitmap(fotograma(EstadoMascota.CELEBRA, 0, traje).asAndroidBitmap(), 240, 240, false)
+    lienzo.drawBitmap(cara, (ancho - 240) / 2f, 60f, null)
+    val texto = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER }
+    texto.typeface = Typeface.DEFAULT_BOLD; texto.textSize = 48f
+    lienzo.drawText("Transferencia enviada", ancho / 2f, 380f, texto)
+    texto.textSize = 110f
+    lienzo.drawText("${cantidadTexto(comp.montoCentimos / 100.0)} CUP", ancho / 2f, 520f, texto)
+    texto.typeface = Typeface.DEFAULT; texto.textSize = 44f
+    lienzo.drawText("a ${comp.destinoOculto}", ancho / 2f, 600f, texto)
+    texto.textSize = 34f; texto.color = 0xFFD3DEFF.toInt()
+    val f = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", java.util.Locale.forLanguageTag("es"))
+    lienzo.drawText(f.format(java.time.Instant.ofEpochMilli(comp.cuandoMs).atZone(zona)), ancho / 2f, 670f, texto)
+    texto.textSize = 26f
+    lienzo.drawText("Según la respuesta de ETECSA. No es un documento oficial.", ancho / 2f, 790f, texto)
+    texto.typeface = Typeface.DEFAULT_BOLD; texto.textSize = 30f; texto.color = android.graphics.Color.WHITE
+    lienzo.drawText("ARVIKO Connect", ancho / 2f, 850f, texto)
+    return bmp
+}
+
+internal fun compartirComprobante(c: Context, comp: Comprobante, traje: Traje): Intent {
+    val carpeta = File(c.cacheDir, "compartir").apply { mkdirs() }
+    val archivo = File(carpeta, "comprobante.png")
+    archivo.outputStream().use { imagenComprobante(comp, traje).compress(Bitmap.CompressFormat.PNG, 100, it) }
+    val uri = androidx.core.content.FileProvider.getUriForFile(c, "${c.packageName}.archivos", archivo)
+    val envio = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_TEXT, "Te transferí ${cantidadTexto(comp.montoCentimos / 100.0)} CUP.")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    envio.clipData = android.content.ClipData.newRawUri(null, uri)
+    return Intent.createChooser(envio, "Compartir comprobante con…")
+}
+
 private fun prepararEnvio(c: Context, numero: String, conImagen: Boolean, traje: Traje): Intent {
     val envio = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, mensajePedirSaldo(numero))
     if (conImagen) {

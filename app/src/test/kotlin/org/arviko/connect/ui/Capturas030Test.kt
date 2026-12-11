@@ -117,6 +117,39 @@ class Capturas030Test {
         guardar("8-inicio-nauta-abajo")
     }
 
+    @org.junit.After fun limpiarPreferencias() { org.arviko.connect.datos.Preferencias.borrar(c) }
+
+    @Test fun modoSencillo() {
+        conDatos("30.00")
+        org.arviko.connect.datos.Preferencias.ponerModoSencillo(c, true)
+        regla.mainClock.autoAdvance = false
+        regla.setContent { ConnectApp(Pestana.INICIO, oscuro) }
+        guardar("9-modo-sencillo")
+    }
+
+    @Test fun inicioOcultoYProximosDias() {
+        conDatos("30.00")
+        org.arviko.connect.datos.Preferencias.ponerOcultarMontos(c, true)
+        regla.mainClock.autoAdvance = false
+        regla.setContent { ConnectApp(Pestana.INICIO, oscuro) }
+        guardar("10-inicio-oculto")
+        regla.mainClock.autoAdvance = true
+        regla.onNode(androidx.compose.ui.test.hasTestTag("proximos-dias")).performScrollTo()
+        regla.waitForIdle()
+        regla.mainClock.autoAdvance = false
+        guardar("11-proximos-dias")
+    }
+
+    @Test fun comprobante() {
+        png("12-comprobante", imagenComprobante(Comprobante(120_00, "5*****67", 1_765_460_000_000L), org.arviko.connect.core.designsystem.Traje.NORMAL))
+    }
+
+    @Test fun resumenTransferencia() = pieza("13-tu-mes") {
+        TarjetaTuMes(ResumenMes(java.time.YearMonth.of(2026, 11), 42, 3, 75_00, 310), false, {})
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
+        ConfirmarDeslizando("Transferir 100 CUP ahora", {})
+    }
+
     @Test fun queMeAlcanza() = pieza("2-que-me-alcanza") {
         TarjetaAlcance(queMeAlcanza(30_00, CargadorCatalogo.incluido().planes), {})
     }

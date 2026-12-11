@@ -105,3 +105,11 @@ fun vibrar(vista: View, bien: Boolean) {
     } else if (bien) HapticFeedbackConstants.CONTEXT_CLICK else HapticFeedbackConstants.LONG_PRESS
     vista.performHapticFeedback(efecto)
 }
+
+/** Si el monto pasa el límite elegido en Ajustes, pide huella o el bloqueo del teléfono antes de seguir. */
+fun conVerificacion(c: android.content.Context, centimos: Long, titulo: String, seguir: () -> Unit) {
+    var a: android.content.Context? = c
+    while (a is android.content.ContextWrapper && a !is org.arviko.connect.MainActivity) a = a.baseContext
+    val actividad = a as? org.arviko.connect.MainActivity
+    if (!Preferencias.pideVerificar(c, centimos) || actividad == null) seguir() else actividad.verificar(titulo, seguir)
+}

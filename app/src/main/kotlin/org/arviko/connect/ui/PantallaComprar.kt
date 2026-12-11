@@ -432,10 +432,13 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                             info.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                         }
                         ConfirmarDeslizando("Desliza para comprar", {
-                            if (t == null) { marcar(paso.codigo); return@ConfirmarDeslizando }
-                            val motivo = t.comprar(cosa.id, cosa.nombre, ((cosa.precio ?: 0.0) * 100).toLong(), paso.codigo)
-                            if (motivo == null) enviado = true
-                            else { android.widget.Toast.makeText(contexto, motivo, android.widget.Toast.LENGTH_LONG).show(); alCerrar() }
+                            val centimos = ((cosa.precio ?: 0.0) * 100).toLong()
+                            conVerificacion(contexto, centimos, "Confirma la compra de ${cosa.nombre}") {
+                                if (t == null) { marcar(paso.codigo); return@conVerificacion }
+                                val motivo = t.comprar(cosa.id, cosa.nombre, centimos, paso.codigo)
+                                if (motivo == null) enviado = true
+                                else { android.widget.Toast.makeText(contexto, motivo, android.widget.Toast.LENGTH_LONG).show(); alCerrar() }
+                            }
                         }, Modifier.padding(top = 8.dp))
                     } else {
                         Text("Escribe 1 y pulsa Enviar en la ventana de ETECSA. Si cancelas allí, no se cobra nada.")

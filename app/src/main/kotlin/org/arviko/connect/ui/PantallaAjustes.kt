@@ -105,6 +105,8 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 apariencia.reducirAnimaciones) {
                 alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
             }
+            InterruptoresPreferencias(listOf(Triple("Modo sencillo", "Inicio con 4 botones grandes: saldo, recargar, *99 y llamar. Pensado para mayores.",
+                org.arviko.connect.datos.Preferencias::modoSencillo to org.arviko.connect.datos.Preferencias::ponerModoSencillo)))
             InterruptoresPreferencias(listOf(Triple("Vibrar al terminar", "Un toque corto cuando una consulta o una compra sale bien o falla.",
                 org.arviko.connect.datos.Preferencias::vibrar to org.arviko.connect.datos.Preferencias::ponerVibrar)))
         }
@@ -114,6 +116,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             BloqueSeguridad(bloqueo)
             InterruptoresPreferencias(listOf(Triple("Ocultar cantidades", "Tu saldo sale como •••• CUP en Inicio y en el widget. También se cambia con el ojo de Inicio.",
                 org.arviko.connect.datos.Preferencias::ocultarMontos to org.arviko.connect.datos.Preferencias::ponerOcultarMontos)))
+            LimiteVerificar()
             org.arviko.connect.acerca.BloquePrivacidad()
         }
 
@@ -277,6 +280,27 @@ private fun Fila(titulo: String, valor: String) {
             Text(valor, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Iconos.Flecha, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun LimiteVerificar() {
+    val contexto = LocalContext.current
+    @Suppress("UNUSED_VARIABLE") val v = org.arviko.connect.datos.Preferencias.version
+    val seguro = remember { contexto.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }
+    val actual = org.arviko.connect.datos.Preferencias.limiteVerificar(contexto)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("Pedir huella para montos grandes", style = MaterialTheme.typography.bodyLarge)
+        Text(if (seguro) "Antes de comprar o transferir desde ese monto, ARVIKO pide tu huella o el bloqueo del teléfono."
+            else "Pon un bloqueo de pantalla en el teléfono (PIN, patrón o huella) para usar esto.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            org.arviko.connect.datos.Preferencias.LIMITES_VERIFICAR.forEach { cup ->
+                androidx.compose.material3.FilterChip(selected = actual == cup, enabled = seguro || cup == 0L,
+                    onClick = { org.arviko.connect.datos.Preferencias.ponerLimiteVerificar(contexto, cup) },
+                    label = { Text(if (cup == 0L) "Nunca" else "Desde $cup CUP") }, modifier = Modifier.heightIn(min = 48.dp))
+            }
+        }
     }
 }
 

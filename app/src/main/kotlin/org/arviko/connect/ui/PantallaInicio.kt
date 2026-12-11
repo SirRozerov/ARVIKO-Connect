@@ -162,8 +162,28 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
         if (t?.saldoPorVer == true) SaldoPorVer(t.enCurso == null, espera, { consultar(TipoConsulta.SALDO) }, { t.olvidarSaldoPorVer() })
         else if (espera > 0) AvisoEspera(espera)
-        PanelLinea(ultimas, recargas, t?.compras()?.value.orEmpty(), t?.enCurso, t?.mascota, t?.fiesta ?: 0, actualizarTodo,
+        @Suppress("UNUSED_VARIABLE") val vpi = org.arviko.connect.datos.Preferencias.version
+        val sencillo = org.arviko.connect.datos.Preferencias.modoSencillo(contextoInicio)
+        val ocultoInicio = org.arviko.connect.datos.Preferencias.ocultarMontos(contextoInicio)
+        val compras = t?.compras()?.value.orEmpty()
+        PanelLinea(ultimas, recargas, compras, t?.enCurso, t?.mascota, t?.fiesta ?: 0, actualizarTodo,
             { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
+        if (sencillo) {
+            BotonesSencillos({ consultar(TipoConsulta.SALDO) }, { hoja = "recargar" }, { hoja = "llamadas" }, {
+                org.arviko.connect.telefonia.abrirSeguro(contextoInicio, android.content.Intent(android.content.Intent.ACTION_DIAL), "No hay marcador en este teléfono.")
+            }, ocupado = t?.enCurso != null)
+            TextButton(onClick = { org.arviko.connect.datos.Preferencias.ponerModoSencillo(contextoInicio, false) },
+                modifier = Modifier.heightIn(min = 48.dp).align(Alignment.CenterHorizontally)) { Text("Ver todo (salir del modo sencillo)") }
+        } else {
+        val hoyInicio = LocalDate.now()
+        if (tocaResumen(hoyInicio, org.arviko.connect.datos.Preferencias.resumenVisto(contextoInicio))) {
+            val historial = t?.historial()?.value.orEmpty()
+            val mesPasado = java.time.YearMonth.from(hoyInicio).minusMonths(1)
+            val r = remember(historial, compras) {
+                resumenMes(mesPasado, historial, compras, org.arviko.connect.datos.HistorialNauta.lista(contextoInicio))
+            }
+            if (!r.vacio) TarjetaTuMes(r, ocultoInicio, { org.arviko.connect.datos.Preferencias.ponerResumenVisto(contextoInicio, mesPasado.toString()) })
+        }
         val planesAlcance = remember { catalogo.planes }
         saldoCupDe(ultimas[TipoConsulta.SALDO.name]?.respuesta)?.let { centimos ->
             @Suppress("UNUSED_VARIABLE") val vp = org.arviko.connect.datos.Preferencias.version
@@ -173,6 +193,10 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         AccesosRapidos(abrir = { hoja = it }, irA = irA, editar = { editarFavoritos = true }, modifier = Modifier.aparecer(1))
         TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, editarFavoritos, { editarFavoritos = it }, Modifier.aparecer(2))
         TarjetaNauta({ irA(Pestana.NAUTA) }, Modifier.aparecer(3))
+        val recargaDesde = (estadoRecarga(ultimas[TipoConsulta.PROXIMA_RECARGA.name]?.respuesta,
+            recargas.map { Recarga(LocalDate.ofEpochDay(it.diaEpoca), it.importeCup) }, hoyInicio) as? EstadoRecarga.Bloqueada)?.desde
+        BloqueProximosDias(proximosDias(ultimas, recargaDesde, hoyInicio), hoyInicio, System.currentTimeMillis(), Modifier.aparecer(3))
+        }
     }
     // Transferir, recargar y llamar: en hojas compactas, no en formularios largos en Inicio.
     hoja?.let { cual ->
@@ -491,7 +515,7 @@ private fun PanelLinea(
                         "Bono " + (if (oculto && vBono is Cantidad.Dinero) "${org.arviko.connect.datos.MONTO_OCULTO} ${vBono.moneda}" else vBono?.texto() ?: "ver aviso") + (venceDe(TipoConsulta.BONO, bono)?.let { " · vence ${FECHA_CORTA.format(it)}" } ?: ""),
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = CIFRAS), color = BLANCO_70,
                         modifier = Modifier.padding(top = 2.dp))
-                    fraseAnimo(animo, umbral)?.takeIf { animo == Animo.PREOCUPADO }?.let {
+                    fraseAnimo(animo, umbral)?.takeIf { animo == Animo.PREOCUPADO && !oculto }?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Marca.Oro)
                     }
                 }
@@ -929,6 +953,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
     var pin by remember { mutableStateOf("") }
     // Código de la tarjeta: como el PIN, solo en memoria.
     var codigo by remember { mutableStateOf("") }
+    var verCodigo by remember { mutableStateOf(false) }
     var resumen by rememberSaveable { mutableStateOf<String?>(null) }
     var anotando by rememberSaveable { mutableStateOf(false) }
     var alias by rememberSaveable { mutableStateOf("") }
@@ -1017,12 +1042,21 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                     color = c.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(codigo, { codigo = it.filter(Char::isDigit).take(20) }, label = { Text("Código") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        visualTransformation = if (verCodigo) EnBloques else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        trailingIcon = { androidx.compose.material3.IconButton(onClick = { verCodigo = !verCodigo }) {
+                            Icon(if (verCodigo) Iconos.Oculto else Iconos.Ojo, if (verCodigo) "Ocultar código" else "Ver código")
+                        } },
                         modifier = Modifier.weight(1f).semantics { contentDescription = "Código de la tarjeta" })
                     val toque2 = remember { MutableInteractionSource() }
                     BotonPrincipal(onClick = { resumen = "recargar" }, enabled = codigo.length >= 10, interactionSource = toque2,
                         modifier = Modifier.heightIn(min = 56.dp).rebote(toque2)) { Text("Recargar") }
                 }
+                TextButton(onClick = {
+                    val pegado = codigoDelPortapapeles(contexto)
+                    if (pegado != null) { codigo = pegado; verCodigo = true }
+                    else android.widget.Toast.makeText(contexto, "No hay un código de recarga copiado.", android.widget.Toast.LENGTH_SHORT).show()
+                }, modifier = Modifier.heightIn(min = 48.dp).testTag("pegar-codigo")) { Text("Pegar código") }
                 TextButton(onClick = { anotando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Anotar una recarga que ya hice") }
             }
         }
@@ -1037,7 +1071,18 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                 if (!r.exito && r.respuesta.isNotBlank()) Text("«${r.respuesta}»", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             } },
             confirmButton = { TextButton(onClick = { telefonia.cerrarTransferencia() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Entendido") } },
-            dismissButton = { if (telefonia.hayPlanB) TextButton(onClick = { telefonia.transferenciaAlMarcador() },
+            dismissButton = { val comp = r.comprobante
+                if (comp != null) {
+                val traje = org.arviko.connect.core.designsystem.LocalTraje.current
+                TextButton(onClick = {
+                    alcance.launch {
+                        val envio = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { compartirComprobante(contexto, comp, traje) }.getOrNull()
+                        }
+                        envio?.let { org.arviko.connect.telefonia.abrirSeguro(contexto, it, "No hay ninguna app para compartir.") }
+                    }
+                }, modifier = Modifier.heightIn(min = 48.dp).testTag("compartir-comprobante")) { Text("Compartir comprobante") }
+            } else if (telefonia.hayPlanB) TextButton(onClick = { telefonia.transferenciaAlMarcador() },
                 modifier = Modifier.heightIn(min = 48.dp)) { Text("No salió: usar el marcador") } })
     }
     when (resumen) {
@@ -1053,13 +1098,13 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                 { Text("Se guardará en frecuentes" + alias.trim().let { if (it.isNotEmpty()) " como «$it»" else "" } + ".",
                     style = MaterialTheme.typography.bodySmall, color = c.secondary) }
             } else null,
-        ) {
+        ) { conVerificacion(contexto, cup * 100L, "Confirma la transferencia de $cup CUP") {
             if (guardarFrecuente) alcance.launch { agenda.anotar(destino, alias) }
             val clave = pin.toCharArray(); pin = ""; resumen = null
             val no = telefonia?.transferir(destino, cup, clave) ?: "La línea no está lista. Prueba otra vez."
             if (no == null) UltimosNumeros.anotar(contexto, UltimosNumeros.Tipo.TRANSFERENCIA, destino)
             if (no != null) android.widget.Toast.makeText(contexto, no, android.widget.Toast.LENGTH_LONG).show()
-        }
+        } }
         "recargar" -> HojaResumen(
             titulo = "Revisa la recarga",
             lineas = listOf("Código terminado en ${codigo.takeLast(4)}", "En $simTexto"),
@@ -1090,6 +1135,28 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
             }
         },
         confirmButton = { TextButton(onClick = { gestionando = false }) { Text("Listo") } })
+}
+
+/** Solo se lee al tocar «Pegar código»: nunca en segundo plano. */
+internal fun codigoDelPortapapeles(c: android.content.Context): String? {
+    val cm = c.getSystemService(android.content.ClipboardManager::class.java) ?: return null
+    val texto = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(c)?.toString() ?: return null
+    return codigoRecarga(texto)
+}
+
+internal fun codigoRecarga(texto: String): String? = texto.filter(Char::isDigit).takeIf { it.length in 10..20 }
+
+internal fun enBloques(codigo: String) = codigo.chunked(4).joinToString(" ")
+
+private object EnBloques : androidx.compose.ui.text.input.VisualTransformation {
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val fuera = enBloques(text.text)
+        val mapa = object : androidx.compose.ui.text.input.OffsetMapping {
+            override fun originalToTransformed(offset: Int) = (offset + offset / 4 - if (offset > 0 && offset % 4 == 0) 1 else 0).coerceIn(0, fuera.length)
+            override fun transformedToOriginal(offset: Int) = (offset - offset / 5).coerceIn(0, text.length)
+        }
+        return androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(fuera), mapa)
+    }
 }
 
 @Composable
