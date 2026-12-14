@@ -7,6 +7,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.arviko.connect.datos.Bloqueo
 import org.arviko.connect.ui.ConnectApp
 import org.arviko.connect.ui.PrimerArranque
@@ -57,7 +59,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) {
             org.arviko.connect.ui.Favoritos.recibir(intent)
-            org.arviko.connect.acerca.AvisoVersion.programar(this)
+            val app = applicationContext
+            // Fuera del hilo principal: preparar WorkManager y leer sus ajustes retrasaba el primer dibujo en móviles lentos.
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                org.arviko.connect.acerca.AvisoVersion.programar(app)
+                runCatching { org.arviko.connect.ui.limpiarCompartidos(app) }
+                org.arviko.connect.acerca.VersionNueva.alAbrir(app, hayInternet = org.arviko.connect.ui.conexionActual(app) != null)
+            }
             org.arviko.connect.datos.Logros.alAbrir(this)
         }
         val apariencia = org.arviko.connect.ui.AparienciaGuardada.leer(this)

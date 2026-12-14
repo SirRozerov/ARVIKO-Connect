@@ -46,10 +46,17 @@ internal val PREGUNTAS = listOf(
     "¿ARVIKO es de ETECSA?" to "No. ARVIKO no es una app oficial de ETECSA: solo te ayuda a usar sus códigos y canales oficiales.",
 )
 
+// Solo mensajes que ETECSA mandó de verdad en las pruebas (9–11 dic 2026). No añadir ninguno sin verlo en un teléfono.
+internal val GUIA_ERRORES = listOf(
+    "«Error Temporal»" to "ETECSA estaba ocupada y no atendió el código. No se cobró nada. Espera un minuto y vuelve a tocar. ARVIKO lo reintenta una sola vez en consultas, nunca en compras ni transferencias.",
+    "«Opción no válida»" to "ETECSA no entendió la opción, casi siempre porque aún tenía abierta la operación anterior. No se compró nada. Espera un minuto y vuelve a intentarlo. Si se repite, copia el «Registro técnico» de Ajustes y repórtalo.",
+    "«Ud ha alcanzado el monto de recarga permitido…»" to "Ya recargaste el máximo que ETECSA deja en ese periodo. El mismo mensaje dice desde qué día puedes volver a recargar; ARVIKO lo muestra en Inicio y te puede avisar ese día (Ajustes, «Día de recarga»).",
+)
+
 @Composable
-fun AyudaSinInternet() {
+fun AyudaSinInternet(lista: List<Pair<String, String>> = PREGUNTAS) {
     Column {
-        PREGUNTAS.forEachIndexed { i, (pregunta, respuesta) ->
+        lista.forEachIndexed { i, (pregunta, respuesta) ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             var abierta by rememberSaveable(pregunta) { mutableStateOf(false) }
             Column(Modifier.fillMaxWidth().animateContentSize()

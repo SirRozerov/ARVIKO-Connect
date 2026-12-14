@@ -20,7 +20,9 @@ data class Copia(
     val sesionesNauta: List<SesionPasada> = emptyList(),
 )
 
-data class CuentaSinClave(val usuario: String, val alias: String, val tipo: TipoCuenta)
+data class CuentaSinClave(val usuario: String, val alias: String, val tipo: TipoCuenta, val clave: String? = null) {
+    override fun toString() = "CuentaSinClave(alias=$alias, tipo=$tipo)"
+}
 
 object CopiaSeguridad {
     const val VERSION = 1
@@ -28,10 +30,13 @@ object CopiaSeguridad {
     private val AVISOS_PERMITIDOS = mapOf("saldo_bajo" to Boolean::class, "umbral_cup" to Long::class,
         "paquetes" to Boolean::class, "recarga" to Boolean::class, "dias_antes" to Long::class)
 
-    fun aJson(c: Copia, ahoraMs: Long = System.currentTimeMillis()): String = JSONObject().apply {
+    fun aJson(c: Copia, ahoraMs: Long = System.currentTimeMillis(), conClaves: Boolean = false): String = JSONObject().apply {
         put("app", "ARVIKO Connect"); put("version", VERSION); put("creada", ahoraMs)
         put("destinatarios", JSONArray(c.destinatarios.map { JSONObject().put("numero", it.numero).put("alias", it.alias).put("usos", it.usos).put("ultimoMs", it.ultimoMs) }))
-        put("cuentas_nauta", JSONArray(c.cuentas.map { JSONObject().put("usuario", it.usuario).put("alias", it.alias).put("tipo", it.tipo.name) }))
+        put("cuentas_nauta", JSONArray(c.cuentas.map { cu ->
+            JSONObject().put("usuario", cu.usuario).put("alias", cu.alias).put("tipo", cu.tipo.name)
+                .apply { if (conClaves && cu.clave != null) put("clave", cu.clave) }
+        }))
         put("recargas", JSONArray(c.recargas.map { JSONObject().put("subId", it.subId).put("dia", it.diaEpoca).put("importeCup", it.importeCup) }))
         put("compras", JSONArray(c.compras.map { JSONObject().put("subId", it.subId).put("producto", it.productoId).put("nombre", it.nombre).put("centimos", it.centimos).put("fechaMs", it.fechaMs) }))
         put("favoritos", JSONArray(c.favoritos))
@@ -54,7 +59,8 @@ object CopiaSeguridad {
             cuentas = lista("cuentas_nauta").mapNotNull { c ->
                 val u = c.optString("usuario")
                 val tipo = runCatching { TipoCuenta.valueOf(c.optString("tipo")) }.getOrNull()
-                if (!UsuarioNauta.valido(u) || tipo == null) null else CuentaSinClave(UsuarioNauta.normalizar(u), c.optString("alias").take(40), tipo)
+                if (!UsuarioNauta.valido(u) || tipo == null) null
+                else CuentaSinClave(UsuarioNauta.normalizar(u), c.optString("alias").take(40), tipo, c.optString("clave").takeIf { it.isNotEmpty() }?.take(128))
             },
             recargas = lista("recargas").mapNotNull { r ->
                 val imp = r.optLong("importeCup", -1)
@@ -97,9 +103,15 @@ object CopiaSeguridad {
     suspend fun restaurar(c: Context, copia: Copia): String {
         val base = BaseConnect.de(c)
         copia.destinatarios.forEach { base.destinatarios().guardar(it) }
-        val existentes = base.cuentas().todas().first().map { it.usuario }.toSet()
+        val existentes = base.cuentas().todas().first().associateBy { it.usuario }
         val nuevas = copia.cuentas.filter { it.usuario !in existentes }
-        nuevas.forEach { RepositorioNauta.de(c).guardar(null, it.usuario, it.alias, it.tipo, null) }
+        nuevas.forEach { RepositorioNauta.de(c).guardar(null, it.usuario, it.alias, it.tipo, it.clave?.toCharArray()) }
+        // Una cuenta que ya está aquí sin contraseña la recibe de la copia; una contraseña que ya hay nunca se pisa.
+        val completadas = copia.cuentas.mapNotNull { cu ->
+            val ya = existentes[cu.usuario] ?: return@mapNotNull null
+            if (ya.tieneContrasena || cu.clave == null) null
+            else RepositorioNauta.de(c).guardar(ya.id, ya.usuario, ya.alias, ya.tipo, cu.clave.toCharArray())
+        }.size
         val recargasYa = base.consultas().todasRecargas().map { Triple(it.subId, it.diaEpoca, it.importeCup) }.toSet()
         copia.recargas.filter { Triple(it.subId, it.diaEpoca, it.importeCup) !in recargasYa }.forEach { base.consultas().anotar(it.copy(id = 0)) }
         val comprasYa = base.compras().lista().map { it.productoId to it.fechaMs }.toSet()
@@ -113,7 +125,8 @@ object CopiaSeguridad {
         return buildString {
             append("Recuperado: ${copia.destinatarios.size} contactos frecuentes, ${nuevas.size} cuentas Nauta nuevas")
             append(", ${copia.recargas.size} recargas, ${copia.compras.size} compras y $sesiones sesiones Nauta.")
-            if (nuevas.isNotEmpty()) append(" Escribe de nuevo la contraseña de cada cuenta Nauta: la copia no las guarda.")
+            if (completadas > 0) append(" $completadas cuentas recuperaron su contraseña.")
+            if (nuevas.any { it.clave == null }) append(" Escribe de nuevo la contraseña de las cuentas Nauta que no la traían.")
         }
     }
 

@@ -19,6 +19,9 @@ object Trajes {
         Traje.PAJARITA -> Logro.PRIMERA_TRANSFERENCIA
         Traje.ANTENA_MENTA -> Logro.PRIMERA_NAUTA
         Traje.CORONA -> Logro.UNA_SEMANA
+        Traje.GORRO_FIESTA -> Logro.MENSAJERO
+        Traje.AURICULARES -> Logro.CURIOSO
+        Traje.BUFANDA -> Logro.PRECAVIDO
     }
 
     fun desbloqueado(t: Traje, logros: Set<Logro>) = logroDe(t)?.let { it in logros } ?: true

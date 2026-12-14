@@ -371,7 +371,7 @@ private fun InterruptorDiaRecarga() {
         activo = concedido
         org.arviko.connect.datos.AvisoRecarga.activar(contexto, concedido)
     }
-    Interruptor("Día de recarga", "Te aviso por la mañana del día en que ya puedes volver a recargar.", activo) { si ->
+    Interruptor("Día de recarga", "Te aviso cuando ya puedas volver a recargar. Uso la fecha que ETECSA te dio en «Recarga» (*222*732#) o tus recargas apuntadas.", activo) { si ->
         if (si && android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(contexto,
                 android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             permiso.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -379,6 +379,33 @@ private fun InterruptorDiaRecarga() {
             activo = si
             org.arviko.connect.datos.AvisoRecarga.activar(contexto, si)
         }
+    }
+    if (activo) MomentoRecarga()
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun MomentoRecarga() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var hora by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.AvisoRecarga.hora(c)) }
+    var dias by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.AvisoRecarga.diasAntes(c)) }
+    Column(Modifier.padding(start = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("¿Qué día?", style = MaterialTheme.typography.labelLarge)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            org.arviko.connect.datos.AvisoRecarga.DIAS_ANTES.forEach { d ->
+                androidx.compose.material3.FilterChip(selected = d == dias, onClick = { dias = d; org.arviko.connect.datos.AvisoRecarga.elegir(c, hora, d) },
+                    label = { Text(when (d) { 0 -> "Ese mismo día"; 1 -> "1 día antes"; else -> "$d días antes" }) })
+            }
+        }
+        Text("¿A qué hora?", style = MaterialTheme.typography.labelLarge)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            org.arviko.connect.datos.AvisoRecarga.HORAS.forEach { h ->
+                androidx.compose.material3.FilterChip(selected = h == hora, onClick = { hora = h; org.arviko.connect.datos.AvisoRecarga.elegir(c, h, dias) },
+                    label = { Text("%d:00".format(h)) })
+            }
+        }
+        Text("Android puede retrasar el aviso unos minutos para ahorrar batería.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -441,6 +468,7 @@ private fun TusDatos() {
                 contexto.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
                 "Copia guardada. No lleva contraseñas."
             }.getOrElse { "No se pudo guardar la copia." } }
+            if (mensaje?.startsWith("Copia guardada") == true) org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.PRECAVIDO)
         }
     }
     val abrir = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -465,6 +493,7 @@ private fun TusDatos() {
         OutlinedButton(onClick = { borrar = true }, modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 48.dp)) {
             Text("Borrar todo", color = c.error)
         }
+        CopiaConContrasena(alMensaje = { mensaje = it }, alTerminar = ::alTerminar)
         mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = e.xs)) }
     }
     if (borrar) androidx.compose.material3.AlertDialog(onDismissRequest = { borrar = false },
@@ -509,20 +538,23 @@ private fun RegistroTecnicoVista() {
 private fun ListaLogros() {
     val c = androidx.compose.ui.platform.LocalContext.current
     val hechos = remember { org.arviko.connect.datos.Logros.conseguidos(c) }
-    val formato = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag("es")) }
     Text("Se guardan solo en este teléfono.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     ElegirTraje(hechos.keys)
-    org.arviko.connect.datos.Logro.entries.forEach { l ->
-        val cuando = hechos[l]
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
-            .androidx_semanticaLogro(l.titulo, cuando != null)) {
-            MedallaPixel(cuando != null, Modifier.size(36.dp))
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(l.titulo, style = MaterialTheme.typography.titleSmall,
-                    color = if (cuando != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(if (cuando != null) l.detalle + " · " + formato.format(java.time.Instant.ofEpochMilli(cuando).atZone(java.time.ZoneId.systemDefault()))
-                    else "Por conseguir", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    org.arviko.connect.datos.Logro.entries.forEach { l -> FilaLogro(l, hechos[l]) }
+}
+
+private val FORMATO_LOGRO = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag("es"))
+
+@Composable
+internal fun FilaLogro(l: org.arviko.connect.datos.Logro, cuando: Long?) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+        .androidx_semanticaLogro(l.titulo, cuando != null)) {
+        Medalla(l, cuando != null, Modifier.size(48.dp))
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(l.titulo, style = MaterialTheme.typography.titleSmall,
+                color = if (cuando != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (cuando != null) l.detalle + " · " + FORMATO_LOGRO.format(java.time.Instant.ofEpochMilli(cuando).atZone(java.time.ZoneId.systemDefault()))
+                else "Por conseguir", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -567,18 +599,152 @@ internal fun ElegirTraje(logros: Set<org.arviko.connect.datos.Logro>) {
 private fun Modifier.androidx_semanticaLogro(titulo: String, hecho: Boolean) =
     this.then(Modifier.semantics(mergeDescendants = true) { contentDescription = "$titulo, " + if (hecho) "conseguido" else "por conseguir" })
 
-/** Medalla de 8×8 píxeles: dorada si se consiguió, gris si falta. */
+internal fun iconoLogro(l: org.arviko.connect.datos.Logro) = when (l) {
+    org.arviko.connect.datos.Logro.PRIMERA_CONSULTA -> Iconos.Saldo
+    org.arviko.connect.datos.Logro.PRIMERA_RECARGA -> Iconos.Recargar
+    org.arviko.connect.datos.Logro.PRIMERA_COMPRA -> Iconos.Comprar
+    org.arviko.connect.datos.Logro.PRIMERA_TRANSFERENCIA -> Iconos.Transferir
+    org.arviko.connect.datos.Logro.PRIMERA_NAUTA -> Iconos.Wifi
+    org.arviko.connect.datos.Logro.UNA_SEMANA -> Iconos.Estrella
+    org.arviko.connect.datos.Logro.CURIOSO -> Iconos.Pregunta
+    org.arviko.connect.datos.Logro.PRECAVIDO -> Iconos.Importar
+    org.arviko.connect.datos.Logro.MENSAJERO -> Iconos.Mensaje
+    org.arviko.connect.datos.Logro.PUNTUAL -> Iconos.Reloj
+}
+
+/** Dorada con cinta azul si se consiguió; gris con candado si falta. Vector: nítida a cualquier tamaño. */
 @Composable
-private fun MedallaPixel(hecha: Boolean, modifier: Modifier) {
-    val oro = if (hecha) org.arviko.connect.core.designsystem.Marca.Oro else MaterialTheme.colorScheme.outlineVariant
-    val cinta = if (hecha) org.arviko.connect.core.designsystem.Marca.AzulClaro else MaterialTheme.colorScheme.outlineVariant
-    val brillo = if (hecha) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.outline
-    androidx.compose.foundation.Canvas(modifier) {
-        val p = size.minDimension / 8
-        fun px(x: Int, y: Int, col: androidx.compose.ui.graphics.Color) =
-            drawRect(col, androidx.compose.ui.geometry.Offset(x * p, y * p), androidx.compose.ui.geometry.Size(p, p))
-        listOf(1 to 0, 2 to 1, 5 to 0, 6 to 1).forEach { (x, y) -> px(x, y, cinta) }
-        for (y in 3..7) for (x in 1..6) if (!((y == 3 || y == 7) && (x == 1 || x == 6))) px(x, y, oro)
-        px(3, 4, brillo); px(4, 5, brillo)
+private fun Medalla(l: org.arviko.connect.datos.Logro, hecha: Boolean, modifier: Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val oro = org.arviko.connect.core.designsystem.Marca.Oro
+    val borde = if (hecha) listOf(androidx.compose.ui.graphics.Color(0xFFFFE7A3), oro, androidx.compose.ui.graphics.Color(0xFFB7862A), oro, androidx.compose.ui.graphics.Color(0xFFFFE7A3)) else listOf(cs.outlineVariant, cs.outline, cs.outlineVariant)
+    val disco = if (hecha) listOf(androidx.compose.ui.graphics.Color(0xFFFFDD85), androidx.compose.ui.graphics.Color(0xFFF2B23E)) else listOf(cs.surfaceContainerHighest, cs.surfaceContainerHigh)
+    val cinta = if (hecha) listOf(org.arviko.connect.core.designsystem.Marca.AzulClaro, org.arviko.connect.core.designsystem.Marca.Azul)
+        else listOf(cs.outlineVariant, cs.outlineVariant)
+    androidx.compose.foundation.layout.Box(modifier, contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val w = size.minDimension
+            val radio = w * 0.36f
+            val centro = androidx.compose.ui.geometry.Offset(w / 2, w - radio - w * 0.02f)
+            val tira = androidx.compose.ui.graphics.Brush.verticalGradient(cinta, 0f, centro.y)
+            fun cola(x0: Float, x1: Float) = androidx.compose.ui.graphics.Path().apply {
+                moveTo(x0 - w * 0.09f, 0f); lineTo(x0 + w * 0.09f, 0f); lineTo(x1 + w * 0.09f, centro.y); lineTo(x1 - w * 0.09f, centro.y); close()
+            }
+            drawPath(cola(w * 0.30f, w * 0.44f), tira)
+            drawPath(cola(w * 0.70f, w * 0.56f), tira)
+            drawCircle(androidx.compose.ui.graphics.Brush.sweepGradient(borde, centro), radio, centro)
+            drawCircle(androidx.compose.ui.graphics.Brush.linearGradient(disco, centro - androidx.compose.ui.geometry.Offset(radio, radio),
+                centro + androidx.compose.ui.geometry.Offset(radio, radio)), radio * 0.80f, centro)
+            drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = if (hecha) 0.35f else 0.15f), radio * 0.80f, centro,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.015f))
+        }
+        androidx.compose.material3.Icon(iconoLogro(l), null, tint = if (hecha) androidx.compose.ui.graphics.Color(0xFF6B4300) else cs.outline,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 11.dp).size(20.dp))
+        if (!hecha) androidx.compose.foundation.layout.Box(Modifier.align(Alignment.BottomEnd).size(18.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(cs.surface).padding(2.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.outline), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(Iconos.Candado, null, tint = cs.surface, modifier = Modifier.size(10.dp))
+        }
     }
+}
+
+
+internal fun problemaContrasena(clave: String, repetida: String): String? = when {
+    clave.length < org.arviko.connect.datos.CopiaCifrada.MIN_CONTRASENA -> "Usa al menos ${org.arviko.connect.datos.CopiaCifrada.MIN_CONTRASENA} caracteres."
+    clave != repetida -> "Las dos contraseñas no coinciden."
+    else -> null
+}
+
+/** Copia cifrada con las contraseñas Nauta: la contraseña la elige la persona y nunca se guarda. */
+@Composable
+private fun CopiaConContrasena(alMensaje: (String) -> Unit, alTerminar: () -> Unit) {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val alcance = androidx.compose.runtime.rememberCoroutineScope()
+    val io = kotlinx.coroutines.Dispatchers.IO
+    var pedir by androidx.compose.runtime.remember { mutableStateOf<Boolean?>(null) }
+    var clave by androidx.compose.runtime.remember { mutableStateOf("") }
+    var repetida by androidx.compose.runtime.remember { mutableStateOf("") }
+    var archivo by androidx.compose.runtime.remember { mutableStateOf<ByteArray?>(null) }
+    var trabajando by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var error by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+    fun olvidar() { clave = ""; repetida = ""; archivo = null; error = null; pedir = null }
+    val guardar = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val cc = clave.toCharArray()
+        olvidar()
+        if (uri == null) { cc.fill('\u0000'); return@rememberLauncherForActivityResult }
+        alcance.launch {
+            trabajando = true
+            alMensaje(kotlinx.coroutines.withContext(io) { runCatching {
+                val datos = org.arviko.connect.datos.CopiaCifrada.guardar(contexto, cc)
+                contexto.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(datos) }
+                "Copia cifrada guardada. Lleva tus contraseñas Nauta: guárdala junto a tu contraseña de copia."
+            }.getOrElse { "No se pudo guardar la copia cifrada." }.also { cc.fill('\u0000') } }.also { m ->
+                if (m.startsWith("Copia cifrada guardada")) org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.PRECAVIDO)
+            })
+            trabajando = false
+        }
+    }
+    val abrir = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) alcance.launch {
+            val bytes = kotlinx.coroutines.withContext(io) {
+                runCatching { contexto.contentResolver.openInputStream(uri)!!.use { s -> s.readBytes() }.takeIf { it.size <= 4_000_000 } }.getOrNull()
+            }
+            if (bytes == null || !org.arviko.connect.datos.CopiaCifrada.esCifrada(bytes)) alMensaje("Ese archivo no es una copia cifrada de ARVIKO Connect.")
+            else { archivo = bytes; pedir = false }
+        }
+    }
+    Text("Con contraseña", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = ConnectTheme.espaciado.s))
+    Text("Además lleva tus contraseñas Nauta, cifradas con una contraseña que eliges tú.",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.padding(top = ConnectTheme.espaciado.xs), horizontalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
+        OutlinedButton(onClick = { pedir = true }, enabled = !trabajando, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("copia-cifrada")) {
+            Text("Guardar cifrada")
+        }
+        OutlinedButton(onClick = { abrir.launch(arrayOf("*/*")) }, enabled = !trabajando, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            Text("Recuperar cifrada")
+        }
+    }
+    if (trabajando) Text("Trabajando… tarda unos segundos a propósito: así es más difícil adivinar tu contraseña.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val nueva = pedir ?: return
+    androidx.compose.material3.AlertDialog(onDismissRequest = { if (!trabajando) olvidar() },
+        title = { Text(if (nueva) "Contraseña de la copia" else "Abrir copia cifrada") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
+                if (nueva) Text("Si la olvidas, la copia no se puede abrir: nadie puede recuperarla. Quien tenga el archivo y la contraseña verá tus cuentas Nauta.",
+                    style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.OutlinedTextField(clave, { clave = it; error = null }, label = { Text("Contraseña") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth().testTag("clave-copia"))
+                if (nueva) androidx.compose.material3.OutlinedTextField(repetida, { repetida = it; error = null }, label = { Text("Repítela") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth().testTag("clave-copia-2"))
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                if (trabajando) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(enabled = !trabajando, onClick = {
+                if (nueva) {
+                    error = problemaContrasena(clave, repetida)
+                    if (error == null) guardar.launch(org.arviko.connect.datos.CopiaCifrada.NOMBRE_ARCHIVO)
+                } else {
+                    val datos = archivo ?: return@TextButton
+                    val cc = clave.toCharArray()
+                    alcance.launch {
+                        trabajando = true
+                        val r = kotlinx.coroutines.withContext(io) {
+                            runCatching { org.arviko.connect.datos.CopiaCifrada.recuperar(contexto, datos, cc) }.also { cc.fill('\u0000') }
+                        }
+                        trabajando = false
+                        r.onSuccess { olvidar(); alMensaje(it); alTerminar() }
+                            .onFailure { error = (it as? org.arviko.connect.datos.CopiaCifrada.Error)?.message ?: "Ese archivo no es una copia de ARVIKO Connect." }
+                    }
+                }
+            }) { Text(if (nueva) "Elegir dónde guardar" else "Abrir") }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(enabled = !trabajando, onClick = { olvidar() }) { Text("Cancelar") } })
 }

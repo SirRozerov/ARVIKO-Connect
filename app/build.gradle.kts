@@ -18,6 +18,10 @@ fun numeroDeCommits(): Int = runCatching {
         .standardOutput.asText.get().trim().toInt()
 }.getOrDefault(1).coerceAtLeast(1)
 
+// +1: la 0.5.0 corregida para testers se entregó sin commit nuevo (Roz, 11 dic 2026) con el número 101. Nunca bajar este extra.
+val EXTRA_VERSION_CODE = 1
+fun codigoVersion() = numeroDeCommits() + EXTRA_VERSION_CODE
+
 // Un APK de entrega sin la llave oficial de Connect no se puede instalar encima del anterior: se para aquí.
 // Y su versionCode tiene que ser MAYOR que el último entregado (app/ultimo-version-code-entregado.txt):
 // si no, Android no deja actualizar. Ver docs/LANZAMIENTO.md.
@@ -34,7 +38,7 @@ tasks.matching { it.name == "packageRelease" || it.name == "assembleRelease" }.c
             .joinToString("") { "%02x".format(it) }
         if (huella != HUELLA_OFICIAL) throw GradleException("La llave no es la oficial de ARVIKO Connect (huella $huella).")
         val ultimo = file("ultimo-version-code-entregado.txt").readText().trim().toInt()
-        val actual = numeroDeCommits()
+        val actual = codigoVersion()
         if (actual <= ultimo) throw GradleException("versionCode $actual no es mayor que el último entregado ($ultimo). Genera desde main actualizada.")
     }
 }
@@ -51,8 +55,8 @@ android {
         targetSdk = 36
         // Sube solo en cada commit (número de commits de la rama): una entrega nueva siempre tiene un
         // versionCode mayor y Android la instala ENCIMA, sin borrar datos. Sin git (raro), 1.
-        versionCode = numeroDeCommits()
-        versionName = "0.4.0"
+        versionCode = codigoVersion()
+        versionName = "0.5.0"
         // Único sitio donde se cambia de dónde se lee la versión publicada (web de ARVIKO).
         buildConfigField("String", "URL_VERSION", "\"https://arviko-app.github.io/connect/version.json\"")
     }

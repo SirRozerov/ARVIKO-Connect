@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -155,7 +156,30 @@ fun TarjetaTuMes(r: ResumenMes, oculto: Boolean, cerrar: () -> Unit, modifier: M
                 Text("• $it", style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = CIFRAS))
             }
             Text("Solo cuenta lo que hiciste desde ARVIKO, en este teléfono.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp).align(Alignment.End)) { Text("Cerrar") }
+            val contexto = androidx.compose.ui.platform.LocalContext.current
+            val traje = org.arviko.connect.core.designsystem.LocalTraje.current
+            val alcance = androidx.compose.runtime.rememberCoroutineScope()
+            Row(Modifier.align(Alignment.End)) {
+                TextButton(onClick = {
+                    alcance.launch {
+                        val envio = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                compartirImagen(contexto, "tu-mes", imagenTuMes(r, traje, Expresiones.siguiente(contexto, "enviar", Expresiones.ALEGRIA)),
+                                    "Mi ${MESES[r.mes.monthValue - 1]} en ARVIKO Connect", "Compartir con…")
+                            }.getOrNull()
+                        }
+                        if (envio != null) {
+                            org.arviko.connect.telefonia.abrirSeguro(contexto, envio, "No hay apps para compartir.")
+                            org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.MENSAJERO)
+                        }
+                    }
+                }, modifier = Modifier.heightIn(min = 48.dp).testTag("compartir-mes")) { Text("Compartir") }
+                TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cerrar") }
+            }
         }
     }
 }
+
+/** Sin dinero ni números: solo cuántas cosas hiciste (se comparte fuera del teléfono). */
+fun imagenTuMes(r: ResumenMes, traje: org.arviko.connect.core.designsystem.Traje, expresion: Expresion): android.graphics.Bitmap =
+    tarjetaArviko(expresion, traje, "Mi ${MESES[r.mes.monthValue - 1]} en Connect", lineas = lineasResumen(r, oculto = true))

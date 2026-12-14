@@ -74,7 +74,8 @@ internal fun fraseGrupo(g: GrupoAlcance): String = g.alcanzan.firstOrNull()?.let
 internal fun resumenAlcance(a: Alcance): String = (a.grupo("Datos") ?: a.grupos.firstOrNull())?.let(::fraseGrupo) ?: "Sin paquetes para comprar aquí"
 
 internal fun resumenSecundario(a: Alcance): String? = listOfNotNull(a.grupo("SMS"), a.grupo("Voz")).joinToString(" · ") { g ->
-    g.alcanzan.firstOrNull()?.let { "${g.titulo}: ${it.nombre}" } ?: "${g.titulo}: faltan ${cupTexto(g.faltaCentimos ?: 0)}"
+    g.alcanzan.firstOrNull()?.let { if (it.nombre.contains(g.titulo, ignoreCase = true)) it.nombre else "${g.titulo}: ${it.nombre}" }
+        ?: "${g.titulo}: faltan ${cupTexto(g.faltaCentimos ?: 0)}"
 }.ifEmpty { null }
 
 private fun cupTexto(centimos: Long) = "${cantidadTexto(centimos / 100.0)} CUP"

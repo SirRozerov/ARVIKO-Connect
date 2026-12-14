@@ -31,7 +31,7 @@ class Funciones030Test {
     @Test fun conSaldoDe30() {
         val a = queMeAlcanza(30_00, planes)
         assertEquals("Te alcanza para Plan Diario 200 MB", resumenAlcance(a))
-        assertEquals("SMS: 50 SMS · Voz: faltan 7,50 CUP", resumenSecundario(a))
+        assertEquals("50 SMS · Voz: faltan 7,50 CUP", resumenSecundario(a))
         assertEquals("Combinado 2 GB", a.grupo("Datos")!!.siguiente!!.nombre)
         assertEquals(90_00L, a.grupo("Datos")!!.faltaCentimos)
     }
@@ -39,7 +39,7 @@ class Funciones030Test {
     @Test fun conSaldoDe300() {
         val a = queMeAlcanza(300_00, planes)
         assertEquals("Te alcanza para Datos 4,5 GB", resumenAlcance(a))
-        assertEquals("SMS: 120 SMS · Voz: Voz 40 min", resumenSecundario(a))
+        assertEquals("120 SMS · Voz 40 min", resumenSecundario(a))
         assertEquals("Combinado 6 GB", a.grupo("Datos")!!.siguiente!!.nombre)
         assertNull(a.grupo("SMS")!!.siguiente)
     }

@@ -59,6 +59,9 @@ enum class Traje(val nombre: String) {
     PAJARITA("Pajarita"),
     ANTENA_MENTA("Antena Wi-Fi"),
     CORONA("Corona"),
+    GORRO_FIESTA("Gorro de fiesta"),
+    AURICULARES("Auriculares"),
+    BUFANDA("Bufanda"),
 }
 
 val LocalTraje = androidx.compose.runtime.compositionLocalOf { Traje.NORMAL }
@@ -209,6 +212,18 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
             Traje.CORONA -> {
                 rect(x0 + 1, y0 - 2, 6, 2, CORAL); put(x0 + 1, y0 - 3, CORAL); put(x0 + 3, y0 - 3, CORAL); put(x0 + 6, y0 - 3, CORAL)
                 put(x0 + 3, y0 - 1, MEJ)
+            }
+            Traje.GORRO_FIESTA -> {
+                rect(x0 + 1, y0 - 1, 7, 1, MENTA); rect(x0 + 2, y0 - 2, 5, 1, ROSA); rect(x0 + 2, y0 - 3, 5, 1, MENTA)
+                rect(x0 + 3, y0 - 4, 3, 1, ROSA); rect(x0 + 3, y0 - 5, 3, 1, MENTA); put(x0 + 4, y0 - 6, ROSA)
+                rect(x0 + 3, y0 - 8, 3, 2, BLANCO); put(x0 + 4, y0 - 2, CORAL); put(x0 + 3, y0 - 4, CORAL)
+            }
+            Traje.AURICULARES -> {
+                rect(x0, y0 - 2, 12, 1, OJO); rect(x0 - 1, y0 - 1, 1, 3, OJO); rect(x0 + 12, y0 - 1, 1, 3, OJO)
+                rect(x0 - 2, y0 + 1, 3, 5, ROSA); rect(x0 + 11, y0 + 1, 3, 5, ROSA); put(x0 - 2, y0 + 1, BLANCO); put(x0 + 13, y0 + 1, BLANCO)
+            }
+            Traje.BUFANDA -> {
+                rect(x0, y0 + 9, 12, 2, ROJO); rect(x0 + 1, y0 + 10, 10, 1, ROJO_OSCURO); rect(x0 + 8, y0 + 11, 2, 3, ROJO); put(x0 + 9, y0 + 13, ROJO_OSCURO)
             }
             else -> {}
         }

@@ -37,12 +37,31 @@ object AvisoRecarga {
 
     fun activar(c: Context, si: Boolean) {
         prefs(c).edit().putBoolean("recarga", si).apply()
+        if (si) Logros.conseguir(c, Logro.PUNTUAL)
         reprogramar(c)
     }
 
-    /** Las 9:00 del día [desde], en la hora del teléfono. */
-    fun momento(desde: LocalDate, zona: ZoneId = ZoneId.systemDefault()): Long =
-        desde.atTime(9, 0).atZone(zona).toInstant().toEpochMilli()
+    val HORAS = listOf(7, 9, 12, 18, 21)
+    val DIAS_ANTES = listOf(0, 1, 2)
+    fun hora(c: Context) = prefs(c).getInt("recarga_hora", 9).takeIf { it in HORAS } ?: 9
+    fun diasAntes(c: Context) = prefs(c).getInt("recarga_dias_antes", 0).takeIf { it in DIAS_ANTES } ?: 0
+
+    fun elegir(c: Context, hora: Int, diasAntes: Int) {
+        prefs(c).edit().putInt("recarga_hora", hora.takeIf { it in HORAS } ?: 9)
+            .putInt("recarga_dias_antes", diasAntes.takeIf { it in DIAS_ANTES } ?: 0).apply()
+        reprogramar(c)
+    }
+
+    /** A la [hora] del día [desde] menos [diasAntes], en la hora del teléfono. */
+    fun momento(desde: LocalDate, zona: ZoneId = ZoneId.systemDefault(), hora: Int = 9, diasAntes: Int = 0): Long =
+        desde.minusDays(diasAntes.toLong()).atTime(hora, 0).atZone(zona).toInstant().toEpochMilli()
+
+    fun textoAviso(desde: LocalDate, hoy: LocalDate): Pair<String, String> {
+        val dias = java.time.temporal.ChronoUnit.DAYS.between(hoy, desde)
+        if (dias <= 0) return "Ya puedes recargar" to "Desde hoy ETECSA te deja recargar de nuevo."
+        val fecha = desde.format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale.forLanguageTag("es")))
+        return "Pronto podrás recargar" to (if (dias == 1L) "Mañana, $fecha, ETECSA te deja recargar de nuevo." else "El $fecha (en $dias días) ETECSA te deja recargar de nuevo.")
+    }
 
     /** Vuelve a calcular la alarma (tras una consulta, una recarga apuntada, un cambio de SIM o al encender). */
     fun reprogramar(c: Context) {
@@ -57,7 +76,10 @@ object AvisoRecarga {
         val am = c.getSystemService(AlarmManager::class.java) ?: return
         val pi = intencion(c)
         val estado = if (activo(c)) estadoActual(c) else null
-        if (estado is EstadoRecarga.Bloqueada) am.set(AlarmManager.RTC_WAKEUP, momento(estado.desde), pi) else am.cancel(pi)
+        if (estado is EstadoRecarga.Bloqueada) {
+            am.set(AlarmManager.RTC_WAKEUP, momento(estado.desde, hora = hora(c), diasAntes = diasAntes(c)), pi)
+            prefs(c).edit().putLong("recarga_desde", estado.desde.toEpochDay()).apply()
+        } else am.cancel(pi)
     }
 
     /** Lo que se sabe ahora de la próxima recarga para la SIM elegida. */
@@ -82,10 +104,12 @@ object AvisoRecarga {
         val abrir = c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
             PendingIntent.getActivity(c, 1, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         }
+        val desde = prefs(c).getLong("recarga_desde", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }?.let(LocalDate::ofEpochDay)
+        val texto = textoAviso(desde ?: LocalDate.now(), LocalDate.now())
         val n = NotificationCompat.Builder(c, CANAL)
             .setSmallIcon(R.drawable.ic_notificacion)
-            .setContentTitle("Ya puedes recargar")
-            .setContentText("Desde hoy ETECSA te deja recargar de nuevo.")
+            .setContentTitle(texto.first)
+            .setContentText(texto.second)
             .setAutoCancel(true).setContentIntent(abrir)
             .build()
         try { nm.notify(ID, n) } catch (_: SecurityException) { }

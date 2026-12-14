@@ -65,78 +65,113 @@ object NumeroPropio {
 
 fun mensajePedirSaldo(numero: String) = "¡Hola! ¿Me pasas un poquito de saldo? Mi número es $numero. ¡Gracias! 💙"
 
-/** Tarjeta 720×720 con ARVIKO pidiendo saldo: se dibuja aquí, sin red ni plantillas. */
-fun tarjetaPedirSaldo(numero: String, traje: Traje): Bitmap {
-    val lado = 720
-    val bmp = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
-    val lienzo = android.graphics.Canvas(bmp)
-    lienzo.drawPaint(Paint().apply {
-        shader = LinearGradient(0f, 0f, lado.toFloat(), lado.toFloat(), intArrayOf(0xFF0A6CFF.toInt(), 0xFF0743B8.toInt(), 0xFF020F4F.toInt()),
-            null, Shader.TileMode.CLAMP)
-    })
-    val cara = Bitmap.createScaledBitmap(fotograma(EstadoMascota.GUINO, 2, traje).asAndroidBitmap(), 320, 320, false)
-    lienzo.drawBitmap(cara, (lado - 320) / 2f, 70f, null)
-    val texto = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER }
-    texto.typeface = Typeface.DEFAULT_BOLD; texto.textSize = 56f
-    lienzo.drawText("¿Me pasas saldo?", lado / 2f, 470f, texto)
-    texto.textSize = 72f
-    lienzo.drawText(numero.chunked(4).joinToString(" "), lado / 2f, 570f, texto)
-    texto.typeface = Typeface.DEFAULT; texto.textSize = 30f; texto.color = 0xFFD3DEFF.toInt()
-    lienzo.drawText("ARVIKO Connect", lado / 2f, 670f, texto)
-    return bmp
-}
-
-fun imagenComprobante(comp: Comprobante, traje: Traje, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): Bitmap {
-    val ancho = 720; val alto = 900
+private fun fondoArviko(ancho: Int, alto: Int): Pair<Bitmap, android.graphics.Canvas> {
     val bmp = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
     val lienzo = android.graphics.Canvas(bmp)
     lienzo.drawPaint(Paint().apply {
         shader = LinearGradient(0f, 0f, ancho.toFloat(), alto.toFloat(), intArrayOf(0xFF0A6CFF.toInt(), 0xFF0743B8.toInt(), 0xFF020F4F.toInt()),
             null, Shader.TileMode.CLAMP)
     })
-    val cara = Bitmap.createScaledBitmap(fotograma(EstadoMascota.CELEBRA, 0, traje).asAndroidBitmap(), 240, 240, false)
-    lienzo.drawBitmap(cara, (ancho - 240) / 2f, 60f, null)
-    val texto = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER }
-    texto.typeface = Typeface.DEFAULT_BOLD; texto.textSize = 48f
-    lienzo.drawText("Transferencia enviada", ancho / 2f, 380f, texto)
-    texto.textSize = 110f
-    lienzo.drawText("${cantidadTexto(comp.montoCentimos / 100.0)} CUP", ancho / 2f, 520f, texto)
-    texto.typeface = Typeface.DEFAULT; texto.textSize = 44f
-    lienzo.drawText("a ${comp.destinoOculto}", ancho / 2f, 600f, texto)
-    texto.textSize = 34f; texto.color = 0xFFD3DEFF.toInt()
-    val f = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", java.util.Locale.forLanguageTag("es"))
-    lienzo.drawText(f.format(java.time.Instant.ofEpochMilli(comp.cuandoMs).atZone(zona)), ancho / 2f, 670f, texto)
-    texto.textSize = 26f
-    lienzo.drawText("Según la respuesta de ETECSA. No es un documento oficial.", ancho / 2f, 790f, texto)
-    texto.typeface = Typeface.DEFAULT_BOLD; texto.textSize = 30f; texto.color = android.graphics.Color.WHITE
-    lienzo.drawText("ARVIKO Connect", ancho / 2f, 850f, texto)
+    return bmp to lienzo
+}
+
+private fun Paint.ajustar(texto: String, maximo: Float, ancho: Float) {
+    textSize = maximo
+    while (measureText(texto) > ancho && textSize > 20f) textSize -= 2f
+}
+
+/** ARVIKO grande arriba y «ARVIKO Connect» justo debajo (Roz, 11 dic 2026). Devuelve dónde sigue el texto. */
+private fun cabecera(lienzo: android.graphics.Canvas, ancho: Int, lado: Int, expresion: Expresion, traje: Traje): Float {
+    val cara = Bitmap.createScaledBitmap(fotograma(expresion.estado, expresion.fotograma, traje).asAndroidBitmap(), lado, lado, false)
+    lienzo.drawBitmap(cara, (ancho - lado) / 2f, 60f, null)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD; textSize = 40f; color = 0xFFD3DEFF.toInt(); letterSpacing = 0.04f
+    }
+    val y = 60f + lado + 52f
+    lienzo.drawText("ARVIKO Connect", ancho / 2f, y, p)
+    return y
+}
+
+/** Tarjeta para compartir: título, una cifra grande opcional y unas líneas pequeñas. Sin datos privados. */
+fun tarjetaArviko(expresion: Expresion, traje: Traje, titulo: String, grande: String? = null, lineas: List<String> = emptyList()): Bitmap {
+    val ancho = 720
+    val alto = (720 + (lineas.size - 1).coerceAtLeast(0) * 50).coerceAtMost(1100)
+    val (bmp, lienzo) = fondoArviko(ancho, alto)
+    var y = cabecera(lienzo, ancho, 320, expresion, traje)
+    val texto = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    texto.ajustar(titulo, 56f, ancho - 80f)
+    y += 88f; lienzo.drawText(titulo, ancho / 2f, y, texto)
+    grande?.let { texto.ajustar(it, 72f, ancho - 80f); y += 100f; lienzo.drawText(it, ancho / 2f, y, texto) }
+    texto.typeface = Typeface.DEFAULT; texto.color = 0xFFD3DEFF.toInt()
+    lineas.forEach { texto.ajustar(it, 34f, ancho - 80f); y += 50f; lienzo.drawText(it, ancho / 2f, y, texto) }
     return bmp
 }
 
-internal fun compartirComprobante(c: Context, comp: Comprobante, traje: Traje): Intent {
-    val carpeta = File(c.cacheDir, "compartir").apply { mkdirs() }
-    val archivo = File(carpeta, "comprobante.png")
-    archivo.outputStream().use { imagenComprobante(comp, traje).compress(Bitmap.CompressFormat.PNG, 100, it) }
-    val uri = androidx.core.content.FileProvider.getUriForFile(c, "${c.packageName}.archivos", archivo)
-    val envio = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_TEXT, "Te transferí ${cantidadTexto(comp.montoCentimos / 100.0)} CUP.")
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    envio.clipData = android.content.ClipData.newRawUri(null, uri)
-    return Intent.createChooser(envio, "Compartir comprobante con…")
+fun tarjetaPedirSaldo(numero: String, traje: Traje, expresion: Expresion = Expresion(EstadoMascota.GUINO, 2)): Bitmap =
+    tarjetaArviko(expresion, traje, "¿Me pasas saldo?", numero.chunked(4).joinToString(" "))
+
+enum class Tarjeta(val titulo: String, val texto: String) {
+    GRACIAS("¡Gracias por el saldo!", "¡Gracias por el saldo! Me salvaste el día."),
+    REGALO("¡Un regalito para ti!", "¡Te mandé saldo de regalo!"),
+    CUMPLE("¡Feliz cumpleaños!", "¡Feliz cumpleaños! Te mandé saldo de regalo."),
 }
 
-private fun prepararEnvio(c: Context, numero: String, conImagen: Boolean, traje: Traje): Intent {
-    val envio = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, mensajePedirSaldo(numero))
-    if (conImagen) {
-        val carpeta = File(c.cacheDir, "compartir").apply { mkdirs() }
-        val archivo = File(carpeta, "pedir-saldo.png")
-        archivo.outputStream().use { tarjetaPedirSaldo(numero, traje).compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val uri = androidx.core.content.FileProvider.getUriForFile(c, "${c.packageName}.archivos", archivo)
-        envio.setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        envio.clipData = android.content.ClipData.newRawUri(null, uri)
-    } else envio.setType("text/plain")
-    return Intent.createChooser(envio, "Pedir saldo con…")
+fun imagenTarjeta(t: Tarjeta, traje: Traje, expresion: Expresion, montoCentimos: Long? = null): Bitmap = when (t) {
+    Tarjeta.GRACIAS -> tarjetaArviko(expresion, traje, t.titulo, lineas = listOf("Me salvaste el día"))
+    Tarjeta.REGALO -> tarjetaArviko(expresion, traje, t.titulo, montoCentimos?.let { "${cantidadTexto(it / 100.0)} CUP" }, listOf("Te mandé saldo"))
+    // Cumpleaños: siempre con gorro de fiesta, sea cual sea el traje elegido.
+    Tarjeta.CUMPLE -> tarjetaArviko(expresion, Traje.GORRO_FIESTA, t.titulo, montoCentimos?.let { "${cantidadTexto(it / 100.0)} CUP" },
+        listOf("de saldo de regalo para ti"))
 }
+
+fun imagenComprobante(comp: Comprobante, traje: Traje, zona: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+                      expresion: Expresion = Expresion(EstadoMascota.CELEBRA, 0)): Bitmap {
+    val ancho = 720; val alto = 900
+    val (bmp, lienzo) = fondoArviko(ancho, alto)
+    var y = cabecera(lienzo, ancho, 240, expresion, traje)
+    val texto = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER }
+    texto.typeface = Typeface.DEFAULT_BOLD; texto.textSize = 48f
+    y += 84f; lienzo.drawText("Transferencia enviada", ancho / 2f, y, texto)
+    texto.ajustar("${cantidadTexto(comp.montoCentimos / 100.0)} CUP", 110f, ancho - 80f)
+    y += 130f; lienzo.drawText("${cantidadTexto(comp.montoCentimos / 100.0)} CUP", ancho / 2f, y, texto)
+    texto.typeface = Typeface.DEFAULT; texto.textSize = 44f
+    y += 70f; lienzo.drawText("a ${comp.destinoOculto}", ancho / 2f, y, texto)
+    texto.textSize = 34f; texto.color = 0xFFD3DEFF.toInt()
+    val f = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", java.util.Locale.forLanguageTag("es"))
+    y += 60f; lienzo.drawText(f.format(java.time.Instant.ofEpochMilli(comp.cuandoMs).atZone(zona)), ancho / 2f, y, texto)
+    texto.textSize = 26f
+    lienzo.drawText("Según la respuesta de ETECSA. No es un documento oficial.", ancho / 2f, alto - 50f, texto)
+    return bmp
+}
+
+/** Guarda la imagen en la caché (se borra al abrir la app pasada una hora) y prepara el selector de Android. */
+internal fun compartirImagen(c: Context, nombre: String, imagen: Bitmap, texto: String, titulo: String): Intent {
+    val carpeta = File(c.cacheDir, "compartir").apply { mkdirs() }
+    val archivo = File(carpeta, "$nombre.png")
+    archivo.outputStream().use { imagen.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    val uri = androidx.core.content.FileProvider.getUriForFile(c, "${c.packageName}.archivos", archivo)
+    val envio = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, texto)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    envio.clipData = android.content.ClipData.newRawUri(null, uri)
+    return Intent.createChooser(envio, titulo)
+}
+
+fun limpiarCompartidos(c: Context, ahora: Long = System.currentTimeMillis()) {
+    File(c.cacheDir, "compartir").listFiles()?.filter { ahora - it.lastModified() > 3_600_000L }?.forEach { it.delete() }
+}
+
+internal fun compartirComprobante(c: Context, comp: Comprobante, traje: Traje): Intent =
+    compartirImagen(c, "comprobante", imagenComprobante(comp, traje, expresion = Expresiones.siguiente(c, "enviar", Expresiones.ALEGRIA)),
+        "Te transferí ${cantidadTexto(comp.montoCentimos / 100.0)} CUP.", "Compartir comprobante con…")
+
+internal fun compartirTarjeta(c: Context, t: Tarjeta, traje: Traje, montoCentimos: Long? = null): Intent =
+    compartirImagen(c, t.name.lowercase(), imagenTarjeta(t, traje, Expresiones.siguiente(c, "enviar", Expresiones.ALEGRIA), montoCentimos),
+        t.texto, "Compartir con…")
+
+private fun prepararEnvio(c: Context, numero: String, conImagen: Boolean, traje: Traje): Intent =
+    if (conImagen) compartirImagen(c, "pedir-saldo", tarjetaPedirSaldo(numero, traje, Expresiones.siguiente(c, "pedir", Expresiones.PEDIR)),
+        mensajePedirSaldo(numero), "Pedir saldo con…")
+    else Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, mensajePedirSaldo(numero)), "Pedir saldo con…")
 
 @Composable
 fun HojaPedirSaldo() {
@@ -177,8 +212,16 @@ fun HojaPedirSaldo() {
                     runCatching { prepararEnvio(c, n, conImagen, traje) }.getOrElse { prepararEnvio(c, n, false, traje) }
                 }
                 org.arviko.connect.telefonia.abrirSeguro(c, envio, "No hay apps para compartir.")
+                if (conImagen) org.arviko.connect.datos.Logros.conseguir(c, org.arviko.connect.datos.Logro.MENSAJERO)
             }
         }, enabled = numero != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Compartir") }
+        androidx.compose.material3.OutlinedButton(onClick = {
+            alcance.launch {
+                val envio = withContext(Dispatchers.IO) { runCatching { compartirTarjeta(c, Tarjeta.GRACIAS, traje) }.getOrNull() }
+                if (envio == null) android.widget.Toast.makeText(c, "No se pudo preparar la imagen. Libera espacio y prueba otra vez.", android.widget.Toast.LENGTH_LONG).show()
+                else { org.arviko.connect.telefonia.abrirSeguro(c, envio, "No hay apps para compartir."); org.arviko.connect.datos.Logros.conseguir(c, org.arviko.connect.datos.Logro.MENSAJERO) }
+            }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dar-gracias")) { Text("¿Ya te pasaron saldo? Da las gracias") }
         if (guardado != null) TextButton(onClick = { NumeroPropio.olvidar(c); guardado = null; escrito = "" },
             modifier = Modifier.heightIn(min = 48.dp)) { Text("Olvidar mi número") }
     }

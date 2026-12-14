@@ -87,7 +87,7 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
                     }, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF5EF0E6), modifier = Modifier.padding(top = 4.dp))
                 }
             }
-            BotonPrincipal(onClick = { buscando = true; alcance.launch { resultado = buscar(); buscando = false } }, enabled = !buscando,
+            BotonPrincipal(onClick = { buscando = true; alcance.launch { resultado = buscar().also { r -> if (r is EstadoActualizacion.Nueva) VersionNueva.guardar(c, r.v) }; buscando = false } }, enabled = !buscando,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).graphicsLayer { scaleX = respira; scaleY = respira }) {
                 if (buscando) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

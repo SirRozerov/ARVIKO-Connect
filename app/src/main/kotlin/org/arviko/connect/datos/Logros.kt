@@ -11,6 +11,10 @@ enum class Logro(val titulo: String, val detalle: String) {
     PRIMERA_TRANSFERENCIA("Buen amigo", "Enviaste saldo a otro número"),
     PRIMERA_NAUTA("A navegar", "Entraste en Nauta desde ARVIKO"),
     UNA_SEMANA("Una semana juntos", "Llevas 7 días usando Connect"),
+    CURIOSO("Curioso", "Hiciste 10 consultas con ARVIKO"),
+    PRECAVIDO("Precavido", "Guardaste una copia de seguridad"),
+    MENSAJERO("Buen mensajero", "Compartiste una tarjeta de ARVIKO"),
+    PUNTUAL("Puntual", "Activaste el recordatorio de recarga"),
 }
 
 object Logros {
@@ -30,6 +34,14 @@ object Logros {
         prefs(c).edit().putLong(l.name, ahora).apply()
         if (avisar) runCatching { Toast.makeText(c.applicationContext, "🏅 Logro: ${l.titulo}", Toast.LENGTH_SHORT).show() }
         return true
+    }
+
+    const val CONSULTAS_CURIOSO = 10
+
+    fun contarConsulta(c: Context) {
+        val n = prefs(c).getInt("consultas", 0) + 1
+        prefs(c).edit().putInt("consultas", n).apply()
+        if (n >= CONSULTAS_CURIOSO) conseguir(c, Logro.CURIOSO)
     }
 
     /** Al abrir la app: apunta el primer día y, pasada una semana, da el logro. */

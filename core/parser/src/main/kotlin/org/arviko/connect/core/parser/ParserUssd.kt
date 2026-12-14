@@ -30,7 +30,7 @@ object ParserUssd {
     private val SMS = Regex("""(\d+)\s*SMS\b""", RegexOption.IGNORE_CASE)
     /** Separa «… MB no activos. Datos: 1.91 GB …» sin partir decimales con punto («1.91»). */
     private val TRAMO = Regex("""(?<!\d)\.(?!\d)|;|\n""")
-    private val SECUNDARIO = Regex("""todus|nacional|bono|no\s+activ""", RegexOption.IGNORE_CASE)
+    private val SECUNDARIO = Regex("""todus|nacional|bono|diaria|no\s+activ""", RegexOption.IGNORE_CASE)
     private val DIAS = Regex("""v[aá]lid[oa]s?\s+(?:por\s+)?(\d{1,3})\s+d[ií]as?""", RegexOption.IGNORE_CASE)
     private val SMS_DETRAS = Regex("""\bSMS\s*:\s*(\d+)\b(?!\s*SMS)""", RegexOption.IGNORE_CASE)
     private val FECHA = Regex("""\b(\d{1,2})[-/](\d{1,2})[-/](\d{2}|\d{4})\b""")

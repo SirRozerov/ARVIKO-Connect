@@ -9,9 +9,11 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -52,6 +54,7 @@ class InicioTest {
     private val respuestas = mapOf(
         "*222#" to "Saldo: 250.00 CUP. Linea activa hasta 15-01-27.",
         "*222*266#" to "Bono: 120.00 CUP vence 20-12-26.",
+        "*222*328#" to "Tarifa: No activa. Diaria: 194 MB validos 24 horas. toDus: 1024.00 MB no activos. Datos: 829.39 MB validos 21 dias.",
         "*234*1*51234523*1234*100#" to "Usted ha transferido 100 CUP al numero 51234523. Saldo principal 150.0 CUP, linea activa hasta 2027-10-23",
         "*222*732#" to "Ud ha alcanzado el monto de recarga permitido de 360 CUP. Puede recargar posterior al dia 27-12-26",
     )
@@ -71,7 +74,11 @@ class InicioTest {
         avanzar()
     }
 
-    @After fun limpiar() { RepositorioConsultas.ponerParaPruebas(null); RepositorioDestinatarios.ponerParaPruebas(null) }
+    // La transferencia deja abierta la ventana de ETECSA en memoria del proceso: sin esto, la siguiente prueba esperaría 60 s.
+    @After fun limpiar() {
+        RepositorioConsultas.ponerParaPruebas(null); RepositorioDestinatarios.ponerParaPruebas(null)
+        org.arviko.connect.telefonia.compraAbiertaHasta = 0L
+    }
 
     private fun avanzar(ms: Long = 100) { regla.mainClock.advanceTimeBy(ms); Thread.sleep(15) }
 
@@ -112,6 +119,23 @@ class InicioTest {
         regla.onNodeWithText("Ver respuesta de ETECSA").performClick()
         esperarTexto("Linea activa hasta")
     }
+
+    /** Fallo de Roz (11 dic 2026): la Bolsa Diaria no salía porque ningún botón pedía *222*328#. */
+    @Test fun saldoTraeTambienLaBolsaDiaria() {
+        preparar()
+        regla.onNodeWithTag("saldo").performClick()
+        esperarTexto("Tu saldo es de 250,00 CUP")
+        // *222*328# va detrás en la cola, callada: no cambia el aviso de saldo y el dato queda guardado.
+        val consultas = base.consultas()
+        var datos: org.arviko.connect.datos.ConsultaGuardada? = null
+        val fin = System.currentTimeMillis() + 20_000
+        while (datos == null && System.currentTimeMillis() < fin) {
+            avanzar(); datos = kotlinx.coroutines.runBlocking { consultas.ultima(-1, "DATOS") }
+        }
+        val bolsa = bolsaVigente(datos, System.currentTimeMillis())
+        org.junit.Assert.assertEquals(org.arviko.connect.core.parser.BolsaDiaria(194L * 1024 * 1024, true, 24), bolsa)
+    }
+
 
     @Test fun sinSenalDiceQuePasaYOfreceSalida() {
         fallo = RespuestaUssd.Fallida("No hay señal o la red no deja consultar ahora.", org.arviko.connect.telefonia.Salida.MARCADOR)

@@ -129,15 +129,26 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     val codigos = remember { catalogo.codigos.associateBy { it.id } }
     val ultimas = t?.ultimas()?.value.orEmpty().associateBy { it.tipo }
     val recargas = t?.recargas()?.value.orEmpty()
+    val contextoAviso = androidx.compose.ui.platform.LocalContext.current
+    val sinLinea = {
+        android.widget.Toast.makeText(contextoAviso, "Este teléfono no tiene línea móvil lista: ARVIKO no puede preguntar a ETECSA.",
+            android.widget.Toast.LENGTH_LONG).show()
+    }
     val consultar: (TipoConsulta) -> Unit = { tipo ->
-        codigos[idDe(tipo)]?.let { t?.consultar(tipo, it.codigo) }
+        if (t == null) sinLinea() else codigos[idDe(tipo)]?.let { t.consultar(tipo, it.codigo) }
+    }
+    // *222# no dice nada de la Bolsa Diaria: solo *222*328# la trae (Roz, 11 dic 2026). Va detrás, en la misma cola,
+    // y solo si *222# salió bien.
+    val verSaldo: () -> Unit = {
+        val lista = listOf(TipoConsulta.SALDO, TipoConsulta.DATOS).mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } }
+        if (t == null) sinLinea() else t.consultarSeguidas(lista, calladas = setOf(TipoConsulta.DATOS))
     }
     val actualizarTodo: () -> Unit = {
         // En cola: el motor deja al menos 5 s entre cada código para que ETECSA no conteste «Error Temporal».
-        // *222# ya trae datos, minutos y SMS: menos códigos, menos espera. Tocar una ficha pide su detalle.
-        val lista = listOf(TipoConsulta.SALDO, TipoConsulta.BONO, TipoConsulta.PROXIMA_RECARGA)
+        // *222# ya trae datos, minutos y SMS; *222*328# añade la Bolsa Diaria. Tocar una ficha pide su detalle.
+        val lista = listOf(TipoConsulta.SALDO, TipoConsulta.DATOS, TipoConsulta.BONO, TipoConsulta.PROXIMA_RECARGA)
             .mapNotNull { tipo -> codigos[idDe(tipo)]?.let { tipo to it.codigo } }
-        t?.consultarSeguidas(lista); Unit
+        if (t == null) sinLinea() else t.consultarSeguidas(lista, calladas = setOf(TipoConsulta.DATOS)); Unit
     }
     var comprando by remember { mutableStateOf<String?>(null) }
     val tocarFavorito: (String) -> Unit = { id ->
@@ -146,7 +157,6 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     }
     val contextoInicio = androidx.compose.ui.platform.LocalContext.current
     androidx.lifecycle.compose.LifecycleResumeEffect(t) { t?.alVolver(); t?.revisarEspera(); onPauseOrDispose { } }
-    val espera = t?.let { segundosDeEspera(it) } ?: 0L
     // Un atajo del icono: se atiende una vez.
     LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
 
@@ -154,20 +164,20 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     var editarFavoritos by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         // Encabezado premium: saludo pequeño y «Tu línea hoy» grande; la SIM en pastilla.
-        Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             Text(saludo(java.time.LocalTime.now().hour), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Tu línea hoy", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+            Text("Tu línea hoy", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         }
         if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
-        if (t?.saldoPorVer == true) SaldoPorVer(t.enCurso == null, espera, { consultar(TipoConsulta.SALDO) }, { t.olvidarSaldoPorVer() })
-        else if (espera > 0) AvisoEspera(espera)
+        if (t != null) AvisosDeEspera(t, verSaldo)
+        org.arviko.connect.acerca.TarjetaVersionNueva()
         @Suppress("UNUSED_VARIABLE") val vpi = org.arviko.connect.datos.Preferencias.version
         val sencillo = org.arviko.connect.datos.Preferencias.modoSencillo(contextoInicio)
         val ocultoInicio = org.arviko.connect.datos.Preferencias.ocultarMontos(contextoInicio)
         val compras = t?.compras()?.value.orEmpty()
         PanelLinea(ultimas, recargas, compras, t?.enCurso, t?.mascota, t?.fiesta ?: 0, actualizarTodo,
-            { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0))
+            { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0), verSaldo)
         if (sencillo) {
             BotonesSencillos({ consultar(TipoConsulta.SALDO) }, { hoja = "recargar" }, { hoja = "llamadas" }, {
                 org.arviko.connect.telefonia.abrirSeguro(contextoInicio, android.content.Intent(android.content.Intent.ACTION_DIAL), "No hay marcador en este teléfono.")
@@ -187,7 +197,8 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         val planesAlcance = remember { catalogo.planes }
         saldoCupDe(ultimas[TipoConsulta.SALDO.name]?.respuesta)?.let { centimos ->
             @Suppress("UNUSED_VARIABLE") val vp = org.arviko.connect.datos.Preferencias.version
-            LineaAlcance(remember(centimos) { queMeAlcanza(centimos, planesAlcance) }, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1),
+            val conBolsa = bolsaVigente(ultimas[TipoConsulta.DATOS.name], System.currentTimeMillis()) != null
+            LineaAlcance(remember(centimos, conBolsa) { queMeAlcanza(centimos, planesSinBolsa(planesAlcance, conBolsa)) }, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1),
                 oculto = org.arviko.connect.datos.Preferencias.ocultarMontos(contextoInicio))
         }
         AccesosRapidos(abrir = { hoja = it }, irA = irA, editar = { editarFavoritos = true }, modifier = Modifier.aparecer(1))
@@ -216,6 +227,14 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         }
     }
     comprando?.let { DialogoComprarPlan(it) { comprando = null } }
+}
+
+// Aparte de PantallaInicio: la cuenta atrás cambia cada segundo y así solo se redibuja este aviso.
+@Composable
+private fun AvisosDeEspera(t: Telefonia, verSaldo: () -> Unit) {
+    val espera = segundosDeEspera(t)
+    if (t.saldoPorVer) SaldoPorVer(t.enCurso == null, espera, verSaldo, { t.olvidarSaldoPorVer() })
+    else if (espera > 0) AvisoEspera(espera)
 }
 
 @Composable
@@ -316,6 +335,17 @@ private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irACom
         dismissButton = { TextButton(onClick = { alEditar(false); irAComprar() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ir a Comprar") } })
 }
 
+/** La bolsa del último *222*328#, mientras pueda seguir valiendo: en uso, sus horas; sin empezar, 3 días. */
+internal fun bolsaVigente(datos: ConsultaGuardada?, ahora: Long): org.arviko.connect.core.parser.BolsaDiaria? {
+    val b = org.arviko.connect.core.parser.bolsaDiaria(datos?.respuesta) ?: return null
+    val horas = if (b.activa) (b.horas ?: 24) else 72
+    return b.takeIf { ahora - datos!!.fechaMs < horas * 3_600_000L }
+}
+
+/** Con una Bolsa Diaria ya comprada no tiene sentido proponer otra. */
+internal fun planesSinBolsa(planes: List<org.arviko.connect.core.catalog.Plan>, conBolsa: Boolean): List<org.arviko.connect.core.catalog.Plan> =
+    if (conBolsa) planes.filterNot { it.id.startsWith("datos-diaria") } else planes
+
 internal fun idDe(tipo: TipoConsulta) = when (tipo) {
     TipoConsulta.SALDO -> "saldo"
     TipoConsulta.BONO -> "bono"
@@ -390,7 +420,8 @@ private fun PasosConsulta(paso: Int) {
     }
 }
 
-internal fun esEtecsaOcupada(r: ResultadoConsulta) = !r.correcto && r.respuesta == org.arviko.connect.telefonia.ETECSA_OCUPADA
+internal fun esEtecsaOcupada(r: ResultadoConsulta) = !r.correcto &&
+    (r.respuesta == org.arviko.connect.telefonia.ETECSA_OCUPADA || r.respuesta == org.arviko.connect.telefonia.ETECSA_SIN_RESPUESTA)
 internal const val ESPERA_OCUPADA_S = 60L
 
 @Composable
@@ -447,6 +478,7 @@ private fun PanelLinea(
     consultarFecha: () -> Unit,
     consultar: (TipoConsulta) -> Unit,
     modifier: Modifier = Modifier,
+    verSaldo: () -> Unit = { consultar(TipoConsulta.SALDO) },
 ) {
     val c = MaterialTheme.colorScheme
     val hoy = LocalDate.now()
@@ -491,7 +523,7 @@ private fun PanelLinea(
             }
             LocalTelefonia.current?.paso?.takeIf { it > 0 }?.let { PasosConsulta(it) }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp)) {
-                Column(Modifier.weight(1f).offset(x = (-6).dp).testTag("saldo").tocable(enCurso == null) { consultar(TipoConsulta.SALDO) }) {
+                Column(Modifier.weight(1f).offset(x = (-6).dp).testTag("saldo").tocable(enCurso == null, alTocar = verSaldo)) {
                     when {
                         vSaldo is Cantidad.Dinero -> Row(verticalAlignment = Alignment.Bottom) {
                             if (oculto) Text(org.arviko.connect.datos.MONTO_OCULTO, style = MaterialTheme.typography.displayMedium.copy(
@@ -524,6 +556,7 @@ private fun PanelLinea(
             }
             // Datos, Minutos y SMS: tres cifras compactas con una barra fina.
             androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 14.dp, end = 12.dp), color = Color.White.copy(alpha = 0.14f))
+            val bolsa = remember(ultimas[TipoConsulta.DATOS.name]) { bolsaVigente(ultimas[TipoConsulta.DATOS.name], ahora) }
             Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 listOf(Triple("Datos", TipoConsulta.DATOS, CIAN_HALO), Triple("Minutos", TipoConsulta.VOZ, TURQUESA_ARO),
                     Triple("SMS", TipoConsulta.SMS, Marca.Oro)).forEach { (titulo, tipo, tono) ->
@@ -548,9 +581,11 @@ private fun PanelLinea(
                     }
                 }
             }
+            // En 360 dp no caben cuatro cifras en fila: la bolsa va en su propia línea, debajo de Datos.
+            bolsa?.let { BloqueBolsaDiaria(it, Modifier.padding(top = 10.dp, end = 12.dp)) }
             // Los tres de siempre, a la vista sin bajar (Roz, 9 dic 2026): Saldo, Bono y Recarga.
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotonLinea("Saldo", Iconos.Saldo, enCurso == null, Modifier.weight(1f)) { consultar(TipoConsulta.SALDO) }
+                BotonLinea("Saldo", Iconos.Saldo, enCurso == null, Modifier.weight(1f), verSaldo)
                 BotonLinea("Bono", Iconos.Bono, enCurso == null, Modifier.weight(1f)) { consultar(TipoConsulta.BONO) }
                 BotonLinea("Recarga", Iconos.Recargar, enCurso == null, Modifier.weight(1f), consultarFecha)
             }
@@ -558,6 +593,19 @@ private fun PanelLinea(
             FranjaRecarga(recarga, enCurso == null, consultarFecha, Modifier.padding(top = 10.dp, end = 12.dp))
         }
         ConfetiPixel(fiesta, Modifier.matchParentSize())
+    }
+}
+
+@Composable
+private fun BloqueBolsaDiaria(b: org.arviko.connect.core.parser.BolsaDiaria, modifier: Modifier) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f))
+        .padding(horizontal = 12.dp, vertical = 8.dp).testTag("bolsa-diaria").semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("Bolsa Diaria", style = MaterialTheme.typography.labelLarge, color = BLANCO_70, modifier = Modifier.weight(1f))
+        Text(Cantidad.Datos(b.bytes).texto(), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = CIFRAS), color = Color.White,
+            fontWeight = FontWeight.Bold, maxLines = 1)
+        val detalle = if (!b.activa) "sin empezar" else b.horas?.let { "$it h" }
+        detalle?.let { Text(" · $it", style = MaterialTheme.typography.labelMedium, color = BLANCO_70, maxLines = 1) }
     }
 }
 
@@ -1064,11 +1112,21 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
     }
 
     telefonia?.resultadoTransferencia?.let { r ->
+        var formato by remember(r) { mutableStateOf<Tarjeta?>(null) }
         androidx.compose.material3.AlertDialog(onDismissRequest = { telefonia.cerrarTransferencia() },
             title = { Text(r.titulo) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 r.detalle?.let { Text(it) }
                 if (!r.exito && r.respuesta.isNotBlank()) Text("«${r.respuesta}»", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                if (r.comprobante != null) {
+                    Text("¿Cómo quieres compartirlo?", style = MaterialTheme.typography.labelLarge)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(null to "Comprobante", Tarjeta.REGALO to "Regalo", Tarjeta.CUMPLE to "Cumpleaños").forEach { (t, nombre) ->
+                            androidx.compose.material3.FilterChip(selected = formato == t, onClick = { formato = t }, label = { Text(nombre) },
+                                modifier = Modifier.testTag("formato-$nombre"))
+                        }
+                    }
+                }
             } },
             confirmButton = { TextButton(onClick = { telefonia.cerrarTransferencia() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Entendido") } },
             dismissButton = { val comp = r.comprobante
@@ -1076,12 +1134,20 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                 val traje = org.arviko.connect.core.designsystem.LocalTraje.current
                 TextButton(onClick = {
                     alcance.launch {
+                        val elegido = formato
                         val envio = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching { compartirComprobante(contexto, comp, traje) }.getOrNull()
+                            runCatching {
+                                if (elegido == null) compartirComprobante(contexto, comp, traje) else compartirTarjeta(contexto, elegido, traje, comp.montoCentimos)
+                            }.getOrNull()
                         }
-                        envio?.let { org.arviko.connect.telefonia.abrirSeguro(contexto, it, "No hay ninguna app para compartir.") }
+                        if (envio == null) android.widget.Toast.makeText(contexto, "No se pudo preparar la imagen. Libera espacio y prueba otra vez.",
+                            android.widget.Toast.LENGTH_LONG).show()
+                        else {
+                            org.arviko.connect.telefonia.abrirSeguro(contexto, envio, "No hay ninguna app para compartir.")
+                            org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.MENSAJERO)
+                        }
                     }
-                }, modifier = Modifier.heightIn(min = 48.dp).testTag("compartir-comprobante")) { Text("Compartir comprobante") }
+                }, modifier = Modifier.heightIn(min = 48.dp).testTag("compartir-comprobante")) { Text("Compartir") }
             } else if (telefonia.hayPlanB) TextButton(onClick = { telefonia.transferenciaAlMarcador() },
                 modifier = Modifier.heightIn(min = 48.dp)) { Text("No salió: usar el marcador") } })
     }

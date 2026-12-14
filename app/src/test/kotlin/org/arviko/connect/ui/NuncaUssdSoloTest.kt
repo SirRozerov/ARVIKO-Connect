@@ -62,7 +62,9 @@ class NuncaUssdSoloTest {
         regla.onNodeWithText("Toca para ver tu saldo nuevo").assertExists()
         regla.onNodeWithText("Ver saldo").performScrollTo().performClick()
         repeat(100) { if (regla.onAllNodesWithText("Toca para ver tu saldo nuevo").fetchSemanticsNodes().isNotEmpty()) avanzar() }
-        assertEquals(1, enviados.size)
+        repeat(100) { if (enviados.size < 2) avanzar() }
+        // Solo tras el toque: el saldo y, detrás, *222*328# para la Bolsa Diaria.
+        assertEquals(listOf("*222#", "*222*328#"), enviados)
         regla.onNodeWithText("Toca para ver tu saldo nuevo").assertDoesNotExist()
     }
 

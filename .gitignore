@@ -16,3 +16,8 @@ capturas-mejoras/
 informes/
 capturas-v3/
 entregas-local/
+*.apk
+*.aab
+*.pem
+*.key
+.env

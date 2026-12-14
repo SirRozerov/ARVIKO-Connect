@@ -50,6 +50,7 @@ enum class SeccionMenu(val titulo: String, val icono: ImageVector) {
     REGISTRO("Registro", Iconos.Reloj),
     SERVICIOS("Servicios", Iconos.Web),
     RED("Red", Iconos.Senal),
+    ESTADO("Estado de la app", Iconos.Info),
     AYUDA("Ayuda", Iconos.Pregunta),
 }
 
@@ -112,7 +113,15 @@ fun PaginaSeccion(seccion: SeccionMenu, modifier: Modifier = Modifier) {
             SeccionMenu.REGISTRO -> Historial()
             SeccionMenu.SERVICIOS -> { NumerosServicio(); EnlacesOficiales() }
             SeccionMenu.RED -> PantallaRed()
-            SeccionMenu.AYUDA -> Bloque("Preguntas frecuentes", Iconos.Pregunta) { AyudaSinInternet() }
+            SeccionMenu.ESTADO -> PantallaEstado()
+            SeccionMenu.AYUDA -> {
+                Bloque("Mensajes de ETECSA", Iconos.Info) {
+                    Text("Lo que significa cada aviso que ETECSA ha mandado en nuestras pruebas, y qué hacer.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AyudaSinInternet(GUIA_ERRORES)
+                }
+                Bloque("Preguntas frecuentes", Iconos.Pregunta) { AyudaSinInternet() }
+            }
         }
     }
 }

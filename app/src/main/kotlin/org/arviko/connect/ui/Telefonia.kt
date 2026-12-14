@@ -133,8 +133,11 @@ class Telefonia internal constructor(
 
     fun consultar(tipo: TipoConsulta, codigo: String) = consultarSeguidas(listOf(tipo to codigo))
 
-    /** Varias consultas una detrás de otra (ETECSA solo atiende una a la vez); para si una falla. */
-    fun consultarSeguidas(lista: List<Pair<TipoConsulta, String>>) {
+    /**
+     * Varias consultas una detrás de otra (ETECSA solo atiende una a la vez); para si una falla.
+     * [calladas]: van detrás para completar datos y no tapan el aviso de la consulta que pidió la persona.
+     */
+    fun consultarSeguidas(lista: List<Pair<TipoConsulta, String>>, calladas: Set<TipoConsulta> = emptySet()) {
         if (enCurso != null || lista.isEmpty()) return
         // Con la ventana de ETECSA de una operación de dinero abierta, ninguna consulta sale.
         revisarEspera()
@@ -142,15 +145,15 @@ class Telefonia internal constructor(
         enCurso = lista.first().first; mascota = EstadoMascota.CARGANDO
         alcance.launch {
             var seguir = true
-            for ((tipo, codigo) in lista) { if (seguir) seguir = ejecutar(tipo, codigo) }
+            for ((i, par) in lista.withIndex()) { if (seguir) seguir = ejecutar(par.first, par.second, callada = i > 0 && par.first in calladas) }
             delay(1800); if (enCurso == null) paso = 0
             if (pendiente == null) { delay(3500); if (enCurso == null) mascota = null }
         }
     }
 
-    private suspend fun ejecutar(tipo: TipoConsulta, codigo: String): Boolean {
+    private suspend fun ejecutar(tipo: TipoConsulta, codigo: String, callada: Boolean = false): Boolean {
         val subId = sim?.subId ?: -1
-        enCurso = tipo; mascota = EstadoMascota.CARGANDO
+        enCurso = tipo; if (!callada) mascota = EstadoMascota.CARGANDO
         // Si algo lanza, enCurso quedaría puesto y todos los botones de consulta dejarían de responder.
         paso = 1
         var antes: ConsultaGuardada? = null
@@ -165,6 +168,11 @@ class Telefonia internal constructor(
             }
         enCurso = null
         paso = if (r is RespuestaUssd.Correcta) 3 else if (r is RespuestaUssd.Fallida) 2 else 0
+        if (callada) {
+            if (r is RespuestaUssd.Correcta) { revisarAlertas(tipo, r.texto); alCambiarDatos() }
+            else org.arviko.connect.telefonia.RegistroTecnico.anotar("consulta", "${tipo.name} detrás: sin respuesta útil")
+            return seguirCola(r)
+        }
         when (r) {
             is RespuestaUssd.Correcta -> {
                 mascota = EstadoMascota.EXITO
@@ -173,6 +181,7 @@ class Telefonia internal constructor(
                 resultado = ResultadoConsulta(tipo, true,
                     if (subio) "¡Recargaste! " + mensajeConsulta(tipo, r.texto) else mensajeConsulta(tipo, r.texto), r.texto, celebrar = subio)
                 if (tipo == TipoConsulta.SALDO) org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.PRIMERA_CONSULTA)
+                org.arviko.connect.datos.Logros.contarConsulta(contexto)
                 if (subio) celebrar(org.arviko.connect.datos.Logro.PRIMERA_RECARGA)
                 revisarAlertas(tipo, r.texto)
                 alCambiarDatos()

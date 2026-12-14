@@ -41,6 +41,7 @@ fun esErrorTemporal(texto: String): Boolean {
 const val SEPARACION_MS = 5_000L
 const val ESPERA_REINTENTO_MS = 8_000L
 const val ETECSA_OCUPADA = "ETECSA está ocupada ahora mismo. Prueba otra vez en un minuto."
+const val ETECSA_SIN_RESPUESTA = "ETECSA no respondió en 30 segundos. Reintenta en 60 s: si no, la nueva consulta choca con la anterior."
 
 fun esCubacel(operador: String?): Boolean = operador.isNullOrEmpty() || operador.startsWith("36801")
 
@@ -113,7 +114,7 @@ class MotorUssd(private val contexto: Context) {
             null -> "sin respuesta en 30 s"
             else -> "falló"
         })
-        val r = r0 ?: RespuestaUssd.Fallida("ETECSA no respondió en 30 segundos. Prueba otra vez en un momento.")
+        val r = r0 ?: RespuestaUssd.Fallida(ETECSA_SIN_RESPUESTA)
         return if (r is RespuestaUssd.Fallida && !esCubacel(tm.simOperator))
             RespuestaUssd.Fallida("Esta SIM no parece de Cubacel (ETECSA). Las consultas de ARVIKO solo funcionan con Cubacel.", Salida.NINGUNA)
         else r

@@ -29,6 +29,7 @@ class AvisoVersion(contexto: Context, parametros: WorkerParameters) : CoroutineW
         val c = applicationContext
         if (!activo(c) || BuildConfig.URL_VERSION.isBlank()) return Result.success()
         val r = Actualizacion.buscar(BuildConfig.URL_VERSION, BuildConfig.VERSION_CODE)
+        if (r is EstadoActualizacion.Nueva) VersionNueva.guardar(c, r.v)
         if (r is EstadoActualizacion.Nueva && debeAvisar(prefs(c).getInt(AVISADA, 0), r.v.codigo)) {
             avisar(c, r.v.nombre)
             prefs(c).edit().putInt(AVISADA, r.v.codigo).apply()

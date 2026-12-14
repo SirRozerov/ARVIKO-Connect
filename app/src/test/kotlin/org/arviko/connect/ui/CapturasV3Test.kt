@@ -69,6 +69,46 @@ class CapturasV3Test {
         guardar(nombre)
     }
 
+    @Test @Config(qualifiers = "w360dp-h640dp") fun bolsaDiariaSinEmpezar() {
+        val base = conDatos()
+        runBlocking {
+            base.consultas().guardar(ConsultaGuardada(subId = -1, tipo = "DATOS", codigo = "*222*328#",
+                respuesta = "Tarifa: No activa. Diaria: 200 MB no activos. toDus: 1024.00 MB no activos. Datos: 829.55 MB validos 21 dias.",
+                fechaMs = System.currentTimeMillis() + 1))
+        }
+        regla.setContent { ConnectApp(Pestana.INICIO, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.waitUntil(5_000) { regla.onAllNodesWithText(" · sin empezar").fetchSemanticsNodes().isNotEmpty() }
+        regla.onNodeWithText("Bolsa Diaria").assertExists()
+        regla.onNodeWithText("200 MB").assertExists()
+        guardar("inicio-bolsa-diaria-360")
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp") fun bolsaDiariaEnUso() {
+        val base = conDatos()
+        runBlocking {
+            base.consultas().guardar(ConsultaGuardada(subId = -1, tipo = "DATOS", codigo = "*222*328#",
+                respuesta = "Tarifa: No activa. Diaria: 194 MB validos 24 horas. toDus: 1024.00 MB no activos. Datos: 829.39 MB validos 21 dias.",
+                fechaMs = System.currentTimeMillis() + 1))
+        }
+        regla.setContent { ConnectApp(Pestana.INICIO, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.waitUntil(5_000) { regla.onAllNodesWithText(" · 24 h").fetchSemanticsNodes().isNotEmpty() }
+        regla.onNodeWithText("Bolsa Diaria").assertExists()
+        regla.onNodeWithText("194 MB").assertExists()
+        guardar("inicio-bolsa-diaria-en-uso-360")
+    }
+
+    @Test fun sinBolsaNoSaleElBloque() {
+        val base = conDatos()
+        runBlocking {
+            base.consultas().guardar(ConsultaGuardada(subId = -1, tipo = "DATOS", codigo = "*222*328#",
+                respuesta = "Tarifa: No activa. toDus: 1024.00 MB no activos. Datos: 829.55 MB validos 21 dias.", fechaMs = System.currentTimeMillis() + 1))
+        }
+        regla.setContent { ConnectApp(Pestana.INICIO, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Bono").fetchSemanticsNodes().isNotEmpty() }
+        regla.waitForIdle()
+        regla.onNodeWithText("Bolsa Diaria").assertDoesNotExist()
+    }
+
     @Test fun inicioOscuro() = inicio(ModoTema.OSCURO, "inicio-con-datos-oscuro")
     @Test fun inicioClaro() = inicio(ModoTema.CLARO, "inicio-con-datos-claro")
     @Test @Config(qualifiers = "w360dp-h640dp") fun inicioPequeno() = inicio(ModoTema.OSCURO, "inicio-360x640")
