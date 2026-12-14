@@ -50,17 +50,20 @@ import org.arviko.connect.core.designsystem.EstadoMascota
 import org.arviko.connect.core.designsystem.Mascota
 
 /** Un permiso que ARVIKO usa de verdad, con su para qué en palabras sencillas. */
-data class PermisoApp(val permiso: String, val titulo: String, val para: String)
+data class PermisoApp(val permiso: String, val titulo: String, val para: String, val acompanan: List<String> = emptyList()) {
+    val pedidos get() = listOf(permiso) + acompanan
+}
 
-/**
- * Solo los permisos de funciones que ya existen. (Cámara, SMS o ubicación se añadirán cuando haya
- * una función que los use. Contactos no hace falta: el selector de Android basta.)
- */
+/** Solo los permisos de funciones que ya existen. Contactos no hace falta: el selector de Android basta. */
 fun permisosApp(sdk: Int = Build.VERSION.SDK_INT): List<PermisoApp> = listOfNotNull(
     PermisoApp(Manifest.permission.CALL_PHONE, "Teléfono", "Consultar tu saldo y usar los servicios sin teclear códigos."),
     PermisoApp(Manifest.permission.READ_PHONE_STATE, "Estado del teléfono", "Ver tus SIM para elegir con cuál consultar si tienes dos."),
     if (sdk >= 33) PermisoApp(Manifest.permission.POST_NOTIFICATIONS, "Notificaciones",
         "Avisarte del día de recarga y del tiempo de Nauta.") else null,
+    // Android 12+ exige pedir la aproximada junto a la precisa; sin la precisa no se ve el nombre de la Wi-Fi.
+    PermisoApp(Manifest.permission.ACCESS_FINE_LOCATION, "Ubicación",
+        "Saber si estás en el Wi-Fi de Nauta. Android solo deja ver el nombre de la red con este permiso. ARVIKO no guarda dónde estás.",
+        listOf(Manifest.permission.ACCESS_COARSE_LOCATION)),
 )
 
 fun concedido(c: Context, permiso: String) = ContextCompat.checkSelfPermission(c, permiso) == PackageManager.PERMISSION_GRANTED
@@ -117,10 +120,10 @@ fun PantallaPermisos(alTerminar: () -> Unit) {
             }
             Text("ARVIKO no hace llamadas, compras ni consultas por su cuenta: solo lo que tú toques.",
                 style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant, textAlign = TextAlign.Center)
-            BotonPrincipal(onClick = { pedir.launch(lista.map { it.permiso }.toTypedArray()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            BotonPrincipal(onClick = { pedir.launch(lista.flatMap { it.pedidos }.toTypedArray()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text("Permitir todos")
             }
-            val solo = lista.filter { elegidos[it.permiso] == true }.map { it.permiso }
+            val solo = lista.filter { elegidos[it.permiso] == true }.flatMap { it.pedidos }
             OutlinedButton(onClick = { if (solo.isEmpty()) terminar() else pedir.launch(solo.toTypedArray()) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Permitir los elegidos") }
             TextButton(onClick = terminar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ahora no") }

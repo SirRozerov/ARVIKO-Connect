@@ -35,10 +35,12 @@ class PermisosTest {
     }
 
     @Test fun soloLosPermisosQueSeUsan() {
-        assertEquals(listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.POST_NOTIFICATIONS),
-            permisosApp(36).map { it.permiso })
+        assertEquals(listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.POST_NOTIFICATIONS,
+            Manifest.permission.ACCESS_FINE_LOCATION), permisosApp(36).map { it.permiso })
         // Antes de Android 13 las notificaciones no se piden.
-        assertEquals(2, permisosApp(32).size)
+        assertEquals(3, permisosApp(32).size)
+        assertEquals(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            permisosApp(36).last().pedidos)
     }
 
     @Test fun primerArranqueEnsenaLaListaYSeGuarda() {
@@ -50,6 +52,7 @@ class PermisosTest {
         regla.onNodeWithText("Empezar").performScrollTo().performClick()
         regla.onNodeWithText("Permisos de ARVIKO Connect").assertExists()
         regla.onNodeWithText("Teléfono").assertIsOn()
+        regla.onNodeWithText("Ubicación").performScrollTo().assertIsOn()
         regla.onNodeWithText("Notificaciones").performClick()
         regla.onNodeWithText("Notificaciones").assertIsOff()
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }

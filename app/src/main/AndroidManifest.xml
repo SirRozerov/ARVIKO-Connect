@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Permisos (cada uno se pide al usarlo por primera vez, con una explicación antes):
+  Permisos (se explican en la bienvenida antes del aviso de Android; si se rechazan, se vuelven a pedir al usar esa función):
   - CALL_PHONE: enviar las consultas USSD (*222#…). Sin él, ARVIKO abre el marcador.
   - READ_PHONE_STATE: solo con dos SIM, para saber cuáles hay y elegir una.
+  - ACCESS_FINE_LOCATION y ACCESS_COARSE_LOCATION: solo para leer el nombre de la Wi-Fi en Nauta y la celda en «Tu red».
   - POST_NOTIFICATIONS: contador de la sesión Nauta y aviso del día de recarga y alertas de saldo y paquetes (si se activan).
   - RECEIVE_BOOT_COMPLETED: volver a poner el aviso del día de recarga al encender el teléfono. allowBackup=false: los datos del usuario no viajan a copias de seguridad.
   - INTERNET y ACCESS_NETWORK_STATE: entrar y salir del portal oficial de Nauta (solo HTTPS a secure.etecsa.net, al tocar «Autenticar»).
@@ -15,7 +16,7 @@
     <!-- Solo para entrar y salir del portal oficial de Nauta (secure.etecsa.net) cuando la persona toca «Autenticar». -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Solo para leer el nombre de la Wi-Fi en Nauta. Se pide al tocar el botón, nunca al abrir la app. -->
+    <!-- Solo para leer el nombre de la Wi-Fi en Nauta. Nunca se guarda la ubicación. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
@@ -26,6 +27,8 @@
     <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Lo añade la librería de huella. Desde Android 9 sobra (USE_BIOMETRIC lo sustituye); en Android 8 la huella lo necesita. -->
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" android:maxSdkVersion="27" />
     <!-- Se instala también en tabletas sin línea: allí las consultas USSD no estarán disponibles. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
