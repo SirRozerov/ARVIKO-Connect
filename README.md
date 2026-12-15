@@ -8,7 +8,7 @@
 
 **Tu línea Cubacel y tu Nauta, claras y a mano en tu teléfono.**
 
-[![Última versión](https://img.shields.io/github/v/release/SirRozerov/arviko-connect?include_prereleases&label=versi%C3%B3n&style=flat-square&color=1BFBFD&labelColor=01020B)](../../releases/latest)
+[![Última versión](https://img.shields.io/github/v/release/SirRozerov/ARVIKO-Connect?include_prereleases&label=versi%C3%B3n&style=flat-square&color=1BFBFD&labelColor=01020B)](../../releases/latest)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-1BFBFD?style=flat-square&labelColor=01020B)](LICENSE)
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3DDC84?style=flat-square&logo=android&logoColor=white&labelColor=01020B)
 ![Sin costo](https://img.shields.io/badge/sin%20costo-sin%20anuncios-3D8BFF?style=flat-square&labelColor=01020B)

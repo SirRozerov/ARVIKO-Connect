@@ -1,5 +1,5 @@
-:root { color-scheme: light dark; --fondo: #ffffff; --texto: #1b1b1f; --suave: #5b5b66; --acento: #6b3df5; --pendiente: #fff3c4; }
-@media (prefers-color-scheme: dark) { :root { --fondo: #000000; --texto: #ececf1; --suave: #a3a3ad; --acento: #a98bff; --pendiente: #4a3d00; } }
+:root { color-scheme: light dark; --fondo: #ffffff; --texto: #1b1b1f; --suave: #5b5b66; --acento: #0A6CFF; --pendiente: #fff3c4; }
+@media (prefers-color-scheme: dark) { :root { --fondo: #000000; --texto: #ececf1; --suave: #a3a3ad; --acento: #1BFBFD; --pendiente: #4a3d00; } }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--fondo); color: var(--texto); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
