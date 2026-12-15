@@ -56,7 +56,7 @@ android {
         // Sube solo en cada commit (número de commits de la rama): una entrega nueva siempre tiene un
         // versionCode mayor y Android la instala ENCIMA, sin borrar datos. Sin git (raro), 1.
         versionCode = codigoVersion()
-        versionName = "0.6.0"
+        versionName = "1.0.0"
         // Único sitio donde se cambia de dónde se lee la versión publicada (web de ARVIKO).
         buildConfigField("String", "URL_VERSION", "\"https://arviko-app.github.io/connect/version.json\"")
     }
