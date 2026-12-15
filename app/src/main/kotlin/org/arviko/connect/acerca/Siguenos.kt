@@ -246,6 +246,15 @@ fun BloquePrivacidad(modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+fun BotonesLegales(modifier: Modifier = Modifier) {
+    val c = LocalContext.current
+    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { abrirWeb(c, Enlaces.PRIVACIDAD) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Privacidad") }
+        OutlinedButton(onClick = { abrirWeb(c, Enlaces.TERMINOS) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Términos") }
+    }
+}
+
 private fun Modifier.destellos() = this.drawBehind {
     val puntos = listOf(0.12f to 0.18f, 0.86f to 0.14f, 0.72f to 0.62f, 0.32f to 0.82f, 0.93f to 0.88f, 0.52f to 0.30f)
     puntos.forEachIndexed { i, (x, y) ->

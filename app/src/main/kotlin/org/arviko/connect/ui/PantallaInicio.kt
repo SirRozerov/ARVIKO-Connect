@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import org.arviko.connect.core.designsystem.esNegroPuro
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.mutableIntStateOf
 import org.arviko.connect.datos.UltimosNumeros
@@ -288,7 +289,7 @@ private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irACom
     val c = MaterialTheme.colorScheme
     // Sin favoritos no ocupa sitio: se eligen con «Editar» de Accesos rápidos.
     if (lista.isNotEmpty()) Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = modifier.fillMaxWidth()) {
+        border = bordeTarjeta(), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Iconos.Estrella, null, tint = ConnectTheme.estado.aviso, modifier = Modifier.size(20.dp))
@@ -668,7 +669,7 @@ private fun AccesosRapidos(abrir: (String) -> Unit,
                 Modifier.weight(1f).fillMaxHeight())
         }
         Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
-            border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+            border = bordeTarjeta(), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(vertical = 8.dp)) {
                 listOf(Acceso("Planes", "", Iconos.Comprar, c.onSurface) { irA(Pestana.COMPRAR) },
                     Acceso("Nauta", "", Iconos.Wifi, c.onSurface) { irA(Pestana.NAUTA) },
@@ -693,7 +694,7 @@ private fun AccesoCompacto(a: Acceso, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).clickable(interactionSource = toque, indication = androidx.compose.material3.ripple(),
         role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir", onClick = a.accion).padding(vertical = 8.dp).heightIn(min = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(a.icono, null, tint = a.tono, modifier = Modifier.size(24.dp))
+        Icon(a.icono, null, tint = if (esNegroPuro()) MaterialTheme.colorScheme.secondary else a.tono, modifier = Modifier.size(24.dp))
         Text(a.titulo, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize, stepSize = 0.5.sp))
     }
@@ -704,9 +705,10 @@ private fun TarjetaAcceso(a: Acceso, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val toque = remember { MutableInteractionSource() }
     Surface(onClick = a.accion, interactionSource = toque, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = modifier.heightIn(min = 104.dp).rebote(toque)) {
+        border = bordeTarjeta(), modifier = modifier.heightIn(min = 104.dp).rebote(toque)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(40.dp).background(a.tono, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            if (esNegroPuro()) CajaIcono(a.icono, a.tono, 40.dp)
+            else Box(Modifier.size(40.dp).background(a.tono, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                 Icon(a.icono, null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Column {
@@ -768,7 +770,7 @@ internal fun HojaAdelanto(sim: String, pedir: (Int) -> String?) {
         ADELANTO_CANTIDADES.forEach { n ->
             val si = cup == n
             Surface(shape = RoundedCornerShape(18.dp), color = if (si) Marca.AzulClaro.copy(alpha = 0.16f) else c.surfaceContainerHigh,
-                border = androidx.compose.foundation.BorderStroke(if (si) 2.dp else 1.dp, if (si) Marca.AzulClaro else c.outlineVariant),
+                border = if (si) androidx.compose.foundation.BorderStroke(2.dp, acentoElegido()) else bordeTarjeta(),
                 modifier = Modifier.weight(1f).heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp))
                     .selectable(si, role = androidx.compose.ui.semantics.Role.RadioButton) { cup = n; error = null }) {
                 Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -808,10 +810,11 @@ private fun HojaInicio(alCerrar: () -> Unit, contenido: @Composable () -> Unit) 
 }
 
 @Composable
-private fun TituloHoja(titulo: String, icono: ImageVector) {
+private fun TituloHoja(titulo: String, icono: ImageVector, etiqueta: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
         CajaIcono(icono, MaterialTheme.colorScheme.primary, 40.dp)
         Text(titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp).semantics { heading() })
+        etiqueta?.let { Box(Modifier.padding(start = 8.dp)) { Etiqueta(it, ConnectTheme.estado.avisoFondo, ConnectTheme.estado.aviso) } }
     }
 }
 
@@ -943,7 +946,7 @@ private fun UltimosChips(numeros: List<String>, prefijo: String, usar: (String) 
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         numeros.forEach { n ->
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                border = bordeTarjeta(),
                 modifier = Modifier.heightIn(min = 48.dp).clip(CircleShape)
                     .combinedClickable(onClickLabel = if (prefijo == "transferencia") "Usar este número" else "Llamar", onLongClickLabel = "Quitar de la lista", onLongClick = { quitando = n }) { usar(n) }) {
                 Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
@@ -1083,9 +1086,11 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
 
       } else {
         // Recarga con tarjeta.
-        TituloHoja("Recargar", Iconos.Recargar)
+        TituloHoja("Recargar", Iconos.Recargar, etiqueta = "En prueba")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             run {
+                Text("Aún no se ha comprobado con tarjetas reales. Si algo sale raro, cuéntanoslo desde Ajustes.",
+                    style = MaterialTheme.typography.bodySmall, color = ConnectTheme.estado.aviso)
                 Text("Con el código de la tarjeta. Solo se usa para esta recarga: no se guarda.", style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

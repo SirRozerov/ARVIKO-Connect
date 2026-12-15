@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.selection.selectable
 
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import org.arviko.connect.core.designsystem.AjustesApariencia
 import org.arviko.connect.core.designsystem.ConnectTheme
 import org.arviko.connect.core.designsystem.EstadoMascota
+import org.arviko.connect.core.designsystem.esOscuro
 import org.arviko.connect.core.designsystem.Iconos
 import org.arviko.connect.core.designsystem.Mascota
 import org.arviko.connect.core.designsystem.ModoTema
@@ -62,10 +64,15 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
     val bloqueo = remember { org.arviko.connect.datos.Bloqueo.de(contexto) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
-        Encabezado("Ajustes")
+        val negroPuro = org.arviko.connect.core.designsystem.LocalAjustesApariencia.current.let { it.negroPuro && it.esOscuro() }
+        if (negroPuro) Encabezado("Ajustes", subtitulo = "Tu línea, apariencia, privacidad y más.", mascota = EstadoMascota.ALEGRE)
+        else Encabezado("Ajustes")
         androidx.compose.material3.OutlinedTextField(filtro, { filtro = it.take(30) }, singleLine = true,
             placeholder = { Text("Buscar un ajuste (PIN, tema, copia…)") },
-            leadingIcon = { Icon(Iconos.Info, null) }, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth())
+            leadingIcon = { Icon(Iconos.Info, null) }, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = org.arviko.connect.core.designsystem.Marca.Azul.copy(alpha = 0.35f),
+                focusedBorderColor = org.arviko.connect.core.designsystem.Marca.AzulClaro))
 
         SeccionAjustes("Tu línea", Iconos.Movil, "sim historial compras recargas red señal 4g mensajes sms etecsa", filtro, abierta, { abierta = it }) {
             LocalTelefonia.current?.let { t ->
@@ -156,13 +163,14 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             Bloque("Registro técnico", Iconos.Info) { RegistroTecnicoVista() }
         }
 
-        SeccionAjustes("Acerca de", Iconos.Info, "version actualizacion licencias fallo sugerir correo mascota", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Acerca de", Iconos.Info, "version actualizacion licencias terminos privacidad condiciones legal fallo sugerir correo mascota", filtro, abierta, { abierta = it }) {
             var verLicencias by remember { mutableStateOf(false) }
             if (verLicencias) org.arviko.connect.acerca.PantallaLicencias { verLicencias = false }
             Bloque("Acerca de", Iconos.Info) {
                 Fila("Versión", org.arviko.connect.BuildConfig.VERSION_NAME)
                 Fila("Licencia", "GPL-3.0 (código abierto)")
                 TextButton(onClick = { verLicencias = true }) { Text("Ver licencias") }
+                org.arviko.connect.acerca.BotonesLegales(Modifier.padding(top = e.xs))
             Text("Mascota", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
                 modifier = Modifier.padding(top = e.s))
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = e.xs), horizontalArrangement = Arrangement.SpaceEvenly,
@@ -196,19 +204,32 @@ private fun SeccionAjustes(titulo: String, icono: androidx.compose.ui.graphics.v
     val buscando = filtro.isNotBlank()
     if (buscando && !coincideAjuste(filtro, titulo, palabras)) return
     val abiertaAhora = buscando || abierta == titulo
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    val marca = org.arviko.connect.core.designsystem.Marca
+    val oscuro = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val acento = if (oscuro) marca.Cian else marca.Azul
+    val negro = oscuro && org.arviko.connect.core.designsystem.LocalAjustesApariencia.current.negroPuro
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (negro && !abiertaAhora) null
+            else androidx.compose.foundation.BorderStroke(1.dp, if (abiertaAhora) acento.copy(alpha = 0.6f) else marca.Azul.copy(alpha = 0.22f)),
+        modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
             .androidx_clic(enabled = !buscando, etiqueta = if (abiertaAhora) "Cerrar" else "Abrir") { abrir(if (abiertaAhora) null else titulo) }
             .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(40.dp)) {
-                Icon(icono, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(10.dp))
+            if (negro) Icon(icono, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(26.dp))
+            else androidx.compose.foundation.layout.Box(Modifier.size(40.dp)
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(marca.Azul, marca.AzulClaro)), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(icono, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp))
+                androidx.compose.foundation.layout.Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(6.dp)
+                    .background(marca.Cian, androidx.compose.foundation.shape.CircleShape))
             }
             Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 14.dp)
                 .androidx_encabezado())
             val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
             val giro by androidx.compose.animation.core.animateFloatAsState(if (abiertaAhora) 270f else 90f,
                 androidx.compose.animation.core.tween(if (quieta) 0 else 220), label = "flecha")
-            if (!buscando) Icon(Iconos.Flecha, null, modifier = Modifier.graphicsLayer { rotationZ = giro })
+            if (!buscando) Icon(Iconos.Flecha, null, tint = if (abiertaAhora) acento else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { rotationZ = giro })
         }
     }
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()

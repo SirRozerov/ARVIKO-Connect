@@ -102,7 +102,7 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
             bottomBar = { BarraInferior(if (seccion == null) pestana else null) { pestana = it; seccion = null } },
         ) { relleno ->
             val e = ConnectTheme.espaciado
-            Column(Modifier.fillMaxSize().halo(apariencia.negroPuro).statusBarsPadding()) {
+            Column(Modifier.fillMaxSize().halo(org.arviko.connect.core.designsystem.esNegroPuro()).statusBarsPadding()) {
                 BarraSuperior(seccion, { moverMenu(true) }, { seccion = null })
                 val margen = Modifier.fillMaxSize()
                 val interior = PaddingValues(start = e.l, end = e.l, top = e.s, bottom = relleno.calculateBottomPadding() + e.l)
@@ -165,6 +165,7 @@ private fun BarraSuperior(seccion: SeccionMenu?, abrirMenu: () -> Unit, volver: 
 private fun BarraInferior(actual: Pestana?, alElegir: (Pestana) -> Unit) {
     val c = MaterialTheme.colorScheme
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+    val negro = org.arviko.connect.core.designsystem.esNegroPuro()
     // Pastilla flotante translúcida (sin desenfoque: barato en gama baja); la pestaña activa, en degradado azul.
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
         Surface(Modifier.fillMaxWidth().widthIn(max = 520.dp), shape = RoundedCornerShape(50), color = c.surfaceContainer.copy(alpha = 0.94f),
@@ -183,6 +184,8 @@ private fun BarraInferior(actual: Pestana?, alElegir: (Pestana) -> Unit) {
                         .selectable(elegida, role = Role.Tab, onClick = { alElegir(p) }), contentAlignment = Alignment.Center) {
                         val color = if (elegida) androidx.compose.ui.graphics.Color.White else c.onSurfaceVariant
                         Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (negro) Box(Modifier.padding(bottom = 2.dp).size(4.dp)
+                                .background(if (elegida) org.arviko.connect.core.designsystem.Marca.Cian else androidx.compose.ui.graphics.Color.Transparent))
                             Icon(p.icono, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
                             Text(p.titulo, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, softWrap = false,
                                 autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp,
@@ -196,11 +199,11 @@ private fun BarraInferior(actual: Pestana?, alElegir: (Pestana) -> Unit) {
     }
 }
 
-/** Halo azul suave arriba a la izquierda (estilo ARVIKO); sin halo en negro puro. Solo dibuja: no recompone. */
+/** Halo azul suave arriba a la izquierda (estilo ARVIKO); en negro puro, estrellas cian. Solo dibuja: no recompone. */
 @Composable
 private fun Modifier.halo(negroPuro: Boolean): Modifier {
     val c = MaterialTheme.colorScheme
-    if (negroPuro) return this
+    if (negroPuro) return estrellasArviko()
     val oscuro = c.background.luminance() < 0.2f
     val tono = org.arviko.connect.core.designsystem.Marca.Azul.copy(alpha = if (oscuro) 0.12f else 0.05f)
     return drawBehind {

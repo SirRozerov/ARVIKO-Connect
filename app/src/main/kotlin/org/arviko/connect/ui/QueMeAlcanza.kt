@@ -85,7 +85,7 @@ fun LineaAlcance(a: Alcance, abrir: () -> Unit, modifier: Modifier = Modifier, o
     val c = MaterialTheme.colorScheme
     val datos = a.grupo("Datos")
     Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = modifier.fillMaxWidth()) {
+        border = bordeTarjeta(), modifier = modifier.fillMaxWidth()) {
         Row(Modifier.clickable(role = Role.Button, onClickLabel = "Ver qué me alcanza", onClick = abrir)
             .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp).testTag("linea-alcance"),
             verticalAlignment = Alignment.CenterVertically) {
@@ -107,7 +107,7 @@ fun LineaAlcance(a: Alcance, abrir: () -> Unit, modifier: Modifier = Modifier, o
 fun TarjetaAlcance(a: Alcance, comprar: (Plan) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Surface(color = c.surfaceContainer, shape = RoundedCornerShape(24.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = modifier.fillMaxWidth().testTag("tarjeta-alcance")) {
+        border = bordeTarjeta(), modifier = modifier.fillMaxWidth().testTag("tarjeta-alcance")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Mascota(if (a.alcanzan.isEmpty()) EstadoMascota.TRISTE else EstadoMascota.SORPRENDIDO, tamano = 40.dp)

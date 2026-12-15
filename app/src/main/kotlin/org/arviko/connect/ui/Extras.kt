@@ -145,7 +145,7 @@ internal fun lineasResumen(r: ResumenMes, oculto: Boolean): List<String> = listO
 fun TarjetaTuMes(r: ResumenMes, oculto: Boolean, cerrar: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer, modifier = modifier.fillMaxWidth().testTag("tu-mes"),
-        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant)) {
+        border = bordeTarjeta()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 org.arviko.connect.core.designsystem.Mascota(org.arviko.connect.core.designsystem.EstadoMascota.ALEGRE, tamano = 40.dp)

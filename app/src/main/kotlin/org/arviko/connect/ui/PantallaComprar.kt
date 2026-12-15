@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import org.arviko.connect.core.designsystem.esNegroPuro
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.luminance
@@ -147,7 +148,8 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
             top = relleno.calculateTopPadding(), bottom = relleno.calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(e.s)) {
             item { Column {
-                Encabezado("Comprar planes", subtitulo = "Revisado el ${fechaCorta(catalogo.revisado)}")
+                Encabezado("Comprar planes", subtitulo = "Revisado el ${fechaCorta(catalogo.revisado)}",
+                    mascota = if (esNegroPuro() && elegidos.isNotEmpty()) EstadoMascota.GUINO else null)
                 Text("Elige un paquete y toca «Comprar». ETECSA te preguntará «Marque 1 para confirmar»: solo se compra si confirmas tú.",
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 if (t != null) Column(Modifier.padding(top = e.s)) { ElegirSim(t) }
@@ -292,7 +294,7 @@ private fun TarjetaGrupo(titulo: String, planes: List<Plan>, elegido: String?, e
     val e = ConnectTheme.espaciado
     val plan = planes.firstOrNull { it.id == elegido }
     Surface(shape = RoundedCornerShape(28.dp), color = c.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = modifier.fillMaxWidth()) {
+        border = bordeTarjeta(), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(e.l)) {
             // Cada tipo con su color e icono, para reconocerlo de un vistazo.
             val (icono, tono) = estiloCategoria(planes.firstOrNull()?.categoria)
@@ -337,7 +339,7 @@ private fun OpcionPlan(p: Plan, elegida: Boolean, elegir: () -> Unit) {
         if (quieta) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180), label = "opcion")
     val toque = remember { MutableInteractionSource() }
     Surface(shape = RoundedCornerShape(18.dp), color = fondo,
-        border = androidx.compose.foundation.BorderStroke(if (elegida) 2.dp else 1.dp, if (elegida) Marca.AzulClaro else c.outlineVariant),
+        border = if (elegida) androidx.compose.foundation.BorderStroke(2.dp, acentoElegido()) else bordeTarjeta(),
         modifier = Modifier.fillMaxWidth().rebote(toque)
             .selectable(elegida, interactionSource = toque, indication = androidx.compose.material3.ripple(),
                 role = androidx.compose.ui.semantics.Role.RadioButton, onClick = elegir)) {

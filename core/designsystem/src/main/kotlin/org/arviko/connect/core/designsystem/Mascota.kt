@@ -29,7 +29,7 @@ import kotlinx.coroutines.delay
 /**
  * ARVIKO en Connect: el mismo personaje pixel-art de la familia (rejilla de 32×32, lado sombreado en
  * «falso 3D», pico de estrella del logo), dibujado con rectángulos, sin imágenes. El cuerpo es el de
- * ARVIKO Shop; lo propio de Connect es la antena con su bolita violeta y estas escenas.
+ * ARVIKO Shop; lo propio de Connect es la antena con su bolita azul y estas escenas.
  *
  * Con «Reducir animaciones» (o sin animaciones en Android) ARVIKO aparece quieto en el primer
  * fotograma, que ya cuenta la emoción.
@@ -71,7 +71,7 @@ private val CUERPO = Color(0xFF2496FF); private val SOMBRA = Color(0xFF105CC8); 
 private val PICO = Color(0xFF1BFBFD); private val OJO = Color(0xFF01020B); private val MEJ = Color(0xFFFF8CAA)
 private val BLANCO = Color(0xFFEBF0FF); private val LADO = Color(0xFF0E46AA); private val LADO2 = Color(0xFF093080)
 private val METAL = Color(0xFFC8D2E6)
-private val VIOLETA = Marca.AzulClaro; private val MENTA = Marca.Cian; private val CORAL = Marca.Oro
+private val AZUL_CLARO = Marca.AzulClaro; private val CIAN = Marca.Cian; private val ORO = Marca.Oro
 
 @Composable
 fun Mascota(estado: EstadoMascota, modifier: Modifier = Modifier, tamano: Dp = 96.dp, traje: Traje = LocalTraje.current) {
@@ -137,7 +137,7 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
         val alto = 12
         // Antena (sello de Connect): sale del lado derecho de la cabeza; 0 tiesa, 1 caída.
         val ax = x0 + 12; val ay = y0 - 1
-        val bola = when (traje) { Traje.ANTENA_ORO -> CORAL; Traje.ANTENA_MENTA -> MENTA; else -> VIOLETA }
+        val bola = when (traje) { Traje.ANTENA_ORO -> ORO; Traje.ANTENA_MENTA -> CIAN; else -> AZUL_CLARO }
         if (antena == 0) { rect(ax, ay - 3, 1, 3, LADO); rect(ax - 1, ay - 6, 3, 3, bola); put(ax - 1, ay - 6, BLANCO) }
         else { put(ax, ay - 1, LADO); put(ax + 1, ay - 2, LADO); put(ax + 2, ay - 2, LADO); rect(ax + 3, ay - 3, 3, 3, bola); put(ax + 3, ay - 3, BLANCO) }
         val frente = ArrayList<Pair<Int, Int>>()
@@ -210,13 +210,13 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
             }
             Traje.PAJARITA -> { rect(x0 + 4, y0 + 9, 2, 3, ROSA); rect(x0 + 8, y0 + 9, 2, 3, ROSA); rect(x0 + 6, y0 + 10, 2, 1, ROJO_OSCURO) }
             Traje.CORONA -> {
-                rect(x0 + 1, y0 - 2, 6, 2, CORAL); put(x0 + 1, y0 - 3, CORAL); put(x0 + 3, y0 - 3, CORAL); put(x0 + 6, y0 - 3, CORAL)
+                rect(x0 + 1, y0 - 2, 6, 2, ORO); put(x0 + 1, y0 - 3, ORO); put(x0 + 3, y0 - 3, ORO); put(x0 + 6, y0 - 3, ORO)
                 put(x0 + 3, y0 - 1, MEJ)
             }
             Traje.GORRO_FIESTA -> {
-                rect(x0 + 1, y0 - 1, 7, 1, MENTA); rect(x0 + 2, y0 - 2, 5, 1, ROSA); rect(x0 + 2, y0 - 3, 5, 1, MENTA)
-                rect(x0 + 3, y0 - 4, 3, 1, ROSA); rect(x0 + 3, y0 - 5, 3, 1, MENTA); put(x0 + 4, y0 - 6, ROSA)
-                rect(x0 + 3, y0 - 8, 3, 2, BLANCO); put(x0 + 4, y0 - 2, CORAL); put(x0 + 3, y0 - 4, CORAL)
+                rect(x0 + 1, y0 - 1, 7, 1, CIAN); rect(x0 + 2, y0 - 2, 5, 1, ROSA); rect(x0 + 2, y0 - 3, 5, 1, CIAN)
+                rect(x0 + 3, y0 - 4, 3, 1, ROSA); rect(x0 + 3, y0 - 5, 3, 1, CIAN); put(x0 + 4, y0 - 6, ROSA)
+                rect(x0 + 3, y0 - 8, 3, 2, BLANCO); put(x0 + 4, y0 - 2, ORO); put(x0 + 3, y0 - 4, ORO)
             }
             Traje.AURICULARES -> {
                 rect(x0, y0 - 2, 12, 1, OJO); rect(x0 - 1, y0 - 1, 1, 3, OJO); rect(x0 + 12, y0 - 1, 1, 3, OJO)
@@ -235,19 +235,19 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
             cuerpo(dx = -3, dy = if (f % 3 == 1) -1 else 0, ojos = if (f == 5) "cerrados" else "arriba", brazoD = 1)
             for (k in 0 until 4) {
                 val alto = 2 + k * 2
-                rect(23 + k * 2, 26 - alto, 1, alto, if (k <= f.coerceAtMost(3)) VIOLETA else LADO2)
+                rect(23 + k * 2, 26 - alto, 1, alto, if (k <= f.coerceAtMost(3)) AZUL_CLARO else LADO2)
             }
             // Ondas que salen de la bolita de la antena.
             if (f % 2 == 1) { put(22, 0, PICO); put(21, 1, PICO) } else { put(23, 1, PICO); put(24, 2, PICO) }
         }
-        // Todo bien: salta con los brazos arriba, sello menta con su ✓ y confeti de la familia.
+        // Todo bien: salta con los brazos arriba, sello cian con su ✓ y confeti de la familia.
         EstadoMascota.EXITO -> {
             val dy = listOf(0, -2, -3, -2, 0, 1)[f]
             cuerpo(dy = dy, ojos = "fiesta", brazoI = 5, brazoD = 5, pies = f)
-            rect(25, 2, 6, 6, MENTA); put(25, 2, Color.Transparent); put(30, 2, Color.Transparent)
+            rect(25, 2, 6, 6, CIAN); put(25, 2, Color.Transparent); put(30, 2, Color.Transparent)
             put(25, 7, Color.Transparent); put(30, 7, Color.Transparent)
             put(26, 4, OJO); put(27, 5, OJO); put(28, 4, OJO); put(29, 3, OJO)
-            val colores = listOf(PICO, MENTA, MEJ, VIOLETA, BLANCO)
+            val colores = listOf(PICO, CIAN, MEJ, AZUL_CLARO, BLANCO)
             listOf(3 to 2, 8 to 5, 14 to 1, 5 to 11, 2 to 18, 22 to 12).forEachIndexed { k, (x, y0) ->
                 put(x + (if ((f + k) % 2 == 0) 0 else 1), (y0 + f * 2 + k) % 20, colores[k % colores.size])
             }
@@ -256,7 +256,7 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
         EstadoMascota.ERROR -> {
             cuerpo(dx = listOf(0, -1, 0, 1)[f], dy = 1, ojos = "preocupado", brazoI = -1, brazoD = -1, antena = 1)
             if (f != 2) {
-                rect(26, 9, 5, 7, CORAL); put(26, 9, Color.Transparent); put(30, 9, Color.Transparent)
+                rect(26, 9, 5, 7, ORO); put(26, 9, Color.Transparent); put(30, 9, Color.Transparent)
                 put(26, 15, Color.Transparent); put(30, 15, Color.Transparent)
                 rect(28, 10, 1, 3, OJO); put(28, 14, OJO)
             }
@@ -269,8 +269,8 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
                 val borde = i == 0 || j == 0 || i == 6 || j == 6
                 if (borde && (i + j) % 2 == 0) put(23 + i, 18 + j, METAL)
             }
-            // Un «?» violeta asoma sobre la caja.
-            if (f in 3..6) { val y = if (f % 2 == 0) 10 else 11; rect(25, y, 3, 1, VIOLETA); put(27, y + 1, VIOLETA); put(26, y + 2, VIOLETA); put(26, y + 4, VIOLETA) }
+            // Un «?» azul claro asoma sobre la caja.
+            if (f in 3..6) { val y = if (f % 2 == 0) 10 else 11; rect(25, y, 3, 1, AZUL_CLARO); put(27, y + 1, AZUL_CLARO); put(26, y + 2, AZUL_CLARO); put(26, y + 4, AZUL_CLARO) }
         }
         // Poco saldo: se encoge, antena caída y una lágrima que baja despacio.
         EstadoMascota.TRISTE -> {
@@ -283,7 +283,7 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
         EstadoMascota.ALEGRE -> {
             cuerpo(dy = listOf(0, -1, -2, -1, 0, 0)[f], ojos = "alegre", brazoI = if (f % 2 == 0) 2 else 3, brazoD = if (f % 2 == 0) 3 else 2, pies = f)
             val ny = 6 - f % 3
-            rect(26, ny, 1, 4, MENTA); rect(27, ny, 2, 1, MENTA); rect(25, ny + 3, 2, 2, MENTA)
+            rect(26, ny, 1, 4, CIAN); rect(27, ny, 2, 1, CIAN); rect(25, ny + 3, 2, 2, CIAN)
             if (f >= 2) put(3, 6 + f % 2, PICO)
         }
         // Mucho saldo: ojos enormes, da un brinco y salen destellos en cruz.
@@ -306,23 +306,23 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
         EstadoMascota.CONECTANDO -> {
             cuerpo(dx = -3, ojos = "arriba", brazoD = 2)
             val arcos = f % 4
-            put(25, 9, MENTA)
-            if (arcos >= 1) { put(24, 7, MENTA); put(25, 6, MENTA); put(26, 7, MENTA) }
-            if (arcos >= 2) { put(23, 6, MENTA); put(24, 5, MENTA); put(25, 4, MENTA); put(26, 5, MENTA); put(27, 6, MENTA) }
-            if (arcos >= 3) { put(22, 5, MENTA); put(23, 3, MENTA); put(24, 2, MENTA); put(25, 2, MENTA); put(26, 2, MENTA); put(27, 3, MENTA); put(28, 5, MENTA) }
+            put(25, 9, CIAN)
+            if (arcos >= 1) { put(24, 7, CIAN); put(25, 6, CIAN); put(26, 7, CIAN) }
+            if (arcos >= 2) { put(23, 6, CIAN); put(24, 5, CIAN); put(25, 4, CIAN); put(26, 5, CIAN); put(27, 6, CIAN) }
+            if (arcos >= 3) { put(22, 5, CIAN); put(23, 3, CIAN); put(24, 2, CIAN); put(25, 2, CIAN); put(26, 2, CIAN); put(27, 3, CIAN); put(28, 5, CIAN) }
         }
         // Conectado: contento, con el Wi-Fi lleno al lado y un punto que late.
         EstadoMascota.CONECTADO -> {
             cuerpo(dx = -3, dy = if (f == 2 || f == 3) -1 else 0, ojos = if (f == 4) "cerrados" else "alegre", brazoD = 3)
-            put(25, 9, if (f % 2 == 0) MENTA else BLANCO)
-            put(24, 7, MENTA); put(25, 6, MENTA); put(26, 7, MENTA)
-            put(23, 6, MENTA); put(24, 5, MENTA); put(25, 4, MENTA); put(26, 5, MENTA); put(27, 6, MENTA)
-            put(22, 5, MENTA); put(23, 3, MENTA); put(24, 2, MENTA); put(25, 2, MENTA); put(26, 2, MENTA); put(27, 3, MENTA); put(28, 5, MENTA)
+            put(25, 9, if (f % 2 == 0) CIAN else BLANCO)
+            put(24, 7, CIAN); put(25, 6, CIAN); put(26, 7, CIAN)
+            put(23, 6, CIAN); put(24, 5, CIAN); put(25, 4, CIAN); put(26, 5, CIAN); put(27, 6, CIAN)
+            put(22, 5, CIAN); put(23, 3, CIAN); put(24, 2, CIAN); put(25, 2, CIAN); put(26, 2, CIAN); put(27, 3, CIAN); put(28, 5, CIAN)
         }
         // Recarga, compra o transferencia: gira de alegría con lluvia de confeti pixel.
         EstadoMascota.CELEBRA -> {
             cuerpo(dy = listOf(0, -2, -4, -2, 0, -2, -4, -2)[f], ojos = if (f % 4 == 3) "guino" else "fiesta", brazoI = 5, brazoD = 5, pies = f)
-            val colores = listOf(PICO, MENTA, MEJ, VIOLETA, BLANCO, CORAL)
+            val colores = listOf(PICO, CIAN, MEJ, AZUL_CLARO, BLANCO, ORO)
             // Sin tapar la cara: el confeti cae por los lados del cuerpo.
             listOf(1, 3, 27, 29, 2, 28, 4, 30, 0, 26).forEachIndexed { k, x ->
                 val y = (k * 5 + f * 3) % 30

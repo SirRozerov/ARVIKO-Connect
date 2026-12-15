@@ -13,6 +13,9 @@ object Enlaces {
     const val WHATSAPP = "https://whatsapp.com/channel/0029Vb9UwaRF6sn1kFGo6n2e"
     /** Perfil general (el repositorio de Connect aún es privado). */
     const val GITHUB = "https://github.com/SirRozerov"
+    // Mismo esquema que Shop (/shop/privacidad.html). Las páginas de Connect aún no están publicadas en la web.
+    const val PRIVACIDAD = "https://arviko-app.github.io/connect/privacidad.html"
+    const val TERMINOS = "https://arviko-app.github.io/connect/terminos.html"
 }
 
 /** Versión publicada en la web de ARVIKO (archivo version.json). */

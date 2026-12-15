@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.sp
  * Tema de ARVIKO Connect.
  *
  * Misma BASE que ARVIKO Shop (fondos «Noche acogedora» y «Día suave», formas redondeadas, Inter y
- * espaciado), para que se note que son de la misma familia. El ACENTO es propio de Connect:
- * violeta «señal» y verde menta, en lugar del azul, cian y dorado de Shop.
+ * espaciado), para que se note que son de la misma familia. Sin violeta: azules y cian de la familia
+ * ARVIKO (Roz, 9 dic 2026).
  */
 object Marca {
     /** Colores del logo de ARVIKO (comunes a toda la familia). */
@@ -201,6 +201,9 @@ fun ConnectTheme(ajustes: AjustesApariencia = AjustesApariencia(), contenido: @C
         MaterialTheme(colorScheme = esquemaDe(oscuro, ajustes.negroPuro), typography = remember { tipografia() }, shapes = Formas, content = contenido)
     }
 }
+
+@Composable
+fun esNegroPuro(): Boolean = LocalAjustesApariencia.current.let { it.negroPuro && it.esOscuro() }
 
 /** Atajos: `ConnectTheme.espaciado.l`, `ConnectTheme.estado.bien`. */
 object ConnectTheme {

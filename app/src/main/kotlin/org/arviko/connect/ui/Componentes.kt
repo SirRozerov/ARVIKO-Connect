@@ -1,6 +1,7 @@
 package org.arviko.connect.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import org.arviko.connect.core.designsystem.ConnectTheme
 import org.arviko.connect.core.designsystem.EstadoMascota
 import org.arviko.connect.core.designsystem.Mascota
+import org.arviko.connect.core.designsystem.esNegroPuro
 import org.arviko.connect.core.designsystem.sinAnimaciones
 
 /** Título de pantalla con subtítulo y, si se pide, ARVIKO a la derecha. */
@@ -36,7 +40,11 @@ fun Encabezado(titulo: String, modifier: Modifier = Modifier, subtitulo: String?
             Text(titulo, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             if (subtitulo != null) Text(subtitulo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (mascota != null) Mascota(mascota, tamano = 72.dp)
+        val negro = esNegroPuro()
+        val conMascota = mascota ?: if (negro && subtitulo != null) EstadoMascota.ALEGRE else null
+        if (conMascota != null) {
+            if (negro) MascotaQueSaluda(conMascota) else Mascota(conMascota, tamano = 72.dp)
+        }
     }
 }
 
@@ -47,7 +55,7 @@ fun Bloque(titulo: String, icono: ImageVector?, modifier: Modifier = Modifier, c
     Surface(
         modifier.fillMaxWidth().then(if (quieta) Modifier else Modifier.animateContentSize()),
         shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = bordeTarjeta(),
     ) {
         Column(Modifier.padding(ConnectTheme.espaciado.l)) {
             if (titulo.isNotEmpty() || icono != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -75,14 +83,21 @@ fun Etiqueta(texto: String, fondo: Color, color: Color, icono: ImageVector? = nu
 /** Icono sobre un cuadrito de color suave. */
 @Composable
 fun IconoEnCaja(icono: ImageVector, fondo: Color, color: Color, tamano: Dp = 44.dp) {
+    if (esNegroPuro()) return CajaIcono(icono, color, tamano)
     Surface(color = fondo, contentColor = color, shape = RoundedCornerShape(14.dp), modifier = Modifier.size(tamano)) {
         Box(contentAlignment = Alignment.Center) { Icon(icono, contentDescription = null, modifier = Modifier.size(tamano * 0.5f)) }
     }
 }
 
-/** Icono en caja tintada (estilo premium ARVIKO): el color al 16 % de fondo y el icono en su color. */
+/** Icono en caja tintada (estilo premium ARVIKO). En negro puro, icono suelto en cian como en Shop. */
 @Composable
 fun CajaIcono(icono: ImageVector, color: Color, tamano: Dp = 36.dp) {
+    if (esNegroPuro()) {
+        Box(Modifier.size(tamano), contentAlignment = Alignment.Center) {
+            Icon(icono, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(tamano * 0.7f))
+        }
+        return
+    }
     Box(Modifier.size(tamano).background(color.copy(alpha = 0.16f), RoundedCornerShape(tamano * 0.32f)), contentAlignment = Alignment.Center) {
         Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(tamano * 0.55f))
     }
@@ -110,3 +125,21 @@ fun BotonPrincipal(
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) = androidx.compose.material3.Button(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, colors = colors,
     elevation = null, contentPadding = contentPadding, interactionSource = interactionSource, content = content)
+
+/** Borde fino de tarjeta; en negro puro no lleva, como Ajustes y Shop: la tarjeta azul noche ya se separa del fondo. */
+@Composable
+fun bordeTarjeta(color: Color = MaterialTheme.colorScheme.outlineVariant): androidx.compose.foundation.BorderStroke? =
+    if (esNegroPuro()) null else androidx.compose.foundation.BorderStroke(1.dp, color)
+
+@Composable
+fun acentoElegido(): Color = if (esNegroPuro()) MaterialTheme.colorScheme.secondary else org.arviko.connect.core.designsystem.Marca.AzulClaro
+
+/** ARVIKO entra con un rebote y, si lo tocas, te guiña un ojo. */
+@Composable
+private fun MascotaQueSaluda(estado: EstadoMascota) {
+    var guino by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(guino) { if (guino > 0) { kotlinx.coroutines.delay(1600); guino = 0 } }
+    Box(Modifier.clickable(interactionSource = null, indication = null, onClickLabel = "Saludar a ARVIKO") { guino++ }) {
+        MascotaEntrada(if (guino > 0) EstadoMascota.GUINO else estado, 72.dp)
+    }
+}

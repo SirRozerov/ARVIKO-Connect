@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import org.arviko.connect.core.designsystem.esNegroPuro
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
@@ -200,7 +201,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
         if (usables.isEmpty()) {
             // Sin cuentas: la misma pantalla, con un hueco para la primera cuenta.
             androidx.compose.material3.Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(20.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant),
+                border = bordeTarjeta(),
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                     .clickable(role = Role.Button) { editar(Edicion(null, "", "", TipoCuenta.WIFI)) }) {
                 Row(Modifier.heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -217,12 +218,12 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             usables.forEach { cuenta ->
                 val si = cuenta.id == actual?.id
-                val borde by androidx.compose.animation.animateColorAsState(if (si) c.primary else c.outlineVariant, label = "borde")
+                val borde by androidx.compose.animation.animateColorAsState(if (si) (if (esNegroPuro()) c.secondary else c.primary) else c.outlineVariant, label = "borde")
                 val fondo by androidx.compose.animation.animateColorAsState(if (si) c.primary.copy(alpha = 0.12f) else c.surfaceContainerHigh, label = "fondo")
                 val escala by androidx.compose.animation.core.animateFloatAsState(if (si) 1f else 0.97f, label = "escala")
                 Box {
                     androidx.compose.material3.Surface(color = fondo, shape = RoundedCornerShape(20.dp),
-                        border = androidx.compose.foundation.BorderStroke(if (si) 2.dp else 1.dp, borde),
+                        border = if (si) androidx.compose.foundation.BorderStroke(2.dp, borde) else bordeTarjeta(borde),
                         modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = escala; scaleY = escala }
                             .clip(RoundedCornerShape(20.dp))
                             .combinedClickable(role = Role.RadioButton, onLongClick = { menuDe = cuenta.id },
@@ -270,9 +271,9 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
 
     // Atajo directo: lo de pagar y consultar Nauta Hogar vive en «Más opciones».
     if (!mas) androidx.compose.material3.Surface(onClick = { mas = true }, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+        border = bordeTarjeta(), modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(Iconos.Inicio, null, tint = c.onSurface, modifier = Modifier.size(22.dp))
+            androidx.compose.material3.Icon(Iconos.Inicio, null, tint = if (esNegroPuro()) c.secondary else c.onSurface, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text("Nauta Hogar: pagar y consultar", style = MaterialTheme.typography.titleSmall)
                 Text("Ventana oficial, Portal Nauta y tu día de pago", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -398,7 +399,7 @@ private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Mod
                 val si = tipo == t
                 androidx.compose.material3.Surface(shape = RoundedCornerShape(18.dp),
                     color = if (si) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = androidx.compose.foundation.BorderStroke(if (si) 2.dp else 1.dp, if (si) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                    border = if (si) androidx.compose.foundation.BorderStroke(2.dp, if (esNegroPuro()) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary) else bordeTarjeta(),
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).selectable(si, role = Role.RadioButton) { tipo = t }) {
                     Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         CajaIcono(if (t == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, MaterialTheme.colorScheme.primary, 36.dp)
