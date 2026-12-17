@@ -14,7 +14,6 @@ import org.arviko.connect.R
 import org.arviko.connect.core.model.TipoConsulta
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -121,7 +120,7 @@ object Alertas {
             TipoConsulta.SMS -> "Tus SMS"
             else -> "Tu paquete"
         }
-        val fecha = DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es")).format(vence)
+        val fecha = org.arviko.connect.ui.FECHA_LARGA.format(vence)
         if (tipo == TipoConsulta.SALDO) notificar(c, 7310 + tipo.ordinal, "Tu línea vence pronto",
             "Está activa hasta el $fecha. Recarga antes para que siga activa.")
         else notificar(c, 7310 + tipo.ordinal, "$que vencen pronto", "Vencen el $fecha. Úsalos o compra otro a tiempo.", renovar)

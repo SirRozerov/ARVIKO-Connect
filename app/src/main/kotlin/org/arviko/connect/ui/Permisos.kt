@@ -125,8 +125,8 @@ fun PantallaPermisos(alTerminar: () -> Unit) {
             }
             val solo = lista.filter { elegidos[it.permiso] == true }.flatMap { it.pedidos }
             OutlinedButton(onClick = { if (solo.isEmpty()) terminar() else pedir.launch(solo.toTypedArray()) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Permitir los elegidos") }
-            TextButton(onClick = terminar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ahora no") }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).pulsable()) { Text("Permitir los elegidos") }
+            TextButton(onClick = terminar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Ahora no") }
         }
     }
 }
@@ -152,7 +152,7 @@ fun EstadoPermisos() {
                 if (!si) TextButton(onClick = {
                     org.arviko.connect.telefonia.abrirSeguro(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", c.packageName, null)), "Abre Ajustes → Aplicaciones → ARVIKO Connect → Permisos.")
-                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ajustes") }
+                }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Abrir ajustes") }
             }
         }
     }
@@ -162,7 +162,7 @@ fun EstadoPermisos() {
 private fun CabeceraPaso(paso: Int, saltar: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Paso $paso de 3", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-        if (saltar != null) TextButton(onClick = saltar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Saltar") }
+        if (saltar != null) TextButton(onClick = saltar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Saltar") }
     }
 }
 

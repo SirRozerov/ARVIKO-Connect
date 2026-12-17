@@ -114,7 +114,7 @@ class MenuLateralTest {
 
     @Test fun numerosConFuente() {
         assertEquals(listOf("104", "105", "106"), EMERGENCIAS.map { it.marcar })
-        assertEquals(listOf("118", "52642266", "113", "80043434"), NUMEROS_ETECSA.map { it.marcar })
+        assertEquals(listOf("118", "52642266", "113", "114", "140", "80043434"), NUMEROS_ETECSA.map { it.marcar })
         assertTrue((EMERGENCIAS + NUMEROS_ETECSA).all { it.fuente.startsWith("https://") })
     }
 }

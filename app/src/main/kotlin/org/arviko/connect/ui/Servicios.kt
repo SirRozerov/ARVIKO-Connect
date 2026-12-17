@@ -27,7 +27,7 @@ import org.arviko.connect.core.designsystem.Iconos
 
 data class NumeroServicio(val nombre: String, val marcar: String, val mostrar: String, val gratis: Boolean, val fuente: String)
 
-// Solo números con fuente oficial revisada (10 dic 2026). Si se añade uno, poner su fuente.
+// Solo números con fuente oficial revisada (10 dic 2026; 114 y 140 el 16 dic 2026). Si se añade uno, poner su fuente.
 val EMERGENCIAS = listOf(
     NumeroServicio("Ambulancia", "104", "104", true, FUENTE_EMBAJADA),
     NumeroServicio("Bomberos", "105", "105", true, FUENTE_EMBAJADA),
@@ -37,6 +37,8 @@ val NUMEROS_ETECSA = listOf(
     NumeroServicio("Información comercial y atención al cliente", "118", "118", false, FUENTE_ETECSA),
     NumeroServicio("Atención a clientes de telefonía móvil", "52642266", "5264 2266", false, FUENTE_ETECSA),
     NumeroServicio("Información a abonados de telefonía fija", "113", "113", false, FUENTE_ETECSA),
+    NumeroServicio("Averías de telefonía fija", "114", "114", false, FUENTE_ETECSA),
+    NumeroServicio("Intermediación para personas sordas o con baja audición", "140", "140", false, FUENTE_ETECSA),
     NumeroServicio("Nauta Hogar: averías y soporte técnico", "80043434", "800 43434 · opción 3", false, FUENTE_NAUTA_HOGAR),
 )
 private const val FUENTE_EMBAJADA = "https://www.exteriores.gob.es/Embajadas/lahabana/es/ViajarA/Paginas/Recomendaciones-de-viaje.aspx"
@@ -58,8 +60,8 @@ fun NumerosServicio() {
         AlertDialog(onDismissRequest = { confirmar = null },
             title = { Text("¿Llamar al ${n.mostrar}?") },
             text = { Text("${n.nombre}. Puede tener costo según tu plan.") },
-            confirmButton = { TextButton(onClick = { confirmar = null; llamar(n) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Llamar") } },
-            dismissButton = { TextButton(onClick = { confirmar = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+            confirmButton = { TextButton(onClick = { confirmar = null; llamar(n) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Llamar") } },
+            dismissButton = { TextButton(onClick = { confirmar = null }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
     }
 }
 
@@ -72,11 +74,11 @@ private fun Lista(numeros: List<NumeroServicio>, alLlamar: (NumeroServicio) -> U
         val apilar = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
         val texto: @Composable () -> Unit = {
             Text(n.nombre, style = MaterialTheme.typography.bodyLarge)
-            Text(n.mostrar + if (n.gratis) " · gratis" else "", style = MaterialTheme.typography.bodyMedium, color = col.onSurfaceVariant)
+            Text(n.mostrar + if (n.gratis) " · sin costo" else "", style = MaterialTheme.typography.bodyMedium, color = col.onSurfaceVariant)
         }
         val boton: @Composable (Modifier) -> Unit = { m ->
-            FilledTonalButton(onClick = { alLlamar(n) }, modifier = m.heightIn(min = 48.dp)
-                .semantics { contentDescription = "Llamar a ${n.nombre}, ${n.mostrar}" }) {
+            FilledTonalButton(onClick = { alLlamar(n) }, modifier = (m.heightIn(min = 48.dp)
+                .semantics { contentDescription = "Llamar a ${n.nombre}, ${n.mostrar}" }).pulsable()) {
                 Icon(Iconos.Llamar, null); Text("Llamar", Modifier.padding(start = 6.dp))
             }
         }

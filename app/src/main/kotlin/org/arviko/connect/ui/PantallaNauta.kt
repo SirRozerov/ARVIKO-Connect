@@ -1,5 +1,6 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.layout.width
 import org.arviko.connect.core.designsystem.esNegroPuro
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.selection.selectable
@@ -138,7 +139,7 @@ fun abrirWeb(c: Context, url: String) =
     org.arviko.connect.telefonia.abrirSeguro(c, Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Instala un navegador para abrir esta página.")
 
 /** La última cuenta con la que se autenticó: queda elegida la próxima vez. */
-private fun ultimaCuenta(c: Context): String? = c.getSharedPreferences("nauta_ui", Context.MODE_PRIVATE).getString("ultima", null)
+internal fun ultimaCuenta(c: Context): String? = c.getSharedPreferences("nauta_ui", Context.MODE_PRIVATE).getString("ultima", null)
 private fun guardarUltima(c: Context, id: String) = c.getSharedPreferences("nauta_ui", Context.MODE_PRIVATE).edit()
     .putString("ultima", id).putLong("uso_$id", System.currentTimeMillis()).apply()
 /** Cuándo se usó por última vez cada cuenta en este teléfono (0 = nunca). */
@@ -196,7 +197,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
             Box(Modifier.size(8.dp).background(if (accion != null || estadoWifi == EstadoWifi.SinWifi) c.outline else ConnectTheme.estado.bien, CircleShape))
             Text(textoDeRed, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f).padding(start = 8.dp))
-            accion?.let { (texto, hacer) -> TextButton(onClick = hacer, modifier = Modifier.heightIn(min = 48.dp)) { Text(texto) } }
+            accion?.let { (texto, hacer) -> TextButton(onClick = hacer, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text(texto) } }
         }
         if (usables.isEmpty()) {
             // Sin cuentas: la misma pantalla, con un hueco para la primera cuenta.
@@ -260,7 +261,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
             }
         }
         TextButton(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
-            modifier = Modifier.heightIn(min = 48.dp)) { Text("+ Agregar cuenta") }
+            modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("+ Agregar cuenta") }
         run {
             BotonPrincipal(onClick = { actual?.let { guardarUltima(contexto, it.id); conectando = it } }, enabled = actual?.tieneContrasena == true,
                 modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 60.dp)) {
@@ -271,7 +272,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
 
     // Atajo directo: lo de pagar y consultar Nauta Hogar vive en «Más opciones».
     if (!mas) androidx.compose.material3.Surface(onClick = { mas = true }, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
-        border = bordeTarjeta(), modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+        border = bordeTarjeta(), modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).pulsable()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.Icon(Iconos.Inicio, null, tint = if (esNegroPuro()) c.secondary else c.onSurface, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -281,15 +282,15 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
             androidx.compose.material3.Icon(Iconos.Flecha, null, tint = c.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
-    TextButton(onClick = { mas = !mas }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (mas) "Menos opciones" else "Más opciones") }
+    TextButton(onClick = { mas = !mas }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text(if (mas) "Menos opciones" else "Más opciones") }
     if (mas) {
         Bloque("Ventana oficial", Iconos.Wifi) {
             Text("Si prefieres entrar tú en la web de ETECSA. ARVIKO no ve tu contraseña allí.",
                 style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             OutlinedButton(onClick = { abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443")) },
-                modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Abrir ventana oficial") }
+                modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp).pulsable()) { Text("Abrir ventana oficial") }
             OutlinedButton(onClick = { abrirWeb(contexto, url("portal_nauta", "https://www.nauta.cu")) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Gestionar en el Portal Nauta") }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pulsable()) { Text("Gestionar en el Portal Nauta") }
         }
         if (sesion.cuenta == null) ContadorDeSesion()
         Autocompletado()
@@ -307,8 +308,8 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
             title = { Text("¿Borrar «${cuenta.alias.ifBlank { cuenta.usuario }}»?") },
             text = { Text("Se borra de este teléfono con su contraseña. Tu cuenta en ETECSA no cambia.") },
             confirmButton = { TextButton(onClick = { alcance.launch { repo?.borrar(cuenta.id) }; borrando = null },
-                modifier = Modifier.heightIn(min = 48.dp)) { Text("Borrar", color = c.error) } },
-            dismissButton = { TextButton(onClick = { borrando = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+                modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Borrar", color = c.error) } },
+            dismissButton = { TextButton(onClick = { borrando = null }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
     }
 }
 
@@ -341,7 +342,7 @@ private fun ContadorDeSesion(modifier: Modifier = Modifier) {
             Text("Cierra la sesión en la ventana oficial: si no, el tiempo sigue corriendo.",
                 style = MaterialTheme.typography.bodySmall, color = ConnectTheme.estado.aviso)
             OutlinedButton(onClick = { ContadorSesion.terminar(contexto); inicio = null },
-                modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 48.dp)) { Text("Ya cerré la sesión") }
+                modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 48.dp).pulsable()) { Text("Ya cerré la sesión") }
         }
     }
 }
@@ -416,7 +417,7 @@ private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Mod
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(e.s)) {
-            OutlinedButton(onClick = cerrar, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancelar") }
+            OutlinedButton(onClick = cerrar, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable()) { Text("Cancelar") }
             BotonPrincipal(onClick = {
                 if (!UsuarioNauta.valido(usuario)) { error = "Escribe tu usuario Nauta completo, con @ y su dominio"; return@BotonPrincipal }
                 val clave = if (contrasena.isEmpty()) null else contrasena.toCharArray()
@@ -427,7 +428,7 @@ private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Mod
     }
 }
 
-private val FECHA = DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es"))
+private val FECHA = FECHA_LARGA
 
 @Composable
 private fun NautaHogar(hogar: MiNautaHogar?, repo: RepositorioNauta?) {
@@ -453,7 +454,7 @@ private fun NautaHogar(hogar: MiNautaHogar?, repo: RepositorioNauta?) {
                 Text(if (faltan == 0L) "Hoy toca pagar" else "Próximo pago: ${pago.format(FECHA)} (faltan $faltan días)",
                     style = MaterialTheme.typography.titleSmall, color = c.secondary, modifier = Modifier.padding(top = e.xs))
             }
-            OutlinedButton(onClick = { editando = true }, modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) {
+            OutlinedButton(onClick = { editando = true }, modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp).pulsable()) {
                 Text("Cambiar")
             }
         } else {
@@ -462,7 +463,7 @@ private fun NautaHogar(hogar: MiNautaHogar?, repo: RepositorioNauta?) {
             Text("Tu plan", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = e.s))
             planes.forEach { p ->
                 FilterChip(selected = elegido == p.id, onClick = { elegido = p.id },
-                    label = { Text("${p.nombre} · ${precioTexto(p.precio)} CUP") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
+                    label = { Text("${p.nombre} · ${precioTexto(p.precio)} CUP") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pulsable())
             }
             OutlinedTextField(dia, { dia = it.filter(Char::isDigit).take(2) }, label = { Text("Día del mes en que pagas (1 a 31)") },
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
@@ -479,7 +480,7 @@ private fun NautaHogar(hogar: MiNautaHogar?, repo: RepositorioNauta?) {
         BotonPrincipal(onClick = { abrirWeb(contexto, url("portal_nauta", "https://www.nauta.cu")) },
             modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp)) { Text("Ir al Portal Nauta") }
         OutlinedButton(onClick = { abrirWeb(contexto, url("etecsa_hogar", "https://www.etecsa.cu")) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Ver planes de Nauta Hogar") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pulsable()) { Text("Ver planes de Nauta Hogar") }
     }
 }
 
@@ -510,7 +511,7 @@ private fun Autocompletado(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp))
             OutlinedButton(onClick = { pedirAutocompletado(contexto) },
-                modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 48.dp)) { Text("Activar autocompletado") }
+                modifier = Modifier.fillMaxWidth().padding(top = ConnectTheme.espaciado.s).heightIn(min = 48.dp).pulsable()) { Text("Activar autocompletado") }
         }
     }
 }
@@ -533,11 +534,11 @@ internal fun DialogoCierre(s: SesionDirecta, alcance: kotlinx.coroutines.Corouti
         },
         confirmButton = {
             if (reintentar) BotonPrincipal(onClick = { s.cerrar(alcance) }) { Text("Volver a intentar") }
-            else TextButton(onClick = { s.cierre = null }) { Text("Entendido") }
+            else TextButton(onClick = { s.cierre = null }, modifier = Modifier.pulsable()) { Text("Entendido") }
         },
         dismissButton = {
-            if (portal) TextButton(onClick = { s.cierre = null; abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443")) }) { Text("Abrir el portal") }
-            else if (reintentar) TextButton(onClick = { s.cierre = null; org.arviko.connect.nauta.NautaDirecto.olvidar(contexto); s.refrescar() }) {
+            if (portal) TextButton(onClick = { s.cierre = null; abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443")) }, modifier = Modifier.pulsable()) { Text("Abrir el portal") }
+            else if (reintentar) TextButton(onClick = { s.cierre = null; org.arviko.connect.nauta.NautaDirecto.olvidar(contexto); s.refrescar() }, modifier = Modifier.pulsable()) {
                 Text("Olvidar esta sesión")
             }
         })
@@ -635,17 +636,16 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
     s.mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
     val hora = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
     androidx.compose.material3.OutlinedButton(onClick = { verAviso = true }, shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).pulsable()) {
         Icon(Iconos.Reloj, null, Modifier.size(20.dp))
         Text(aviso?.let { (cuando, cierra) -> (if (cierra) "Se cierra sola a las " else "Aviso a las ") +
             hora.format(java.time.Instant.ofEpochMilli(cuando).atZone(java.time.ZoneId.systemDefault())) } ?: "Aviso de tiempo",
             style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
     }
-    val toque = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    BotonPrincipal(onClick = { confirmarCierre = true }, enabled = !s.trabajando, interactionSource = toque, shape = RoundedCornerShape(20.dp),
+    BotonConEspera(if (s.trabajando) EstadoEspera.ESPERANDO else EstadoEspera.REPOSO, onClick = { confirmarCierre = true },
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ROJO_CIERRE, contentColor = BLANCO),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).rebote(toque)) {
-        Text(if (s.trabajando) "Cerrando…" else "Cerrar sesión", style = MaterialTheme.typography.titleMedium)
+        modifier = Modifier.fillMaxWidth(), alto = 60.dp, descripcionEspera = "Cerrando la sesión") {
+        Text("Cerrar sesión", style = MaterialTheme.typography.titleMedium)
     }
     Text("Cierra la sesión al terminar para no gastar tiempo de tu cuenta.", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -655,7 +655,7 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
         text = { Text("Se desconecta internet de esta Wi-Fi y deja de contar tu tiempo.") },
         confirmButton = { BotonPrincipal(onClick = { confirmarCierre = false; cerrar() },
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Cerrar sesión") } },
-        dismissButton = { TextButton(onClick = { confirmarCierre = false }) { Text("Seguir conectado") } })
+        dismissButton = { TextButton(onClick = { confirmarCierre = false }, modifier = Modifier.pulsable()) { Text("Seguir conectado") } })
 
     if (verAviso) HojaAvisoTiempo(aviso, alCerrar = { verAviso = false }, alGuardar = { min, cierra ->
         org.arviko.connect.nauta.AvisoNauta.programar(contexto, min, cierra); aviso = org.arviko.connect.nauta.AvisoNauta.actual(contexto); verAviso = false
@@ -815,7 +815,7 @@ internal fun ContenidoAvisoTiempo(actual: Pair<Long, Boolean>?, alGuardar: (Int,
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(15, 30, 60).forEach { m ->
                     androidx.compose.material3.FilterChip(selected = propio.isBlank() && minutos == m, onClick = { minutos = m; propio = "" },
-                        label = { Text("$m min") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp))
+                        label = { Text("$m min") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable())
                 }
             }
             androidx.compose.material3.OutlinedTextField(propio, { propio = it.filter(Char::isDigit).take(3) }, singleLine = true,
@@ -833,7 +833,7 @@ internal fun ContenidoAvisoTiempo(actual: Pair<Long, Boolean>?, alGuardar: (Int,
             BotonPrincipal(onClick = { alGuardar(elegidos, cierra) }, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text("Avisarme en $elegidos min", style = MaterialTheme.typography.titleSmall)
             }
-            if (actual != null) TextButton(onClick = alQuitar, modifier = Modifier.fillMaxWidth()) { Text("Quitar el aviso") }
+            if (actual != null) TextButton(onClick = alQuitar, modifier = Modifier.fillMaxWidth().pulsable()) { Text("Quitar el aviso") }
         }
     }
 }
@@ -880,22 +880,28 @@ private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: (
         } },
         confirmButton = {
             when (r) {
-                null -> BotonPrincipal(enabled = !trabajando, onClick = {
+                null -> BotonConEspera(if (trabajando) EstadoEspera.ESPERANDO else EstadoEspera.REPOSO, onClick = {
                     trabajando = true
                     alcance.launch {
                         estado = org.arviko.connect.nauta.NautaDirecto.autenticar(contexto, cuenta)
                         trabajando = false; s.refrescar(); s.mensaje = null
                     }
-                }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (trabajando) "Entrando…" else "Autenticar") }
-                is org.arviko.connect.nauta.ResultadoLogin.Conectado -> BotonPrincipal(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
+                }, modifier = Modifier.width(160.dp), descripcionEspera = "Entrando") { Text("Autenticar") }
+                is org.arviko.connect.nauta.ResultadoLogin.Conectado -> {
+                    val vista = androidx.compose.ui.platform.LocalView.current
+                    LaunchedEffect(Unit) { vibrar(vista, true) }
+                    BotonPrincipal(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) {
+                        PalomitaDibujada(Modifier.padding(end = 6.dp), tamano = 20.dp, descripcion = null); Text("Listo")
+                    }
+                }
                 else -> BotonPrincipal(onClick = abrirOficial, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ventana oficial") }
             }
         },
         dismissButton = {
             if (r is org.arviko.connect.nauta.ResultadoLogin.SinCertificado && !activo)
-                TextButton(onClick = { pedirAutocompletado(contexto) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Activar autocompletado") }
+                TextButton(onClick = { pedirAutocompletado(contexto) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Activar autocompletado") }
             else if (r !is org.arviko.connect.nauta.ResultadoLogin.Conectado)
-                TextButton(onClick = alCerrar, enabled = !trabajando, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
+                TextButton(onClick = alCerrar, enabled = !trabajando, modifier = Modifier.heightIn(min = 48.dp).pulsable(!trabajando)) { Text("Cancelar") }
         })
 }
 

@@ -74,7 +74,8 @@ private val Oscuro = darkColorScheme(
     primary = Color(0xFF7AA2FF), onPrimary = Color(0xFF0B1A4D),
     primaryContainer = Color(0xFF2B3A86), onPrimaryContainer = Color(0xFFE3E9FF),
     secondary = Color(0xFF5EF0E6), onSecondary = Color(0xFF00302C),
-    secondaryContainer = Color(0xFF1F4B5E), onSecondaryContainer = Color(0xFFA6FFF2),
+    // Fondo de botones tonales, chips elegidos y SIM: azul ARVIKO, no verde azulado (Roz, 17 dic 2026). Blanco encima ≈ 6:1.
+    secondaryContainer = Color(0xFF0A5BD6), onSecondaryContainer = Color.White,
     tertiary = Color(0xFFFFD38A), onTertiary = Color(0xFF3A2600),
     // Premium ARVIKO (9 dic 2026): fondo casi negro azulado, tarjetas #0B1226 con borde fino #18223F.
     background = Color(0xFF01020B), onBackground = Color(0xFFF3F1FF),
@@ -88,20 +89,21 @@ private val Oscuro = darkColorScheme(
     errorContainer = Color(0xFF4A1620), onErrorContainer = Color(0xFFFFDAD6),
 )
 
+// Claro con contraste (Roz, 17 dic 2026: el anterior «se veía horrible»): fondo gris azulado, tarjetas blancas con borde
+// visible y todos los acentos en azul ARVIKO (antes el secundario era verde azulado). Textos secundarios ≥ 4,5:1.
 private val Claro = lightColorScheme(
-    primary = Color(0xFF2F5BEA), onPrimary = Color.White,
-    primaryContainer = Color(0xFFDDE6FF), onPrimaryContainer = Color(0xFF10225C),
-    secondary = Color(0xFF007C86), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDFF7F2), onSecondaryContainer = Color(0xFF0E5E55),
-    tertiary = Color(0xFFB06A00), onTertiary = Color.White,
-    // Claro premium: fondo azul muy pálido, tarjetas blancas con borde fino.
-    background = Color(0xFFF4F7FF), onBackground = Color(0xFF14183A),
-    surface = Color(0xFFF4F7FF), onSurface = Color(0xFF14183A),
-    surfaceVariant = Color(0xFFE8EEFD), onSurfaceVariant = Color(0xFF4A5275),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF9FBFF),
-    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEEF2FD),
-    surfaceContainerHighest = Color(0xFFE2E9FA),
-    outline = Color(0xFFB9C4E0), outlineVariant = Color(0xFFDCE3F4),
+    primary = Color(0xFF0A5BD6), onPrimary = Color.White,
+    primaryContainer = Color(0xFFD6E4FF), onPrimaryContainer = Color(0xFF062A6B),
+    secondary = Color(0xFF0A5BD6), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDCE8FF), onSecondaryContainer = Color(0xFF0B2C7A),
+    tertiary = Color(0xFF9A5C00), onTertiary = Color.White,
+    background = Color(0xFFE8EDF7), onBackground = Color(0xFF0F1433),
+    surface = Color(0xFFE8EDF7), onSurface = Color(0xFF0F1433),
+    surfaceVariant = Color(0xFFDDE4F3), onSurfaceVariant = Color(0xFF3B4466),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF4F6FC),
+    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFF0F3FA),
+    surfaceContainerHighest = Color(0xFFDCE3F2),
+    outline = Color(0xFF8E9AC0), outlineVariant = Color(0xFFC3CDE6),
     error = Color(0xFFC62828), onError = Color.White,
     errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
 )

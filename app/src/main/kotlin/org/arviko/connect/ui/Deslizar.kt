@@ -106,6 +106,11 @@ fun vibrar(vista: View, bien: Boolean) {
     vista.performHapticFeedback(efecto)
 }
 
+/** El toque ligero de un botón: CONTEXT_CLICK existe desde Android 6, así que no hace falta otro camino. */
+fun vibrarToque(vista: View) {
+    if (Preferencias.vibrar(vista.context)) vista.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+}
+
 /** Si el monto pasa el límite elegido en Ajustes, pide huella o el bloqueo del teléfono antes de seguir. */
 fun conVerificacion(c: android.content.Context, centimos: Long, titulo: String, seguir: () -> Unit) {
     var a: android.content.Context? = c

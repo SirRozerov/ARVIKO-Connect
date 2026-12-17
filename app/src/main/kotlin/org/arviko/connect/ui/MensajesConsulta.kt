@@ -21,8 +21,15 @@ import java.util.Locale
  */
 
 private val ES = Locale.forLanguageTag("es")
-internal val FECHA_LARGA: DateTimeFormatter = DateTimeFormatter.ofPattern("d 'de' MMMM", ES)
-internal val FECHA_CORTA: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", ES)
+internal val FECHA_LARGA: DateTimeFormatter = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", ES)
+
+// Meses escritos a mano: según la versión de Android, el «MMM» en español sale con punto («dic.») o sin él.
+private val MESES_CORTOS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+    .withIndex().associate { (i, m) -> (i + 1).toLong() to m }
+internal val FECHA_CORTA: DateTimeFormatter = java.time.format.DateTimeFormatterBuilder()
+    .appendValue(java.time.temporal.ChronoField.DAY_OF_MONTH).appendLiteral(' ')
+    .appendText(java.time.temporal.ChronoField.MONTH_OF_YEAR, MESES_CORTOS).appendLiteral(' ')
+    .appendValue(java.time.temporal.ChronoField.YEAR, 4).toFormatter(ES)
 
 /**
  * Qué enseñar sobre la próxima recarga. Manda la respuesta de ETECSA (*222*732#); sin ella, el

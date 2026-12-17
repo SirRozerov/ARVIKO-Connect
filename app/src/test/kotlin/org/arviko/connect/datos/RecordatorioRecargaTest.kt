@@ -33,7 +33,7 @@ class RecordatorioRecargaTest {
 
     @Test fun textoSegunLosDiasQueFaltan() {
         assertEquals("Ya puedes recargar", AvisoRecarga.textoAviso(desde, desde).first)
-        assertEquals("Mañana, 29 de diciembre, ETECSA te deja recargar de nuevo.", AvisoRecarga.textoAviso(desde, desde.minusDays(1)).second)
-        assertEquals("El 29 de diciembre (en 2 días) ETECSA te deja recargar de nuevo.", AvisoRecarga.textoAviso(desde, desde.minusDays(2)).second)
+        assertEquals("Mañana, 29 de diciembre de 2026, ETECSA te deja recargar de nuevo.", AvisoRecarga.textoAviso(desde, desde.minusDays(1)).second)
+        assertEquals("El 29 de diciembre de 2026 (en 2 días) ETECSA te deja recargar de nuevo.", AvisoRecarga.textoAviso(desde, desde.minusDays(2)).second)
     }
 }

@@ -84,8 +84,10 @@ class Funciones030DatosTest {
         assertEquals(Traje.GAFAS, Trajes.elegido(c))
         borrarTodo()
         assertEquals(Traje.NORMAL, Trajes.elegido(c))
-        assertTrue(Traje.entries.all { Trajes.desbloqueado(Traje.NORMAL, emptySet()) && (it == Traje.NORMAL || Trajes.logroDe(it) != null) })
-        assertEquals("cada logro da un traje distinto", Traje.entries.size - 1, Traje.entries.mapNotNull(Trajes::logroDe).toSet().size)
+        val deLogro = Traje.entries.filterNot { it.deFecha }
+        assertTrue(deLogro.all { Trajes.desbloqueado(Traje.NORMAL, emptySet()) && (it == Traje.NORMAL || Trajes.logroDe(it) != null) })
+        assertEquals("cada logro da un traje distinto", deLogro.size - 1, deLogro.mapNotNull(Trajes::logroDe).toSet().size)
+        assertTrue("los de fecha no se eligen", Traje.entries.filter { it.deFecha }.none { Trajes.elegir(c, it) })
     }
 
     @Test fun laCaraDelWidgetEsNitidaYPequena() {

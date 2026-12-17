@@ -21,6 +21,12 @@ object Preferencias {
         org.arviko.connect.widget.WidgetSaldo.actualizar(c)
     }
 
+    fun taparAlSalir(c: Context) = p(c).getBoolean("tapar_al_salir", false)
+    fun ponerTaparAlSalir(c: Context, v: Boolean) = poner(c, "tapar_al_salir", v)
+    fun alSalirDeLaApp(c: Context) {
+        if (taparAlSalir(c) && !ocultarMontos(c)) ponerOcultarMontos(c, true)
+    }
+
     fun vibrar(c: Context) = p(c).getBoolean("vibrar", true)
     fun ponerVibrar(c: Context, v: Boolean) = poner(c, "vibrar", v)
 

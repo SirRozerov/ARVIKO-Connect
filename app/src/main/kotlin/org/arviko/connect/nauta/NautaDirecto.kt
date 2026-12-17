@@ -165,6 +165,7 @@ object NautaDirecto {
         }
         if (r is ResultadoLogin.Conectado) {
             SesionNauta.guardar(c, cuenta, r.sesion)
+            ReconexionNauta.alEntrar(c)
             r.sesion?.let { d -> runCatching { PortalNauta.tiempoRestante(TransporteWifi(red), d) }.getOrNull()?.let { SesionNauta.guardarRestante(c, it) } }
             ContadorSesion.iniciar(c, titulo = "Conectado con ${cuenta.alias}", alias = cuenta.alias.ifBlank { "Cuenta Nauta" })
             withContext(Dispatchers.Main) { org.arviko.connect.datos.Logros.conseguir(c, org.arviko.connect.datos.Logro.PRIMERA_NAUTA) }

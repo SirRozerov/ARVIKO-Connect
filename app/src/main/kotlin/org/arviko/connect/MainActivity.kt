@@ -16,8 +16,15 @@ import org.arviko.connect.ui.PrimerArranque
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val bloqueo get() = Bloqueo.de(this)
 
-    override fun onStart() { super.onStart(); bloqueo.alVolver(); protegerPantalla() }
-    override fun onStop() { super.onStop(); bloqueo.alSalir() }
+    override fun onStart() {
+        super.onStart(); bloqueo.alVolver(); protegerPantalla()
+        org.arviko.connect.red.VelocidadServicio.iniciar(this)
+    }
+    override fun onStop() {
+        super.onStop()
+        bloqueo.alSalir()
+        if (!isChangingConfigurations) org.arviko.connect.datos.Preferencias.alSalirDeLaApp(this)
+    }
 
     /** Con PIN: la app no sale en capturas ni en la vista de apps recientes. */
     fun protegerPantalla() {
@@ -59,10 +66,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) {
             org.arviko.connect.ui.Favoritos.recibir(intent)
+            org.arviko.connect.ui.IrAPestana.recibir(intent)
             val app = applicationContext
             // Fuera del hilo principal: preparar WorkManager y leer sus ajustes retrasaba el primer dibujo en móviles lentos.
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 org.arviko.connect.acerca.AvisoVersion.programar(app)
+                runCatching { org.arviko.connect.red.AvisosRed.restaurar(app) }
+                runCatching { org.arviko.connect.widget.WidgetSaldo.actualizar(app) }
                 runCatching { org.arviko.connect.ui.limpiarCompartidos(app) }
                 org.arviko.connect.acerca.VersionNueva.alAbrir(app, hayInternet = org.arviko.connect.ui.conexionActual(app) != null)
             }
@@ -80,5 +90,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         org.arviko.connect.ui.Favoritos.recibir(intent)
+        org.arviko.connect.ui.IrAPestana.recibir(intent)
     }
 }

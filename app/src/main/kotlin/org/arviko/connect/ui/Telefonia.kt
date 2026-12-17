@@ -514,7 +514,7 @@ fun ConTelefonia(contenido: @Composable () -> Unit) {
                     Text("ARVIKO solo lo usa para las consultas que tú pulses. No hace llamadas ni compras por su cuenta.")
                 } },
                 confirmButton = { BotonPrincipal(onClick = { t.pedirPermiso() }) { Text("Dar permiso") } },
-                dismissButton = { TextButton(onClick = { t.pendiente = null; t.alMarcador(codigo) }) { Text("Marcar yo") } })
+                dismissButton = { TextButton(onClick = { t.pendiente = null; t.alMarcador(codigo) }, modifier = Modifier.pulsable()) { Text("Marcar yo") } })
         }
     }
 }
@@ -523,18 +523,27 @@ fun ConTelefonia(contenido: @Composable () -> Unit) {
 @Composable
 fun ElegirSim(t: Telefonia) {
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { t.refrescarSims() }
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    @Suppress("UNUSED_VARIABLE") val v = org.arviko.connect.datos.SimsPersonales.version
+    var editando by remember { mutableStateOf<org.arviko.connect.telefonia.Sim?>(null) }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         t.sims.forEach { s ->
             FilterChip(selected = s.subId == t.sim?.subId, onClick = { t.elegir(s) },
-                label = { Text(if (t.sims.size > 1) "SIM ${s.ranura} · ${s.nombre}" else s.nombre) },
-                modifier = Modifier.heightIn(min = 48.dp))
+                label = { Text(org.arviko.connect.datos.SimsPersonales.etiqueta(contexto, s, t.sims.size > 1)) },
+                leadingIcon = { PuntoSim(s) },
+                modifier = Modifier.heightIn(min = 48.dp).pulsable())
+        }
+        if (t.sims.size > 1) TextButton(onClick = { editando = t.sim }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
+            Text("Nombre y color")
         }
         if (t.hayVariasRanuras && !t.puedeListarSims) {
-            TextButton(onClick = { permiso.launch(Manifest.permission.READ_PHONE_STATE) }, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = { permiso.launch(Manifest.permission.READ_PHONE_STATE) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
                 Text("Ver mis dos SIM")
             }
         }
     }
+    if (t.sims.size > 1) AvisoSimCambiada(t.sim)
+    editando?.let { s -> DialogoNombreSim(s) { editando = null } }
 }
 
 /** La cola de «Actualizar todo» sigue tras un fallo suelto; se para si no tiene sentido seguir. */

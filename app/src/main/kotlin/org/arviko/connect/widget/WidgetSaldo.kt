@@ -46,6 +46,7 @@ class WidgetSaldo : AppWidgetProvider() {
 
         /** Tras cada consulta: repinta los widgets que haya. */
         fun actualizar(c: Context) {
+            org.arviko.connect.datos.NotificacionSaldo.actualizar(c)
             val app = c.applicationContext
             val am = AppWidgetManager.getInstance(app) ?: return
             val ids = am.getAppWidgetIds(ComponentName(app, WidgetSaldo::class.java))
@@ -127,7 +128,7 @@ class WidgetSaldo : AppWidgetProvider() {
             }
             if (arviko.isNotEmpty()) {
                 val estado = org.arviko.connect.ui.caraSaldo(saldo?.respuesta)
-                val cara = caraWidget(estado, org.arviko.connect.datos.Trajes.elegido(c))
+                val cara = caraWidget(estado, org.arviko.connect.datos.Trajes.actual(c))
                 val fecha = saldo?.fechaMs?.let { "Consultado el " + HORA.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) } ?: "Toca para consultar"
                 val a = vistaArviko(c, estado, cara, d.saldo, fecha).apply { abrir?.let { setOnClickPendingIntent(R.id.arviko_raiz, it) } }
                 arviko.forEach { am.updateAppWidget(it, a) }

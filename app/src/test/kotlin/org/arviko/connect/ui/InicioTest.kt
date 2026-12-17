@@ -11,6 +11,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToLog
@@ -30,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -60,12 +62,14 @@ class InicioTest {
     )
 
     private var fallo: RespuestaUssd.Fallida? = null
+    private val enviados = mutableListOf<String>()
     private lateinit var base: BaseConnect
 
     private fun preparar(espera: CompletableDeferred<Unit>? = null) {
         base = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), BaseConnect::class.java).allowMainThreadQueries().build()
         RepositorioDestinatarios.ponerParaPruebas(RepositorioDestinatarios(base.destinatarios()))
         RepositorioConsultas.ponerParaPruebas(RepositorioConsultas(base.consultas(), { _, codigo ->
+            enviados += codigo
             espera?.await()
             fallo ?: RespuestaUssd.Correcta(respuestas[codigo] ?: "Respuesta de prueba")
         }, comprasDao = base.compras()))
@@ -101,16 +105,42 @@ class InicioTest {
         // Saldo, Bono, Datos, Minutos y SMS.
         // Sin datos: un estado honesto, sin cifras inventadas.
         regla.onNodeWithText("Toca para consultar tu saldo").assertExists()
-        regla.onAllNodesWithText("Consultar").fetchSemanticsNodes().let { check(it.size == 3) { "${it.size}" } } // Datos, Minutos y SMS
+        regla.onAllNodesWithText("Sin datos").fetchSemanticsNodes().let { check(it.size == 3) { "${it.size}" } } // Datos, Minutos y SMS
         // Ningún código USSD a la vista.
         check(regla.onAllNodesWithText("*222", substring = true).fetchSemanticsNodes().isEmpty())
         guardar("vacio")
     }
 
+    /** Roz (17 dic 2026): tocar la tarjeta del saldo abre el detalle y no pregunta nada a ETECSA. */
+    @Test fun tocarLaTarjetaAbreElDetalleSinConsultar() {
+        preparar()
+        regla.onNodeWithTag("saldo").performClick()
+        esperarTexto("Lo último que te dijo ETECSA")
+        check(enviados.isEmpty()) { enviados.toString() }
+        regla.onNodeWithContentDescription("Volver").performClick()
+        avanzar(); avanzar()
+        check(enviados.isEmpty()) { enviados.toString() }
+    }
+
+    /** Roz (17 dic 2026): en Inicio, deslizar a la derecha desde el centro abre el menú; hacia arriba no. */
+    @Test fun deslizarALaDerechaAbreElMenu() {
+        preparar()
+        val github = { regla.onAllNodesWithText("Código en GitHub").fetchSemanticsNodes().any { n ->
+            n.boundsInRoot.left >= 0f && n.boundsInRoot.right > 0f && n.boundsInRoot.left < 400f } }
+        check(!github())
+        regla.onNodeWithTag("saldo").performTouchInput { swipeUp() }
+        repeat(10) { avanzar() }
+        check(!github())
+        regla.onNodeWithTag("saldo").performTouchInput { swipeRight(startX = centerX - 80f, endX = centerX + 200f, durationMillis = 300) }
+        repeat(20) { avanzar() }
+        check(github()) { "el menú no se abrió" }
+        check(enviados.isEmpty())
+    }
+
     @Test fun saldoConsultandoYAviso() {
         val espera = CompletableDeferred<Unit>()
         preparar(espera)
-        regla.onNodeWithTag("saldo").performClick()
+        regla.onNodeWithContentDescription("Consultar saldo").performScrollTo().performClick()
         esperarTexto("Preguntando a ETECSA…")
         guardar("consultando")
         espera.complete(Unit)
@@ -123,7 +153,7 @@ class InicioTest {
     /** Fallo de Roz (11 dic 2026): la Bolsa Diaria no salía porque ningún botón pedía *222*328#. */
     @Test fun saldoTraeTambienLaBolsaDiaria() {
         preparar()
-        regla.onNodeWithTag("saldo").performClick()
+        regla.onNodeWithContentDescription("Consultar saldo").performScrollTo().performClick()
         esperarTexto("Tu saldo es de 250,00 CUP")
         // *222*328# va detrás en la cola, callada: no cambia el aviso de saldo y el dato queda guardado.
         val consultas = base.consultas()
@@ -140,7 +170,7 @@ class InicioTest {
     @Test fun sinSenalDiceQuePasaYOfreceSalida() {
         fallo = RespuestaUssd.Fallida("No hay señal o la red no deja consultar ahora.", org.arviko.connect.telefonia.Salida.MARCADOR)
         preparar()
-        regla.onNodeWithTag("saldo").performClick()
+        regla.onNodeWithContentDescription("Consultar saldo").performScrollTo().performClick()
         esperarTexto("No se pudo consultar")
         regla.onNodeWithText("No hay señal", substring = true).assertExists()
         regla.onNodeWithText("Reintentar").assertExists()
@@ -160,8 +190,11 @@ class InicioTest {
         esperarTexto("¿Comprar Combinado 6 GB por 360 CUP con la SIM")
         regla.onNodeWithText("Cancelar").performClick()
         repeat(5) { avanzar() }
-        // El atajo del icono con la consulta de saldo.
+        // El atajo del icono con la consulta de saldo: solo abre la pregunta; consulta al tocar.
         Favoritos.recibir(android.content.Intent().putExtra(Favoritos.EXTRA, "c:SALDO"))
+        esperarTexto("¿Consultar saldo?")
+        regla.onAllNodesWithText("Tu saldo es de 250,00 CUP").assertCountEquals(0)
+        regla.onAllNodesWithText("Consultar").onLast().performClick()
         esperarTexto("Tu saldo es de 250,00 CUP")
         // Un atajo con algo fuera del catálogo no hace nada.
         Favoritos.recibir(android.content.Intent().putExtra(Favoritos.EXTRA, "p:*133*1*1*1#"))
@@ -171,12 +204,12 @@ class InicioTest {
 
     @Test fun etecsaOcupadaNoBorraElUltimoSaldo() {
         preparar()
-        regla.onNodeWithTag("saldo").performClick()
+        regla.onNodeWithContentDescription("Consultar saldo").performScrollTo().performClick()
         esperarTexto("Tu saldo es de 250,00 CUP")
         regla.onNodeWithText("Cerrar").performClick()
         repeat(40) { avanzar() }
         fallo = RespuestaUssd.Fallida(org.arviko.connect.telefonia.ETECSA_OCUPADA)
-        regla.onNodeWithTag("saldo").performClick()
+        regla.onNodeWithContentDescription("Consultar saldo").performScrollTo().performClick()
         esperarTexto("ETECSA está ocupada")
         regla.onNodeWithText("250,00").assertExists()
     }

@@ -55,14 +55,14 @@ enum class SeccionMenu(val titulo: String, val icono: ImageVector) {
 }
 
 @Composable
-fun ContenidoMenu(pestana: Pestana, seccion: SeccionMenu?, alElegirPestana: (Pestana) -> Unit, alElegirSeccion: (SeccionMenu) -> Unit) {
+fun ContenidoMenu(pestana: Pestana, seccion: SeccionMenu?, alElegirPestana: (Pestana) -> Unit, alElegirSeccion: (SeccionMenu) -> Unit, abierto: Boolean = true) {
     val c = LocalContext.current
     val urls = remember { CargadorCatalogo.incluido().urlsOficiales.associateBy { it.id } }
     val colores = NavigationDrawerItemDefaults.colors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer)
     ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Mascota(EstadoMascota.EXITO, tamano = 52.dp)
+                ArvikoTocable(EstadoMascota.ALEGRE, tamano = 52.dp)
                 Column(Modifier.padding(start = 12.dp)) {
                     Text("ARVIKO Connect", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() })
@@ -70,14 +70,14 @@ fun ContenidoMenu(pestana: Pestana, seccion: SeccionMenu?, alElegirPestana: (Pes
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            listOf(Pestana.INICIO, Pestana.COMPRAR, Pestana.NAUTA).forEach { p ->
+            listOf(Pestana.INICIO, Pestana.COMPRAR, Pestana.NAUTA).forEachIndexed { i, p ->
                 NavigationDrawerItem(label = { Text(p.titulo) }, icon = { Icon(p.icono, null) }, colors = colores,
-                    selected = seccion == null && pestana == p, onClick = { alElegirPestana(p) })
+                    selected = seccion == null && pestana == p, onClick = { alElegirPestana(p) }, modifier = Modifier.aparecerCuando(abierto, i))
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SeccionMenu.entries.forEach { s ->
+            SeccionMenu.entries.forEachIndexed { i, s ->
                 NavigationDrawerItem(label = { Text(s.titulo) }, icon = { Icon(s.icono, null) }, colors = colores,
-                    selected = seccion == s, onClick = { alElegirSeccion(s) })
+                    selected = seccion == s, onClick = { alElegirSeccion(s) }, modifier = Modifier.aparecerCuando(abierto, i + 3))
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("Se abren en tu navegador", style = MaterialTheme.typography.labelMedium,
@@ -86,6 +86,8 @@ fun ContenidoMenu(pestana: Pestana, seccion: SeccionMenu?, alElegirPestana: (Pes
                 NavigationDrawerItem(label = { Text(nombre) }, icon = { Icon(Iconos.Web, null) }, selected = false,
                     onClick = { abrirOficial(c, url) })
             }
+            NavigationDrawerItem(label = { Text("Código en GitHub") }, icon = { Icon(Iconos.Github, null) }, selected = false,
+                onClick = { abrirWeb(c, org.arviko.connect.acerca.Enlaces.GITHUB) })
         }
     }
 }
@@ -115,6 +117,7 @@ fun PaginaSeccion(seccion: SeccionMenu, modifier: Modifier = Modifier) {
             SeccionMenu.RED -> PantallaRed()
             SeccionMenu.ESTADO -> PantallaEstado()
             SeccionMenu.AYUDA -> {
+                GuiaInstalacion()
                 Bloque("Mensajes de ETECSA", Iconos.Info) {
                     Text("Lo que significa cada aviso que ETECSA ha mandado en nuestras pruebas, y qué hacer.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -140,7 +143,7 @@ private fun ConsultasRapidas() {
         CONSULTAS.forEach { (tipo, nombre) ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(nombre, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                androidx.compose.material3.TextButton(enabled = t != null, modifier = Modifier.heightIn(min = 48.dp),
+                androidx.compose.material3.TextButton(enabled = t != null, modifier = Modifier.heightIn(min = 48.dp).pulsable(t != null),
                     onClick = { codigos[idDe(tipo)]?.let { t?.consultar(tipo, it.codigo) } }) { Text("Consultar") }
             }
         }

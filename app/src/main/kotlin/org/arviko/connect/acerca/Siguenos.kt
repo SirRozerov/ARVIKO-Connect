@@ -1,5 +1,6 @@
 package org.arviko.connect.acerca
 
+import org.arviko.connect.ui.pulsable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawBehind
@@ -103,7 +104,7 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
                     text = { Text(r.v.notas.ifBlank { "Hay una versión nueva de ARVIKO Connect." } +
                         "\n\nSe abrirá la descarga en tu navegador; Android te pedirá permiso para instalarla. Tus datos se quedan.") },
                     confirmButton = { BotonPrincipal(onClick = { abrirWeb(c, r.v.url); resultado = null }) { Text("Descargar") } },
-                    dismissButton = { TextButton(onClick = { resultado = null }) { Text("Ahora no") } },
+                    dismissButton = { TextButton(onClick = { resultado = null }, modifier = Modifier.pulsable()) { Text("Ahora no") } },
                 )
                 else -> {}
             }
@@ -126,7 +127,7 @@ fun AjustesAvisoVersion() {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp).androidx_grupo(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AvisoVersion.OPCIONES_HORAS.forEach { h ->
                 androidx.compose.material3.FilterChip(selected = h == horas, onClick = { horas = h; AvisoVersion.guardar(c, aviso, soloWifi, h) },
-                    label = { Text("$h h") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp))
+                    label = { Text("$h h") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable())
             }
         }
         FilaInterruptor("Solo con Wi-Fi", "Para no gastar datos móviles.", soloWifi) {
@@ -147,18 +148,17 @@ fun BloqueSiguenos(modifier: Modifier = Modifier) {
         // Con letra muy grande, un botón por fila: dos juntos cortaban «Instagram».
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             maxItemsInEachRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 1 else 2) {
-            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.INSTAGRAM) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.INSTAGRAM) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable()) {
                 androidx.compose.material3.Icon(Iconos.Instagram, null, Modifier.size(18.dp)); Text("  Instagram", maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp))
             }
-            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WHATSAPP) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WHATSAPP) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable()) {
                 androidx.compose.material3.Icon(Iconos.Whatsapp, null, Modifier.size(18.dp)); Text("  Canal", maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp))
             }
         }
-        FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WEB) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp)) {
+        FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WEB) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).pulsable()) {
             androidx.compose.material3.Icon(Iconos.Web, null, Modifier.size(18.dp)); Text("  Página web")
         }
-        // Mientras el código de Connect sea privado, lleva al perfil de GitHub (Enlaces.GITHUB).
-        OutlinedButton(onClick = { abrirWeb(c, Enlaces.GITHUB) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp)) {
+        OutlinedButton(onClick = { abrirWeb(c, Enlaces.GITHUB) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).pulsable()) {
             androidx.compose.material3.Icon(Iconos.Github, null, Modifier.size(18.dp)); Text("  Código en GitHub")
         }
     }
@@ -179,8 +179,7 @@ private fun FilaInterruptor(titulo: String, detalle: String, valor: Boolean, cam
 
 /** Correo del proyecto para fallos e ideas (el mismo que ARVIKO Shop). */
 const val CORREO = "arviko.app@gmail.com"
-/** Incidencias en GitHub: null mientras el repositorio de Connect sea privado (el botón no sale). */
-val GITHUB_INCIDENCIAS: String? = null
+val GITHUB_INCIDENCIAS: String? = Enlaces.GITHUB + "/issues"
 
 /** Texto del correo: solo versión de la app y de Android; la persona lo ve y lo cambia antes de enviar. */
 fun cuerpoCorreo(versionApp: String, android: Int, modelo: String? = null, registro: List<String>? = null) = buildString {
@@ -225,7 +224,7 @@ fun BloqueReportar(modifier: Modifier = Modifier) {
         }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Escribir por correo") }
         Text(CORREO, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         GITHUB_INCIDENCIAS?.let { url ->
-            androidx.compose.material3.OutlinedButton(onClick = { abrirWeb(c, url) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp)) {
+            androidx.compose.material3.OutlinedButton(onClick = { abrirWeb(c, url) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).pulsable()) {
                 Text("Reportar en GitHub (con cuenta)")
             }
         }
@@ -250,8 +249,8 @@ fun BloquePrivacidad(modifier: Modifier = Modifier) {
 fun BotonesLegales(modifier: Modifier = Modifier) {
     val c = LocalContext.current
     androidx.compose.foundation.layout.Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { abrirWeb(c, Enlaces.PRIVACIDAD) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Privacidad") }
-        OutlinedButton(onClick = { abrirWeb(c, Enlaces.TERMINOS) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Términos") }
+        OutlinedButton(onClick = { abrirWeb(c, Enlaces.PRIVACIDAD) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable()) { Text("Privacidad") }
+        OutlinedButton(onClick = { abrirWeb(c, Enlaces.TERMINOS) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable()) { Text("Términos") }
     }
 }
 

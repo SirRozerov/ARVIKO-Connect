@@ -70,6 +70,7 @@ class RepositorioNauta(private val dao: CuentasDao, private val cifrador: Cifrad
     }
 
     suspend fun borrar(id: String) = dao.borrar(id)
+    suspend fun una(id: String) = dao.una(id)
 
     suspend fun guardarHogar(planId: String?, diaPago: Int?) {
         require(diaPago == null || diaPago in 1..31)

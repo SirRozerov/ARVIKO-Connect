@@ -1,5 +1,6 @@
 package org.arviko.connect.acerca
 
+import org.arviko.connect.ui.pulsable
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,7 +74,7 @@ fun TarjetaVersionNueva(modifier: Modifier = Modifier) {
                     org.arviko.connect.telefonia.abrirSeguro(c, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)),
                         "Instala un navegador para abrir este enlace.")
                 }, modifier = Modifier.heightIn(min = 48.dp)) { androidx.compose.material3.Text("Descargar") }
-                androidx.compose.material3.TextButton(onClick = { VersionNueva.descartar(c) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                androidx.compose.material3.TextButton(onClick = { VersionNueva.descartar(c) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
                     androidx.compose.material3.Text("Ahora no")
                 }
             }

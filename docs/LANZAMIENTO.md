@@ -3,6 +3,14 @@
 Objetivo: quien actualiza **no pierde nada** (cuentas Nauta con su contraseña, ajustes, frecuentes,
 favoritos, historial). Android solo conserva los datos si el APK nuevo se instala **encima** del anterior.
 
+## Copia de la llave (sin ella no hay actualizaciones)
+
+Si se pierde `~/.config/arviko/connect-firma.jks` (o su `.properties` con las contraseñas), ninguna versión
+nueva se podrá instalar encima: todo el mundo tendría que desinstalar y perdería sus datos.
+
+- [x] Copia del `.jks` y del `.properties` fuera del laptop (nunca en el USB ADATA de 7 GB, que no es de Roz).
+- Estado (16 dic 2026): Roz confirma que la llave está respaldada. Revisar la copia cada pocos meses.
+
 ## Antes de generar el APK
 
 - [ ] **Misma llave.** El APK de entrega se firma solo con la llave de Connect

@@ -4,6 +4,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.testTag
@@ -40,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +68,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         val negroPuro = org.arviko.connect.core.designsystem.LocalAjustesApariencia.current.let { it.negroPuro && it.esOscuro() }
         if (negroPuro) Encabezado("Ajustes", subtitulo = "Tu línea, apariencia, privacidad y más.", mascota = EstadoMascota.ALEGRE)
-        else Encabezado("Ajustes")
+        else Encabezado("Ajustes", mascota = EstadoMascota.ALEGRE)
         androidx.compose.material3.OutlinedTextField(filtro, { filtro = it.take(30) }, singleLine = true,
             placeholder = { Text("Buscar un ajuste (PIN, tema, copia…)") },
             leadingIcon = { Icon(Iconos.Info, null) }, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth(),
@@ -89,12 +91,12 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
         SeccionAjustes("Historial", Iconos.Reloj, "historial compras pedidos recargas gasto consejo consultas", filtro, abierta, { abierta = it }) {
             Historial()
         }
-        SeccionAjustes("Apariencia", Iconos.Ajustes, "tema oscuro claro negro puro bateria letra tamaño grande animaciones lento", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Apariencia", Iconos.Ajustes, "tema oscuro claro negro puro bateria letra tamaño grande animaciones lento inicio orden bloques esconder mover", filtro, abierta, { abierta = it }) {
         Bloque("Tema y letra", Iconos.Ajustes) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = e.s)) {
                 ModoTema.entries.forEachIndexed { i, modo ->
                     SegmentedButton(selected = apariencia.modo == modo, onClick = { alCambiarApariencia(apariencia.copy(modo = modo)) },
-                        shape = SegmentedButtonDefaults.itemShape(i, ModoTema.entries.size)) { Text(modo.titulo) }
+                        shape = SegmentedButtonDefaults.itemShape(i, ModoTema.entries.size), modifier = Modifier.pulsable()) { Text(modo.titulo) }
                 }
             }
             Text("Tamaño de letra", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = e.s, bottom = e.s))
@@ -102,7 +104,8 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 tamanos.forEachIndexed { i, t ->
                     SegmentedButton(selected = apariencia.tamanoLetra == t, onClick = { alCambiarApariencia(apariencia.copy(tamanoLetra = t)) },
-                        shape = SegmentedButtonDefaults.itemShape(i, tamanos.size)) { Text(t.titulo, maxLines = 1) }
+                        shape = SegmentedButtonDefaults.itemShape(i, tamanos.size), modifier = Modifier.pulsable()) {
+                        Text(t.titulo, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                 }
             }
             Interruptor("Negro puro", "En el tema oscuro, fondo totalmente negro: gasta menos batería en muchas pantallas.", apariencia.negroPuro) {
@@ -112,17 +115,21 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 apariencia.reducirAnimaciones) {
                 alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
             }
+            FechasDeArviko()
             InterruptoresPreferencias(listOf(Triple("Modo sencillo", "Inicio con 4 botones grandes: saldo, recargar, *99 y llamar. Pensado para mayores.",
                 org.arviko.connect.datos.Preferencias::modoSencillo to org.arviko.connect.datos.Preferencias::ponerModoSencillo)))
             InterruptoresPreferencias(listOf(Triple("Vibrar al terminar", "Un toque corto cuando una consulta o una compra sale bien o falla.",
                 org.arviko.connect.datos.Preferencias::vibrar to org.arviko.connect.datos.Preferencias::ponerVibrar)))
+            OrdenInicio()
         }
         }
 
-        SeccionAjustes("Seguridad y privacidad", Iconos.Candado, "pin huella bloqueo seguridad privacidad capturas contraseña datos conexion", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Seguridad y privacidad", Iconos.Candado, "pin huella bloqueo seguridad privacidad capturas contraseña datos conexion ocultar tapar saldo", filtro, abierta, { abierta = it }) {
             BloqueSeguridad(bloqueo)
-            InterruptoresPreferencias(listOf(Triple("Ocultar cantidades", "Tu saldo sale como •••• CUP en Inicio y en el widget. También se cambia con el ojo de Inicio.",
-                org.arviko.connect.datos.Preferencias::ocultarMontos to org.arviko.connect.datos.Preferencias::ponerOcultarMontos)))
+            InterruptoresPreferencias(listOf(Triple("Ocultar cantidades", "Tu saldo sale como •••• CUP en Inicio, en el widget y en la notificación. También se cambia con el ojo de Inicio.",
+                org.arviko.connect.datos.Preferencias::ocultarMontos to org.arviko.connect.datos.Preferencias::ponerOcultarMontos),
+                Triple("Volver a tapar al salir", "Si destapas el saldo con el ojo, se vuelve a tapar cuando sales de ARVIKO.",
+                org.arviko.connect.datos.Preferencias::taparAlSalir to org.arviko.connect.datos.Preferencias::ponerTaparAlSalir)))
             LimiteVerificar()
             org.arviko.connect.acerca.BloquePrivacidad()
         }
@@ -130,12 +137,37 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
         SeccionAjustes("Alertas y permisos", Iconos.Reloj, "alerta aviso recarga saldo paquetes vencen permisos notificaciones telefono", filtro, abierta, { abierta = it }) {
             Bloque("Alertas", Iconos.Info) {
                 InterruptorDiaRecarga()
+                InterruptorConAviso("Último saldo en la barra",
+                    "Una notificación fija y silenciosa con tu último saldo, bono y datos, y hace cuánto los consultaste. Solo cambia cuando consultas tú. En la pantalla de bloqueo no enseña cantidades.",
+                    org.arviko.connect.datos.NotificacionSaldo::activa, org.arviko.connect.datos.NotificacionSaldo::activar)
                 AlertasDeSaldo()
                 InterruptoresPreferencias(listOf(Triple("Contador de Nauta en la barra",
                     "Con Nauta abierta, el tiempo sale arriba en la barra de estado (Android 16 o más nuevo).",
                     org.arviko.connect.datos.Preferencias::contadorEnBarra to org.arviko.connect.datos.Preferencias::ponerContadorEnBarra)))
             }
             Bloque("Permisos", Iconos.Candado) { EstadoPermisos() }
+        }
+
+        SeccionAjustes("Conexión", Iconos.Wifi, "internet conexion wifi nauta portal velocidad barra datos red avisos ventanita flotante burbuja", filtro, abierta, { abierta = it }) {
+            Bloque("Avisos de conexión", Iconos.Wifi) {
+                Text("Todo apagado de serie. ARVIKO no hace pruebas de conexión propias ni consulta a ETECSA por su cuenta: solo escucha los avisos de Android.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                InterruptorConAviso("Aviso cuando hay internet",
+                    "Te aviso cuando el teléfono vuelve a tener internet de verdad (Android lo comprueba). Como mucho un aviso cada 10 minutos.",
+                    { org.arviko.connect.red.AvisosRed.activo(it, org.arviko.connect.red.AvisosRed.Tipo.INTERNET) },
+                    { c, si -> org.arviko.connect.red.AvisosRed.activar(c, org.arviko.connect.red.AvisosRed.Tipo.INTERNET, si) })
+                InterruptorConAviso("¿Entrar a Nauta?",
+                    "Al conectarte a una Wi-Fi que pide iniciar sesión (como WIFI_ETECSA), te pregunto si quieres entrar. Tocar abre Nauta en ARVIKO; nunca entro solo.",
+                    { org.arviko.connect.red.AvisosRed.activo(it, org.arviko.connect.red.AvisosRed.Tipo.PORTAL) },
+                    { c, si -> org.arviko.connect.red.AvisosRed.activar(c, org.arviko.connect.red.AvisosRed.Tipo.PORTAL, si) })
+                InterruptorConAviso("Reconectar Nauta si se cae",
+                    "Solo con ARVIKO abierto en pantalla. Si la sesión que abriste aquí se cae en la misma Wi-Fi, vuelvo a entrar con la misma cuenta (hasta ${org.arviko.connect.nauta.ReconexionNauta.MAX_INTENTOS} intentos) y te aviso. Necesita saber el nombre de la Wi-Fi (permiso de ubicación mientras usas la app).",
+                    org.arviko.connect.nauta.ReconexionNauta::activa, org.arviko.connect.nauta.ReconexionNauta::activar)
+                InterruptorConAviso("Velocidad en la barra",
+                    "Velocidad de bajada y subida arriba, en la barra. Solo con la pantalla encendida; con la pantalla apagada se para.",
+                    org.arviko.connect.red.VelocidadServicio::activa, org.arviko.connect.red.VelocidadServicio::activar)
+                InterruptorVentanita()
+            }
         }
 
         SeccionAjustes("Tus datos", Iconos.Datos, "copia guardar recuperar restaurar borrar todo", filtro, abierta, { abierta = it }) {
@@ -169,7 +201,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             Bloque("Acerca de", Iconos.Info) {
                 Fila("Versión", org.arviko.connect.BuildConfig.VERSION_NAME)
                 Fila("Licencia", "GPL-3.0 (código abierto)")
-                TextButton(onClick = { verLicencias = true }) { Text("Ver licencias") }
+                TextButton(onClick = { verLicencias = true }, modifier = Modifier.pulsable()) { Text("Ver licencias") }
                 org.arviko.connect.acerca.BotonesLegales(Modifier.padding(top = e.xs))
             Text("Mascota", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
                 modifier = Modifier.padding(top = e.s))
@@ -197,6 +229,9 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
     }
 }
 
+private val ORDEN_SECCIONES = listOf("Tu línea", "Historial", "Apariencia", "Seguridad y privacidad", "Alertas y permisos", "Conexión",
+    "Tus datos", "Ayuda")
+
 /** Sección plegable de Ajustes. Con búsqueda, solo salen las que coinciden, ya abiertas. */
 @Composable
 private fun SeccionAjustes(titulo: String, icono: androidx.compose.ui.graphics.vector.ImageVector, palabras: String, filtro: String,
@@ -211,7 +246,7 @@ private fun SeccionAjustes(titulo: String, icono: androidx.compose.ui.graphics.v
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer,
         border = if (negro && !abiertaAhora) null
             else androidx.compose.foundation.BorderStroke(1.dp, if (abiertaAhora) acento.copy(alpha = 0.6f) else marca.Azul.copy(alpha = 0.22f)),
-        modifier = Modifier.fillMaxWidth()) {
+        modifier = Modifier.fillMaxWidth().aparecer(ORDEN_SECCIONES.indexOf(titulo).let { if (it < 0) 7 else it })) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
             .androidx_clic(enabled = !buscando, etiqueta = if (abiertaAhora) "Cerrar" else "Abrir") { abrir(if (abiertaAhora) null else titulo) }
             .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -268,7 +303,7 @@ private fun BloqueSeguridad(bloqueo: org.arviko.connect.datos.Bloqueo) {
         if (conPin && (actividad?.huellaFuerte() == true)) Interruptor("Desbloquear también con la huella", "Solo con huella segura del teléfono.", conHuella) {
             conHuella = it; bloqueo.conHuella = it
         }
-        if (conPin) TextButton(onClick = { olvido = true }) { Text("¿Olvidaste el PIN?") }
+        if (conPin) TextButton(onClick = { olvido = true }, modifier = Modifier.pulsable()) { Text("¿Olvidaste el PIN?") }
     }
     dialogo?.let { d ->
         DialogoPin(quitar = d == "quitar", bloqueo = bloqueo) {
@@ -291,6 +326,9 @@ private fun EstadoMascota.nombreCorto() = when (this) {
     EstadoMascota.CONECTADO -> "Conectado"
     EstadoMascota.CELEBRA -> "Fiesta"
     EstadoMascota.GUINO -> "Guiño"
+    EstadoMascota.RIE -> "Risa"
+    EstadoMascota.SUENO -> "Sueño"
+    EstadoMascota.SALTO -> "Saltito"
 }
 
 @Composable
@@ -319,7 +357,7 @@ private fun LimiteVerificar() {
             org.arviko.connect.datos.Preferencias.LIMITES_VERIFICAR.forEach { cup ->
                 androidx.compose.material3.FilterChip(selected = actual == cup, enabled = seguro || cup == 0L,
                     onClick = { org.arviko.connect.datos.Preferencias.ponerLimiteVerificar(contexto, cup) },
-                    label = { Text(if (cup == 0L) "Nunca" else "Desde $cup CUP") }, modifier = Modifier.heightIn(min = 48.dp))
+                    label = { Text(if (cup == 0L) "Nunca" else "Desde $cup CUP") }, modifier = Modifier.heightIn(min = 48.dp).pulsable(seguro || cup == 0L))
             }
         }
     }
@@ -384,6 +422,54 @@ private fun CodigosDeCompra() {
 
 /** Aviso del día de recarga: de verdad (se guarda y programa la alarma). Pide notificaciones al encenderlo. */
 @Composable
+private fun OrdenInicio() {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    @Suppress("UNUSED_VARIABLE") val v = org.arviko.connect.datos.BloquesInicio.version
+    val orden = org.arviko.connect.datos.BloquesInicio.orden(contexto)
+    val ocultos = org.arviko.connect.datos.BloquesInicio.ocultos(contexto)
+    Text("Bloques del Inicio", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
+    Text("Cambia el orden con las flechas o esconde los que no uses. El saldo va siempre arriba.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    orden.forEachIndexed { i, b ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Checkbox(b !in ocultos, { org.arviko.connect.datos.BloquesInicio.mostrar(contexto, b, it) })
+            Text(b.titulo, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            androidx.compose.material3.IconButton(onClick = { org.arviko.connect.datos.BloquesInicio.mover(contexto, b, -1) }, enabled = i > 0, modifier = Modifier.pulsable(i > 0)) {
+                androidx.compose.material3.Icon(Iconos.Flecha, "Subir ${b.titulo}", Modifier.rotate(-90f))
+            }
+            androidx.compose.material3.IconButton(onClick = { org.arviko.connect.datos.BloquesInicio.mover(contexto, b, 1) }, enabled = i < orden.lastIndex, modifier = Modifier.pulsable(i < orden.lastIndex)) {
+                androidx.compose.material3.Icon(Iconos.Flecha, "Bajar ${b.titulo}", Modifier.rotate(90f))
+            }
+        }
+    }
+    TextButton(onClick = { org.arviko.connect.datos.BloquesInicio.restablecer(contexto) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
+        Text("Volver al orden de siempre")
+    }
+}
+
+/** Un interruptor de algo que avisa con notificaciones: pide el permiso al encenderlo (Android 13+). */
+@Composable
+internal fun InterruptorConAviso(titulo: String, detalle: String, leer: (android.content.Context) -> Boolean,
+    poner: (android.content.Context, Boolean) -> Unit, pedirNotificaciones: Boolean = true) {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    var activo by androidx.compose.runtime.remember { mutableStateOf(leer(contexto)) }
+    val permiso = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { concedido ->
+        activo = concedido
+        poner(contexto, concedido)
+    }
+    Interruptor(titulo, detalle, activo) { si ->
+        if (si && pedirNotificaciones && android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(contexto,
+                android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            permiso.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            activo = si
+            poner(contexto, si)
+        }
+    }
+}
+
+@Composable
 private fun InterruptorDiaRecarga() {
     val contexto = androidx.compose.ui.platform.LocalContext.current
     var activo by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.AvisoRecarga.activo(contexto)) }
@@ -415,14 +501,14 @@ private fun MomentoRecarga() {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             org.arviko.connect.datos.AvisoRecarga.DIAS_ANTES.forEach { d ->
                 androidx.compose.material3.FilterChip(selected = d == dias, onClick = { dias = d; org.arviko.connect.datos.AvisoRecarga.elegir(c, hora, d) },
-                    label = { Text(when (d) { 0 -> "Ese mismo día"; 1 -> "1 día antes"; else -> "$d días antes" }) })
+                    label = { Text(when (d) { 0 -> "Ese mismo día"; 1 -> "1 día antes"; else -> "$d días antes" }) }, modifier = Modifier.pulsable())
             }
         }
         Text("¿A qué hora?", style = MaterialTheme.typography.labelLarge)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             org.arviko.connect.datos.AvisoRecarga.HORAS.forEach { h ->
                 androidx.compose.material3.FilterChip(selected = h == hora, onClick = { hora = h; org.arviko.connect.datos.AvisoRecarga.elegir(c, h, dias) },
-                    label = { Text("%d:00".format(h)) })
+                    label = { Text("%d:00".format(h)) }, modifier = Modifier.pulsable())
             }
         }
         Text("Android puede retrasar el aviso unos minutos para ahorrar batería.", style = MaterialTheme.typography.bodySmall,
@@ -454,7 +540,7 @@ internal fun AlertasDeSaldo() {
     if (saldo) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         org.arviko.connect.datos.Alertas.UMBRALES.forEach { u ->
             androidx.compose.material3.FilterChip(selected = umbral == u, onClick = { umbral = u; org.arviko.connect.datos.Alertas.ponerUmbral(c, u) },
-                label = { Text("$u CUP") }, modifier = Modifier.heightIn(min = 48.dp))
+                label = { Text("$u CUP") }, modifier = Modifier.heightIn(min = 48.dp).pulsable())
         }
     }
     var dias by androidx.compose.runtime.remember { mutableStateOf(org.arviko.connect.datos.Alertas.diasAntes(c)) }
@@ -465,7 +551,7 @@ internal fun AlertasDeSaldo() {
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         org.arviko.connect.datos.Alertas.DIAS_OPCIONES.forEach { d ->
             androidx.compose.material3.FilterChip(selected = dias == d, onClick = { dias = d; org.arviko.connect.datos.Alertas.ponerDiasAntes(c, d) },
-                label = { Text(if (d == 1L) "1 día" else "$d días") }, modifier = Modifier.heightIn(min = 48.dp))
+                label = { Text(if (d == 1L) "1 día" else "$d días") }, modifier = Modifier.heightIn(min = 48.dp).pulsable())
         }
     }
 }
@@ -507,15 +593,15 @@ private fun TusDatos() {
             style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
         Row(Modifier.padding(top = e.s), horizontalArrangement = Arrangement.spacedBy(e.s)) {
             OutlinedButton(onClick = { guardar.launch(org.arviko.connect.datos.CopiaSeguridad.NOMBRE_ARCHIVO) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Guardar copia") }
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable()) { Text("Guardar copia") }
             OutlinedButton(onClick = { abrir.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Recuperar") }
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable()) { Text("Recuperar") }
         }
-        OutlinedButton(onClick = { borrar = true }, modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 48.dp)) {
+        OutlinedButton(onClick = { borrar = true }, modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 48.dp).pulsable()) {
             Text("Borrar todo", color = c.error)
         }
         CopiaConContrasena(alMensaje = { mensaje = it }, alTerminar = ::alTerminar)
-        mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = e.xs)) }
+        mensaje?.let { MensajeResultado(it, it.startsWith("Copia guardada") || it.startsWith("Copia cifrada guardada")) }
     }
     if (borrar) androidx.compose.material3.AlertDialog(onDismissRequest = { borrar = false },
         title = { Text("¿Borrar todo?") },
@@ -526,8 +612,8 @@ private fun TusDatos() {
                 kotlinx.coroutines.withContext(io) { org.arviko.connect.datos.CopiaSeguridad.borrarTodo(contexto) }
                 alTerminar(); mensaje = "Borrado."
             }
-        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Borrar todo", color = c.error) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { borrar = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+        }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Borrar todo", color = c.error) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { borrar = false }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
 }
 
 /**
@@ -545,13 +631,17 @@ private fun RegistroTecnicoVista() {
         modifier = Modifier.padding(top = 8.dp))
     else Text(lineas.takeLast(12).joinToString("\n"), style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
         modifier = Modifier.padding(top = 8.dp))
+    var copiado by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(copiado) { if (copiado) { kotlinx.coroutines.delay(1_500); copiado = false } }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         TextButton(onClick = {
             val cb = contexto.getSystemService(android.content.ClipboardManager::class.java)
             cb?.setPrimaryClip(android.content.ClipData.newPlainText("Registro técnico ARVIKO Connect", lineas.joinToString("\n")))
-            android.widget.Toast.makeText(contexto, "Copiado", android.widget.Toast.LENGTH_SHORT).show()
-        }, enabled = lineas.isNotEmpty()) { Text("Copiar") }
-        TextButton(onClick = { org.arviko.connect.telefonia.RegistroTecnico.borrar(); lineas = emptyList() }, enabled = lineas.isNotEmpty()) { Text("Borrar") }
+            copiado = true
+        }, enabled = lineas.isNotEmpty(), modifier = Modifier.pulsable(lineas.isNotEmpty()).semantics { if (copiado) contentDescription = "Copiado" }) {
+            if (copiado) PalomitaDibujada(descripcion = null) else Text("Copiar")
+        }
+        TextButton(onClick = { org.arviko.connect.telefonia.RegistroTecnico.borrar(); lineas = emptyList() }, enabled = lineas.isNotEmpty(), modifier = Modifier.pulsable(lineas.isNotEmpty())) { Text("Borrar") }
     }
 }
 
@@ -586,12 +676,13 @@ internal fun FilaLogro(l: org.arviko.connect.datos.Logro, cuando: Long?) {
 internal fun ElegirTraje(logros: Set<org.arviko.connect.datos.Logro>) {
     val c = androidx.compose.ui.platform.LocalContext.current
     val cs = MaterialTheme.colorScheme
-    val actual = org.arviko.connect.core.designsystem.LocalTraje.current
+    @Suppress("UNUSED_VARIABLE") val vt = org.arviko.connect.datos.Trajes.version
+    val actual = org.arviko.connect.datos.Trajes.elegido(c)
     Text("Trajes de ARVIKO", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
     Text("Cada logro desbloquea uno. Toca para ponérselo.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        org.arviko.connect.core.designsystem.Traje.entries.forEach { t ->
+        org.arviko.connect.core.designsystem.Traje.entries.filterNot { it.deFecha }.forEach { t ->
             val libre = org.arviko.connect.datos.Trajes.desbloqueado(t, logros)
             val puesto = t == actual
             val falta = org.arviko.connect.datos.Trajes.logroDe(t)?.titulo
@@ -686,6 +777,9 @@ private fun CopiaConContrasena(alMensaje: (String) -> Unit, alTerminar: () -> Un
     var repetida by androidx.compose.runtime.remember { mutableStateOf("") }
     var archivo by androidx.compose.runtime.remember { mutableStateOf<ByteArray?>(null) }
     var trabajando by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var guardando by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var guardadaHace by androidx.compose.runtime.remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(guardadaHace) { if (guardadaHace) { kotlinx.coroutines.delay(1_500); guardadaHace = false } }
     var error by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
     fun olvidar() { clave = ""; repetida = ""; archivo = null; error = null; pedir = null }
     val guardar = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -694,15 +788,15 @@ private fun CopiaConContrasena(alMensaje: (String) -> Unit, alTerminar: () -> Un
         olvidar()
         if (uri == null) { cc.fill('\u0000'); return@rememberLauncherForActivityResult }
         alcance.launch {
-            trabajando = true
+            trabajando = true; guardando = true
             alMensaje(kotlinx.coroutines.withContext(io) { runCatching {
                 val datos = org.arviko.connect.datos.CopiaCifrada.guardar(contexto, cc)
                 contexto.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(datos) }
                 "Copia cifrada guardada. Lleva tus contraseñas Nauta: guárdala junto a tu contraseña de copia."
             }.getOrElse { "No se pudo guardar la copia cifrada." }.also { cc.fill('\u0000') } }.also { m ->
-                if (m.startsWith("Copia cifrada guardada")) org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.PRECAVIDO)
+                if (m.startsWith("Copia cifrada guardada")) { org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.PRECAVIDO); guardadaHace = true }
             })
-            trabajando = false
+            trabajando = false; guardando = false
         }
     }
     val abrir = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -719,10 +813,12 @@ private fun CopiaConContrasena(alMensaje: (String) -> Unit, alTerminar: () -> Un
     Text("Además lleva tus contraseñas Nauta, cifradas con una contraseña que eliges tú.",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.padding(top = ConnectTheme.espaciado.xs), horizontalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
-        OutlinedButton(onClick = { pedir = true }, enabled = !trabajando, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("copia-cifrada")) {
-            Text("Guardar cifrada")
+        BotonConEspera(when { guardando -> EstadoEspera.ESPERANDO; guardadaHace -> EstadoEspera.HECHO; else -> EstadoEspera.REPOSO },
+            onClick = { pedir = true }, enabled = !trabajando, modifier = Modifier.weight(1f).testTag("copia-cifrada"),
+            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(), descripcionEspera = "Guardando la copia cifrada") {
+            Text("Guardar cifrada", maxLines = 1)
         }
-        OutlinedButton(onClick = { abrir.launch(arrayOf("*/*")) }, enabled = !trabajando, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+        OutlinedButton(onClick = { abrir.launch(arrayOf("*/*")) }, enabled = !trabajando, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable(!trabajando)) {
             Text("Recuperar cifrada")
         }
     }
@@ -765,7 +861,100 @@ private fun CopiaConContrasena(alMensaje: (String) -> Unit, alTerminar: () -> Un
                             .onFailure { error = (it as? org.arviko.connect.datos.CopiaCifrada.Error)?.message ?: "Ese archivo no es una copia de ARVIKO Connect." }
                     }
                 }
-            }) { Text(if (nueva) "Elegir dónde guardar" else "Abrir") }
+            }, modifier = Modifier.pulsable(!trabajando)) { Text(if (nueva) "Elegir dónde guardar" else "Abrir") }
         },
-        dismissButton = { androidx.compose.material3.TextButton(enabled = !trabajando, onClick = { olvidar() }) { Text("Cancelar") } })
+        dismissButton = { androidx.compose.material3.TextButton(enabled = !trabajando, onClick = { olvidar() }, modifier = Modifier.pulsable(!trabajando)) { Text("Cancelar") } })
+}
+
+@Composable
+private fun FechasDeArviko() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var activas by remember { mutableStateOf(org.arviko.connect.datos.FechasEspeciales.activas(c)) }
+    var cumple by remember { mutableStateOf(org.arviko.connect.datos.FechasEspeciales.cumple(c)) }
+    var editando by remember { mutableStateOf(false) }
+    Interruptor("Trajes de fechas especiales", "ARVIKO se viste solo en Navidad, San Valentín, el Día de las Madres y de los Padres, tu cumpleaños y el aniversario de la app. Al pasar la fecha vuelve tu traje.", activas) {
+        activas = it; org.arviko.connect.datos.FechasEspeciales.activar(c, it)
+    }
+    if (activas) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text("Tu cumpleaños (opcional)", style = MaterialTheme.typography.bodyLarge)
+            Text((cumple?.let { "${it.dayOfMonth} de ${MESES[it.monthValue - 1]}" } ?: "Sin poner") + ". Solo día y mes; se guarda solo en este teléfono y no va en la copia.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = { editando = true }, modifier = Modifier.pulsable()) { Text(if (cumple == null) "Poner" else "Cambiar") }
+    }
+    if (editando) {
+        var dia by remember { mutableStateOf(cumple?.dayOfMonth ?: 1) }
+        var mes by remember { mutableStateOf(cumple?.monthValue ?: 1) }
+        val maxDia = java.time.Month.of(mes).maxLength()
+        if (dia > maxDia) dia = maxDia
+        androidx.compose.material3.AlertDialog(onDismissRequest = { editando = false },
+            title = { Text("Tu cumpleaños") },
+            text = {
+                Column {
+                    Selector("Día", dia.toString(), { dia = if (dia <= 1) maxDia else dia - 1 }, { dia = if (dia >= maxDia) 1 else dia + 1 })
+                    Selector("Mes", MESES[mes - 1], { mes = if (mes <= 1) 12 else mes - 1 }, { mes = if (mes >= 12) 1 else mes + 1 })
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                val nuevo = java.time.MonthDay.of(mes, dia); cumple = nuevo
+                org.arviko.connect.datos.FechasEspeciales.ponerCumple(c, nuevo); editando = false
+            }, modifier = Modifier.pulsable()) { Text("Guardar") } },
+            dismissButton = { Row {
+                if (cumple != null) TextButton(onClick = { cumple = null; org.arviko.connect.datos.FechasEspeciales.ponerCumple(c, null); editando = false }, modifier = Modifier.pulsable()) { Text("Quitar") }
+                TextButton(onClick = { editando = false }, modifier = Modifier.pulsable()) { Text("Cancelar") }
+            } })
+    }
+}
+
+private val MESES = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+
+@Composable
+private fun Selector(nombre: String, valor: String, menos: () -> Unit, mas: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(nombre, Modifier.weight(1f))
+        TextButton(onClick = menos, modifier = Modifier.semantics { contentDescription = "$nombre anterior" }.pulsable()) { Text("−") }
+        Text(valor, Modifier.width(110.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        TextButton(onClick = mas, modifier = Modifier.semantics { contentDescription = "$nombre siguiente" }.pulsable()) { Text("+") }
+    }
+}
+
+@Composable
+private fun InterruptorVentanita() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var activa by remember { mutableStateOf(org.arviko.connect.red.Ventanita.activa(c)) }
+    var explicar by remember { mutableStateOf(false) }
+    var esperandoPermiso by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        if (esperandoPermiso && org.arviko.connect.red.Ventanita.puede(c)) org.arviko.connect.red.Ventanita.activar(c, true)
+        esperandoPermiso = false
+        if (org.arviko.connect.red.Ventanita.activa(c) && !org.arviko.connect.red.Ventanita.puede(c)) org.arviko.connect.red.Ventanita.activar(c, false)
+        activa = org.arviko.connect.red.Ventanita.activa(c)
+        onPauseOrDispose { }
+    }
+    Interruptor("Ventanita de velocidad", "Una pastilla azul pequeña con la velocidad y un mini ARVIKO, encima de las otras apps. Arrástrala a donde quieras; tócala para abrir ARVIKO y la × para cerrarla. Solo con la pantalla encendida.", activa) { si ->
+        if (si && !org.arviko.connect.red.Ventanita.puede(c)) explicar = true
+        else { org.arviko.connect.red.Ventanita.activar(c, si); activa = org.arviko.connect.red.Ventanita.activa(c) }
+    }
+    if (explicar) androidx.compose.material3.AlertDialog(onDismissRequest = { explicar = false },
+        title = { Text("Permiso para mostrarse encima") },
+        text = { Text("Para que la ventanita se vea encima de otras apps, Android pide el permiso «Mostrar sobre otras apps». En la pantalla que se abre, busca ARVIKO Connect y actívalo; luego vuelve aquí. ARVIKO solo lo usa para la ventanita, y puedes quitarlo cuando quieras.") },
+        confirmButton = { TextButton(onClick = {
+            explicar = false; esperandoPermiso = true
+            runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:" + c.packageName))) }
+        }, modifier = Modifier.pulsable()) { Text("Abrir permiso") } },
+        dismissButton = { TextButton(onClick = { explicar = false }, modifier = Modifier.pulsable()) { Text("Ahora no") } })
+}
+
+/** Mensaje bajo una acción: si salió bien, con la palomita que se dibuja y una vibración de confirmación. */
+@Composable
+private fun MensajeResultado(texto: String, bien: Boolean) {
+    val vista = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.LaunchedEffect(texto) { if (bien) vibrar(vista, true) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = ConnectTheme.espaciado.xs)) {
+        if (bien) androidx.compose.runtime.key(texto) { PalomitaDibujada(Modifier.padding(end = 6.dp), descripcion = null) }
+        Text(texto, style = MaterialTheme.typography.bodyMedium)
+    }
 }

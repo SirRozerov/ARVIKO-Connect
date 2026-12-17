@@ -43,7 +43,7 @@ fun Encabezado(titulo: String, modifier: Modifier = Modifier, subtitulo: String?
         val negro = esNegroPuro()
         val conMascota = mascota ?: if (negro && subtitulo != null) EstadoMascota.ALEGRE else null
         if (conMascota != null) {
-            if (negro) MascotaQueSaluda(conMascota) else Mascota(conMascota, tamano = 72.dp)
+            if (negro) MascotaQueSaluda(conMascota) else ArvikoTocable(conMascota, 72.dp)
         }
     }
 }
@@ -123,7 +123,7 @@ fun BotonPrincipal(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.material3.ButtonDefaults.ContentPadding,
     interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
-) = androidx.compose.material3.Button(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, colors = colors,
+) = androidx.compose.material3.Button(onClick = onClick, modifier = if (interactionSource == null) modifier.pulsable(enabled) else modifier, enabled = enabled, shape = shape, colors = colors,
     elevation = null, contentPadding = contentPadding, interactionSource = interactionSource, content = content)
 
 /** Borde fino de tarjeta; en negro puro no lleva, como Ajustes y Shop: la tarjeta azul noche ya se separa del fondo. */
@@ -134,12 +134,8 @@ fun bordeTarjeta(color: Color = MaterialTheme.colorScheme.outlineVariant): andro
 @Composable
 fun acentoElegido(): Color = if (esNegroPuro()) MaterialTheme.colorScheme.secondary else org.arviko.connect.core.designsystem.Marca.AzulClaro
 
-/** ARVIKO entra con un rebote y, si lo tocas, te guiña un ojo. */
+/** ARVIKO entra con un rebote y, si lo tocas, reacciona con una frase. */
 @Composable
 private fun MascotaQueSaluda(estado: EstadoMascota) {
-    var guino by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(guino) { if (guino > 0) { kotlinx.coroutines.delay(1600); guino = 0 } }
-    Box(Modifier.clickable(interactionSource = null, indication = null, onClickLabel = "Saludar a ARVIKO") { guino++ }) {
-        MascotaEntrada(if (guino > 0) EstadoMascota.GUINO else estado, 72.dp)
-    }
+    Box { MascotaEntrada(estado, 72.dp) { e -> ArvikoTocable(e, 72.dp) } }
 }

@@ -59,7 +59,7 @@ object AvisoRecarga {
     fun textoAviso(desde: LocalDate, hoy: LocalDate): Pair<String, String> {
         val dias = java.time.temporal.ChronoUnit.DAYS.between(hoy, desde)
         if (dias <= 0) return "Ya puedes recargar" to "Desde hoy ETECSA te deja recargar de nuevo."
-        val fecha = desde.format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale.forLanguageTag("es")))
+        val fecha = desde.format(org.arviko.connect.ui.FECHA_LARGA)
         return "Pronto podrás recargar" to (if (dias == 1L) "Mañana, $fecha, ETECSA te deja recargar de nuevo." else "El $fecha (en $dias días) ETECSA te deja recargar de nuevo.")
     }
 
@@ -133,6 +133,8 @@ class ArranqueReceptor : BroadcastReceiver() {
                 runCatching { Alertas.reprogramar(c.applicationContext) }
                 // Android borra las notificaciones al reiniciar; la sesión Nauta guardada puede seguir abierta en ETECSA.
                 runCatching { ContadorSesion.renotificar(c.applicationContext) }
+                runCatching { NotificacionSaldo.pintar(c.applicationContext) }
+                runCatching { org.arviko.connect.red.AvisosRed.restaurar(c.applicationContext) }
                 esperaNauta = runCatching { org.arviko.connect.nauta.AvisoNauta.restaurar(c.applicationContext) { fin.finish() } }.isSuccess
             } finally { if (!esperaNauta) fin.finish() }
         }

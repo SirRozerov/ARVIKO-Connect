@@ -142,6 +142,7 @@ fun Historial(modifier: Modifier = Modifier) {
 
     // El título lo pone la sección desplegable de Más.
     Bloque("", null, modifier) {
+        LineaSim(t?.sim, (t?.sims?.size ?: 0) > 1, Modifier.padding(bottom = 6.dp))
         if (lista.isEmpty()) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 org.arviko.connect.core.designsystem.Mascota(org.arviko.connect.core.designsystem.EstadoMascota.VACIO, tamano = 72.dp)
@@ -183,7 +184,7 @@ fun Historial(modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Periodo.entries.forEach { p ->
                 androidx.compose.material3.FilterChip(selected = p == periodo, onClick = { periodo = p }, label = { Text(p.titulo) },
-                    modifier = Modifier.heightIn(min = 48.dp))
+                    modifier = Modifier.heightIn(min = 48.dp).pulsable())
             }
         }
         val totales = totalesPorTipo(compras, recargas, periodo, LocalDate.now())
@@ -218,8 +219,8 @@ fun Historial(modifier: Modifier = Modifier) {
             org.arviko.connect.core.catalog.CargadorCatalogo.incluido().planes.filter(::seCompraAqui).map { it.id }.toSet()
         }
         var verTodo by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        (if (verTodo) lista else lista.take(10)).forEach { e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        (if (verTodo) lista else lista.take(10)).forEachIndexed { i, e ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).aparecer(i), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(e.titulo, style = MaterialTheme.typography.bodyMedium)
                     Text((if (e.tipo == TipoEvento.RECARGA) soloDia else fecha).format(Instant.ofEpochMilli(e.ms).atZone(ZoneId.systemDefault())), style = MaterialTheme.typography.labelSmall,
@@ -232,11 +233,11 @@ fun Historial(modifier: Modifier = Modifier) {
                         TipoEvento.CONSULTA -> c.onSurface
                     })
                     if (e.planId != null && e.planId in comprables) androidx.compose.material3.TextButton(onClick = { repetir = e.planId },
-                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Repetir compra") }
+                        modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Repetir compra") }
                 }
             }
         }
-        if (lista.size > 10) androidx.compose.material3.TextButton(onClick = { verTodo = !verTodo }, modifier = Modifier.heightIn(min = 48.dp)) {
+        if (lista.size > 10) androidx.compose.material3.TextButton(onClick = { verTodo = !verTodo }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
             Text(if (verTodo) "Ver menos" else "Ver todo (${lista.size})")
         }
     }

@@ -90,7 +90,8 @@ fun DestellosPixel(modifier: Modifier = Modifier) {
 
 /** ARVIKO entra cayendo desde arriba con un rebote (bienvenida); quieto si la app va sin animaciones. */
 @Composable
-fun MascotaEntrada(estado: org.arviko.connect.core.designsystem.EstadoMascota, tamano: androidx.compose.ui.unit.Dp) {
+fun MascotaEntrada(estado: org.arviko.connect.core.designsystem.EstadoMascota, tamano: androidx.compose.ui.unit.Dp,
+    dibujo: @Composable (org.arviko.connect.core.designsystem.EstadoMascota) -> Unit = { org.arviko.connect.core.designsystem.Mascota(it, tamano = tamano) }) {
     val quieta = sinAnimaciones()
     val caida = remember { androidx.compose.animation.core.Animatable(if (quieta) 0f else -1f) }
     LaunchedEffect(Unit) {
@@ -100,7 +101,7 @@ fun MascotaEntrada(estado: org.arviko.connect.core.designsystem.EstadoMascota, t
     androidx.compose.foundation.layout.Box(Modifier.graphicsLayer {
         translationY = caida.value * 60.dp.toPx(); alpha = (1f + caida.value).coerceIn(0f, 1f)
     }) {
-        org.arviko.connect.core.designsystem.Mascota(estado, tamano = tamano)
+        dibujo(estado)
     }
 }
 

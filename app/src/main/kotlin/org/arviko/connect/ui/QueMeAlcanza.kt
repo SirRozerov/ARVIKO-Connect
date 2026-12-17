@@ -127,7 +127,7 @@ fun TarjetaAlcance(a: Alcance, comprar: (Plan) -> Unit, modifier: Modifier = Mod
                             Text((p.contenido.resumen() + "${precioTexto(p.precio)} CUP").joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = CIFRAS), color = c.onSurfaceVariant)
                         }
-                        TextButton(onClick = { comprar(p) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Comprar") }
+                        TextButton(onClick = { comprar(p) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Comprar") }
                     }
                 }
                 g.siguiente?.let { s ->

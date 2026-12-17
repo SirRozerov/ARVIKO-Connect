@@ -221,8 +221,8 @@ fun HojaPedirSaldo() {
                 if (envio == null) android.widget.Toast.makeText(c, "No se pudo preparar la imagen. Libera espacio y prueba otra vez.", android.widget.Toast.LENGTH_LONG).show()
                 else { org.arviko.connect.telefonia.abrirSeguro(c, envio, "No hay apps para compartir."); org.arviko.connect.datos.Logros.conseguir(c, org.arviko.connect.datos.Logro.MENSAJERO) }
             }
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dar-gracias")) { Text("¿Ya te pasaron saldo? Da las gracias") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dar-gracias").pulsable()) { Text("¿Ya te pasaron saldo? Da las gracias") }
         if (guardado != null) TextButton(onClick = { NumeroPropio.olvidar(c); guardado = null; escrito = "" },
-            modifier = Modifier.heightIn(min = 48.dp)) { Text("Olvidar mi número") }
+            modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Olvidar mi número") }
     }
 }

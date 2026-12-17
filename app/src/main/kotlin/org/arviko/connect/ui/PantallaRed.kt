@@ -17,6 +17,9 @@ import android.telephony.SignalStrength
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,7 +156,7 @@ fun PantallaRed(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium, color = col.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
         estados.forEachIndexed { i, r ->
             val senal = senales[i]
-            Bloque(listOfNotNull(r.sim, r.operador).joinToString(" · "), Iconos.Senal, Modifier.padding(bottom = 12.dp)) {
+            Bloque(listOfNotNull(r.sim, r.operador).joinToString(" · "), Iconos.Senal, Modifier.padding(bottom = 12.dp).aparecer(i)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Medidor(senal?.nivel, Modifier.size(width = 132.dp, height = 76.dp))
                     Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -173,8 +177,10 @@ fun PantallaRed(modifier: Modifier = Modifier) {
         if (!ubicacion) Aviso("Para ver la celda a la que estás conectado, permite la ubicación.", "Permitir") {
             pedirUbicacion.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
+        Bloque("Gasto de datos por día", Iconos.Datos, Modifier.padding(bottom = 12.dp)) { GastoPorDia() }
+        Bloque("Usar solo 4G", Iconos.Senal, Modifier.padding(bottom = 12.dp)) { Solo4G() }
         TextButton(onClick = { org.arviko.connect.telefonia.abrirSeguro(c, android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS),
-            "Abre Ajustes → Redes móviles en tu teléfono.") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ajustes de red del teléfono") }
+            "Abre Ajustes → Redes móviles en tu teléfono.") }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Ajustes de red del teléfono") }
     }
 }
 
@@ -182,7 +188,7 @@ fun PantallaRed(modifier: Modifier = Modifier) {
 private fun Aviso(texto: String, boton: String, accion: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        TextButton(onClick = accion, modifier = Modifier.heightIn(min = 48.dp)) { Text(boton) }
+        TextButton(onClick = accion, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text(boton) }
     }
 }
 
@@ -203,5 +209,104 @@ private fun Medidor(nivel: Int?, modifier: Modifier) {
                 esquina, Size(lado, lado), style = trazo)
         }
         Text("${(nivel ?: 0).coerceIn(0, 4)}/4", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Pantallas de prueba de Android donde algunos teléfonos dejan elegir «solo LTE». No existen en todos. */
+internal val MENUS_PRUEBA = listOf(
+    "com.android.phone" to "com.android.phone.settings.RadioInfo",
+    "com.android.settings" to "com.android.settings.RadioInfo",
+    "com.android.settings" to "com.android.settings.Settings\$RadioInfoActivity",
+)
+
+internal val PASOS_4G = listOf(
+    "Xiaomi, Redmi y POCO" to "Ajustes → Tarjetas SIM y redes móviles → toca tu SIM → Tipo de red preferido → Preferir 4G (o 4G/LTE).",
+    "Samsung" to "Ajustes → Conexiones → Redes móviles → Modo de red → elige la opción que empieza por LTE.",
+    "Otros (Motorola, Pixel, TCL…)" to "Ajustes → Red e internet (o Redes móviles) → SIM → Tipo de red preferido → 4G o LTE.",
+)
+
+/** true si se abrió alguna. Una app normal no puede cambiar el tipo de red: solo abrir la pantalla donde lo cambias tú. */
+internal fun abrirMenuPruebas(c: android.content.Context): Boolean = MENUS_PRUEBA.any { (paquete, clase) ->
+    runCatching { c.startActivity(android.content.Intent().setClassName(paquete, clase).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+}
+
+@Composable
+private fun Solo4G() {
+    val c = LocalContext.current
+    var sinMenu by remember { mutableStateOf(false) }
+    Text("ARVIKO no puede cambiar el tipo de red: Android no lo deja a ninguna app. Lo que sí hace es llevarte a donde lo cambias tú. " +
+        "Usar solo 4G puede dejarte sin llamadas si tu zona no tiene 4G o tu línea no tiene VoLTE.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    androidx.compose.material3.FilledTonalButton(onClick = { sinMenu = !abrirMenuPruebas(c) },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).pulsable()) { Text("Abrir el menú de pruebas") }
+    Text(if (sinMenu) "Tu teléfono no tiene ese menú. Hazlo desde los Ajustes:" else "En el menú de pruebas, busca «Set Preferred Network Type» y elige «LTE only». Si no se abre:",
+        style = MaterialTheme.typography.bodySmall, color = if (sinMenu) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp))
+    PASOS_4G.forEach { (marca, pasos) ->
+        Text(marca, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        Text(pasos, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun GastoPorDia() {
+    val c = LocalContext.current
+    var acceso by remember { mutableStateOf(org.arviko.connect.red.GastoDatos.tieneAcceso(c)) }
+    var explicar by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { acceso = org.arviko.connect.red.GastoDatos.tieneAcceso(c); onPauseOrDispose { } }
+    if (!acceso) {
+        Text("Mira cuántos datos móviles y de Wi-Fi gastaste cada día de la última semana, y qué apps gastaron más hoy. Para eso Android pide que des a ARVIKO el «acceso de uso».",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.FilledTonalButton(onClick = { explicar = true },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).pulsable()) { Text("Ver mi gasto") }
+        if (explicar) androidx.compose.material3.AlertDialog(onDismissRequest = { explicar = false },
+            title = { Text("Acceso de uso") },
+            text = { Text("Android solo deja leer el gasto de datos con este permiso. ARVIKO lo usa únicamente para sumar los datos de cada día " +
+                "y de cada app, solo cuando abres esta pantalla. No mira qué haces dentro de las apps ni envía nada. Se quita en el mismo sitio cuando quieras.\n\n" +
+                "En la pantalla que se abre, busca ARVIKO Connect y activa el permiso.") },
+            confirmButton = { TextButton(onClick = { explicar = false; org.arviko.connect.red.GastoDatos.pedirAcceso(c) },
+                modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Ir a Ajustes") } },
+            dismissButton = { TextButton(onClick = { explicar = false }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Ahora no") } })
+        return
+    }
+    var dias by remember { mutableStateOf<List<org.arviko.connect.red.GastoDia>?>(null) }
+    var apps by remember { mutableStateOf<List<org.arviko.connect.red.GastoApp>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(acceso) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            dias = org.arviko.connect.red.GastoDatos.ultimosDias(c)
+            apps = org.arviko.connect.red.GastoDatos.porAppHoy(c)
+        }
+    }
+    val lista = dias ?: run { Text("Sumando…", style = MaterialTheme.typography.bodySmall); return }
+    if (lista.isEmpty()) { Text("Este teléfono no deja leer el gasto de datos.", style = MaterialTheme.typography.bodySmall); return }
+    val tope = lista.maxOf { it.movilBytes + it.wifiBytes }.coerceAtLeast(1)
+    val col = MaterialTheme.colorScheme
+    val formato = java.time.format.DateTimeFormatter.ofPattern("EEE d", java.util.Locale.forLanguageTag("es"))
+    lista.reversed().forEach { d ->
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp).semantics(mergeDescendants = true) { }) {
+            Row(Modifier.fillMaxWidth()) {
+                Text(formato.format(d.dia), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                Text("Móvil ${org.arviko.connect.red.GastoDatos.texto(d.movilBytes)} · Wi-Fi ${org.arviko.connect.red.GastoDatos.texto(d.wifiBytes)}",
+                    style = MaterialTheme.typography.labelMedium, color = col.onSurfaceVariant)
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(8.dp)) {
+                val movil = d.movilBytes.toFloat() / tope; val wifi = d.wifiBytes.toFloat() / tope
+                if (movil > 0f) Box(Modifier.weight(movil).fillMaxHeight().background(Marca.Azul, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
+                if (wifi > 0f) Box(Modifier.weight(wifi).fillMaxHeight().background(Marca.Cian, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
+                val resto = 1f - movil - wifi
+                if (resto > 0f) Box(Modifier.weight(resto))
+            }
+        }
+    }
+    Text("Azul: datos móviles. Cian: Wi-Fi. Cuenta Android, no ETECSA: puede no coincidir del todo con lo que te descuentan.",
+        style = MaterialTheme.typography.bodySmall, color = col.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+    if (apps.isNotEmpty()) {
+        Text("Hoy, datos móviles por app", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
+        apps.forEach { a ->
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp).semantics(mergeDescendants = true) { }) {
+                Text(a.nombre, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(org.arviko.connect.red.GastoDatos.texto(a.bytes), style = MaterialTheme.typography.bodyMedium, color = col.onSurfaceVariant)
+            }
+        }
     }
 }

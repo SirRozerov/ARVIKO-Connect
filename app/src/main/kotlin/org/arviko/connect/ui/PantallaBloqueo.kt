@@ -52,6 +52,8 @@ fun TecladoPin(titulo: String, subtitulo: String?, error: String?, alCompletar: 
     var pin by remember(titulo) { mutableStateOf("") }
     LaunchedEffect(error) { if (error != null) pin = "" }
     val vista = androidx.compose.ui.platform.LocalView.current
+    // Sin Surface detrás, los textos salían negros también en tema oscuro (título y cifras casi invisibles).
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides c.onBackground) {
     Column(Modifier.fillMaxSize().background(c.background).systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Mascota(EstadoMascota.VACIO, tamano = 96.dp)
@@ -86,6 +88,7 @@ fun TecladoPin(titulo: String, subtitulo: String?, error: String?, alCompletar: 
             Text("Aceptar")
         }
         extra()
+    }
     }
 }
 

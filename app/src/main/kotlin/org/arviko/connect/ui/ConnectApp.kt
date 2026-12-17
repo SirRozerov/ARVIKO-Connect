@@ -1,5 +1,16 @@
 package org.arviko.connect.ui
 
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -56,6 +67,22 @@ import org.arviko.connect.core.designsystem.EstadoMascota
 import org.arviko.connect.core.designsystem.Iconos
 import org.arviko.connect.core.designsystem.Mascota
 
+/** Una notificación de ARVIKO que abre una pestaña concreta. Solo cambia de pestaña: nunca consulta ni entra a Nauta. */
+object IrAPestana {
+    const val EXTRA = "org.arviko.connect.PESTANA"
+    var pendiente by mutableStateOf<Pestana?>(null)
+
+    fun recibir(i: android.content.Intent?) {
+        val nombre = i?.getStringExtra(EXTRA) ?: return
+        pendiente = Pestana.entries.firstOrNull { it.name == nombre }
+        i.removeExtra(EXTRA)
+    }
+
+    fun intent(c: android.content.Context, p: Pestana) = android.content.Intent(c, org.arviko.connect.MainActivity::class.java)
+        .setAction("org.arviko.connect.ABRIR_" + p.name).putExtra(EXTRA, p.name)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+}
+
 enum class Pestana(val titulo: String, val icono: ImageVector) {
     INICIO("Inicio", Iconos.Inicio),
     COMPRAR("Comprar", Iconos.Comprar),
@@ -77,11 +104,22 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
     var verPermisos by rememberSaveable { mutableStateOf(primerArranque) }
     // Un atajo del icono lleva a Inicio, que lo atiende.
     androidx.compose.runtime.LaunchedEffect(Favoritos.pendiente) { if (Favoritos.pendiente != null) pestana = Pestana.INICIO }
+    androidx.compose.runtime.LaunchedEffect(IrAPestana.pendiente) { IrAPestana.pendiente?.let { pestana = it; IrAPestana.pendiente = null } }
     val versionTraje = org.arviko.connect.datos.Trajes.version
-    val traje = androidx.compose.runtime.remember(versionTraje) { org.arviko.connect.datos.Trajes.elegido(contexto) }
+    val dia = java.time.LocalDate.now()
+    val traje = androidx.compose.runtime.remember(versionTraje, dia) { org.arviko.connect.datos.Trajes.actual(contexto) }
+    // Cambio de tema al instante. El fundido de la 1.3.0 se quitó en la 1.3.2: su «foto» guardaba solo el fondo viejo
+    // (las tarjetas se redibujaban con el tema nuevo) y la animación se cancelaba sola, así que la pantalla se quedaba a medias.
+    val cambiarApariencia: (AjustesApariencia) -> Unit = { nueva ->
+        AparienciaGuardada.guardar(contexto, nueva)
+        apariencia = nueva
+    }
     androidx.compose.runtime.CompositionLocalProvider(org.arviko.connect.core.designsystem.LocalGamaBaja provides gamaBaja,
         org.arviko.connect.core.designsystem.LocalTraje provides traje) {
-    ConnectTheme(apariencia) { if (bloqueo?.bloqueada == true) PantallaBloqueo(bloqueo, pedirHuella()) else if (verPermisos) PantallaPermisos { verPermisos = false } else ConTelefonia {
+    ConnectTheme(apariencia) {
+        BarrasDelSistema()
+        if (bloqueo?.bloqueada == true) PantallaBloqueo(bloqueo, pedirHuella()) else if (verPermisos) PantallaPermisos { verPermisos = false } else ConTelefonia {
+        org.arviko.connect.nauta.VigilanteReconexion()
         val menu = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
         val alcance = androidx.compose.runtime.rememberCoroutineScope()
         val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
@@ -94,7 +132,7 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
         androidx.activity.compose.BackHandler(!menu.isOpen && seccion != null) { seccion = null }
         // Con el menú cerrado, el arrastre solo nace en BordeMenu: si no, choca con el gesto «atrás» y con las listas horizontales.
         androidx.compose.material3.ModalNavigationDrawer(drawerState = menu, gesturesEnabled = menu.isOpen || menu.isAnimationRunning,
-            drawerContent = { ContenidoMenu(pestana, seccion, { pestana = it; seccion = null; moverMenu(false) }, { seccion = it; moverMenu(false) }) }) {
+            drawerContent = { ContenidoMenu(pestana, seccion, { pestana = it; seccion = null; moverMenu(false) }, { seccion = it; moverMenu(false) }, menu.targetValue == androidx.compose.material3.DrawerValue.Open) }) {
         Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -113,9 +151,9 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
                     val s = SeccionMenu.entries.firstOrNull { it.name == clave }
                     if (s != null) PaginaSeccion(s, margen.verticalScroll(rememberScrollState()).padding(interior))
                     else when (Pestana.valueOf(clave)) {
-                        Pestana.INICIO -> PantallaInicio({ pestana = it }, margen.verticalScroll(rememberScrollState()).padding(interior))
+                        Pestana.INICIO -> PantallaInicio({ pestana = it }, margen.verticalScroll(rememberScrollState()).abrirMenuDeslizando { moverMenu(true) }.padding(interior))
                         Pestana.COMPRAR -> PantallaComprar(interior, margen)
-                        Pestana.MAS -> PantallaAjustes(apariencia, { apariencia = it; AparienciaGuardada.guardar(contexto, it) }, margen.verticalScroll(rememberScrollState()).padding(interior))
+                        Pestana.MAS -> PantallaAjustes(apariencia, cambiarApariencia, margen.verticalScroll(rememberScrollState()).padding(interior))
                         Pestana.NAUTA -> PantallaNauta(margen.verticalScroll(rememberScrollState()).padding(interior))
                     }
                 }
@@ -153,9 +191,9 @@ private val GuardadoApariencia = androidx.compose.runtime.saveable.Saver<Ajustes
 @Composable
 private fun BarraSuperior(seccion: SeccionMenu?, abrirMenu: () -> Unit, volver: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (seccion == null) androidx.compose.material3.IconButton(onClick = abrirMenu) {
+        if (seccion == null) androidx.compose.material3.IconButton(onClick = abrirMenu, modifier = Modifier.pulsable()) {
             Icon(Iconos.Menu, contentDescription = "Abrir menú")
-        } else androidx.compose.material3.IconButton(onClick = volver) {
+        } else androidx.compose.material3.IconButton(onClick = volver, modifier = Modifier.pulsable()) {
             Icon(Iconos.Atras, contentDescription = "Volver")
         }
     }
@@ -166,22 +204,36 @@ private fun BarraInferior(actual: Pestana?, alElegir: (Pestana) -> Unit) {
     val c = MaterialTheme.colorScheme
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
     val negro = org.arviko.connect.core.designsystem.esNegroPuro()
-    // Pastilla flotante translúcida (sin desenfoque: barato en gama baja); la pestaña activa, en degradado azul.
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-        Surface(Modifier.fillMaxWidth().widthIn(max = 520.dp), shape = RoundedCornerShape(50), color = c.surfaceContainer.copy(alpha = 0.94f),
+    // Pastilla flotante (sin desenfoque: barato en gama baja); la pestaña activa, en degradado azul. Detrás, un velo del color
+    // del fondo hasta el borde de la pantalla: lo que se desplaza no se ve pasar por debajo de la pastilla ni de la barra de Android.
+    Box(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to c.background.copy(alpha = 0f), 0.35f to c.background.copy(alpha = 0.92f), 1f to c.background))
+        .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Surface(Modifier.fillMaxWidth().widthIn(max = 520.dp), shape = RoundedCornerShape(50), color = c.surfaceContainer,
             border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), shadowElevation = 10.dp) {
-            Row(Modifier.padding(6.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(6.dp)) {
+            val hueco = 4.dp
+            val ancho = (maxWidth - hueco * (Pestana.entries.size - 1)) / Pestana.entries.size
+            val indice = actual?.ordinal ?: -1
+            val destinoX = with(androidx.compose.ui.platform.LocalDensity.current) { ((ancho + hueco) * indice.coerceAtLeast(0)).toPx() }
+            // La píldora azul se desliza hasta la pestaña elegida (solo graphicsLayer: no vuelve a medir la barra).
+            val x by androidx.compose.animation.core.animateFloatAsState(destinoX,
+                if (quieta) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f), label = "píldora")
+            val visible by androidx.compose.animation.core.animateFloatAsState(if (indice >= 0) 1f else 0f,
+                if (quieta) androidx.compose.animation.core.snap() else tween(180), label = "píldora-visible")
+            Box(Modifier.matchParentSize()) {
+                Box(Modifier.width(ancho).fillMaxHeight().graphicsLayer { translationX = x; alpha = visible }
+                    .shadow(6.dp, RoundedCornerShape(50), ambientColor = org.arviko.connect.core.designsystem.Marca.Azul,
+                        spotColor = org.arviko.connect.core.designsystem.Marca.Azul)
+                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(org.arviko.connect.core.designsystem.Marca.Azul,
+                        org.arviko.connect.core.designsystem.Marca.AzulClaro)), RoundedCornerShape(50)))
+            }
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(hueco)) {
                 Pestana.entries.forEach { p ->
                     val elegida = p == actual
-                    val fondo by androidx.compose.animation.core.animateFloatAsState(if (elegida) 1f else 0f,
-                        if (quieta) androidx.compose.animation.core.snap() else tween(220), label = "pestaña")
                     Box(Modifier.weight(1f).heightIn(min = 54.dp)
-                        .then(if (fondo > 0f) Modifier.shadow((6 * fondo).dp, RoundedCornerShape(50), ambientColor = org.arviko.connect.core.designsystem.Marca.Azul,
-                            spotColor = org.arviko.connect.core.designsystem.Marca.Azul) else Modifier)
                         .clip(RoundedCornerShape(50))
-                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(org.arviko.connect.core.designsystem.Marca.Azul,
-                            org.arviko.connect.core.designsystem.Marca.AzulClaro)), alpha = fondo)
-                        .selectable(elegida, role = Role.Tab, onClick = { alElegir(p) }), contentAlignment = Alignment.Center) {
+                        .selectable(elegida, role = Role.Tab, onClick = { alElegir(p) }).pulsable(), contentAlignment = Alignment.Center) {
                         val color = if (elegida) androidx.compose.ui.graphics.Color.White else c.onSurfaceVariant
                         Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             if (negro) Box(Modifier.padding(bottom = 2.dp).size(4.dp)
@@ -194,6 +246,7 @@ private fun BarraInferior(actual: Pestana?, alElegir: (Pestana) -> Unit) {
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -209,5 +262,47 @@ private fun Modifier.halo(negroPuro: Boolean): Modifier {
     return drawBehind {
         drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(tono, androidx.compose.ui.graphics.Color.Transparent),
             center = androidx.compose.ui.geometry.Offset(size.width * 0.05f, 0f), radius = size.width * 0.95f))
+    }
+}
+
+/**
+ * En Inicio, deslizar el dedo a la derecha desde cualquier punto abre el menú. Va dentro del scroll para
+ * ver el gesto antes que él; si una lista horizontal o el deslizador de confirmar ya se llevó el gesto,
+ * no hace nada. El borde izquierdo es el «atrás» de Android: ese no se toca.
+ */
+internal fun Modifier.abrirMenuDeslizando(abrir: () -> Unit): Modifier = pointerInput(Unit) {
+    val umbral = 56.dp.toPx()
+    awaitEachGesture {
+        val abajo = awaitFirstDown(requireUnconsumed = false)
+        var recorrido = 0f
+        val inicio = awaitHorizontalTouchSlopOrCancellation(abajo.id) { c, sobra ->
+            if (sobra > 0f) { c.consume(); recorrido = sobra }
+        } ?: return@awaitEachGesture
+        var abierto = false
+        horizontalDrag(inicio.id) { c ->
+            recorrido += c.positionChange().x
+            c.consume()
+            if (!abierto && recorrido > umbral) { abierto = true; abrir() }
+        }
+    }
+}
+
+/**
+ * Iconos de la barra de estado según el tema de la APP, no el del teléfono: con el tema claro elegido en un
+ * teléfono oscuro salían blancos sobre fondo claro. Con navegación de 3 botones, la barra de abajo lleva el
+ * color del fondo para que nada quede debajo de los botones.
+ */
+@Composable
+private fun BarrasDelSistema() {
+    val actividad = androidx.activity.compose.LocalActivity.current as? androidx.activity.ComponentActivity ?: return
+    val fondo = MaterialTheme.colorScheme.background
+    val oscuro = fondo.luminance() < 0.5f
+    androidx.compose.runtime.DisposableEffect(oscuro, fondo) {
+        val tono = fondo.toArgb()
+        actividad.enableEdgeToEdge(
+            statusBarStyle = if (oscuro) androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                else androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = if (oscuro) androidx.activity.SystemBarStyle.dark(tono) else androidx.activity.SystemBarStyle.light(tono, tono))
+        onDispose { }
     }
 }

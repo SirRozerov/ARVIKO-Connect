@@ -1,5 +1,7 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import org.arviko.connect.core.designsystem.esNegroPuro
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.mutableIntStateOf
@@ -158,8 +160,22 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     }
     val contextoInicio = androidx.compose.ui.platform.LocalContext.current
     androidx.lifecycle.compose.LifecycleResumeEffect(t) { t?.alVolver(); t?.revisarEspera(); onPauseOrDispose { } }
-    // Un atajo del icono: se atiende una vez.
-    LaunchedEffect(Favoritos.pendiente) { Favoritos.pendiente?.let { Favoritos.pendiente = null; tocarFavorito(it) } }
+    // Un atajo del icono (u otra app) solo abre ARVIKO: la consulta espera al toque de la persona. Regla fija de Roz.
+    var consultaDeAtajo by remember { mutableStateOf<TipoConsulta?>(null) }
+    LaunchedEffect(Favoritos.pendiente) {
+        Favoritos.pendiente?.let { id ->
+            Favoritos.pendiente = null
+            Favoritos.consulta(id)?.let { consultaDeAtajo = it }
+            Favoritos.plan(id)?.let { comprando = it }
+        }
+    }
+    consultaDeAtajo?.let { tipo ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { consultaDeAtajo = null },
+            title = { Text("¿Consultar ${Favoritos.nombre(Favoritos.deConsulta(tipo)).lowercase()}?") },
+            text = { Text("ARVIKO pregunta a ETECSA solo cuando tú lo pides.") },
+            confirmButton = { BotonPrincipal(onClick = { consultaDeAtajo = null; consultar(tipo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Consultar") } },
+            dismissButton = { TextButton(onClick = { consultaDeAtajo = null }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
+    }
 
     var hoja by rememberSaveable { mutableStateOf<String?>(null) }
     var editarFavoritos by remember { mutableStateOf(false) }
@@ -177,17 +193,23 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         val sencillo = org.arviko.connect.datos.Preferencias.modoSencillo(contextoInicio)
         val ocultoInicio = org.arviko.connect.datos.Preferencias.ocultarMontos(contextoInicio)
         val compras = t?.compras()?.value.orEmpty()
+        var detalle by rememberSaveable { mutableStateOf(false) }
         PanelLinea(ultimas, recargas, compras, t?.enCurso, t?.mascota, t?.fiesta ?: 0, actualizarTodo,
-            { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0), verSaldo)
+            { consultar(TipoConsulta.PROXIMA_RECARGA) }, consultar, Modifier.aparecer(0), verSaldo, verDetalle = { detalle = true })
+        if (detalle) DetalleLinea(ultimas, t?.enCurso, actualizarTodo) { detalle = false }
         if (sencillo) {
             BotonesSencillos({ consultar(TipoConsulta.SALDO) }, { hoja = "recargar" }, { hoja = "llamadas" }, {
                 org.arviko.connect.telefonia.abrirSeguro(contextoInicio, android.content.Intent(android.content.Intent.ACTION_DIAL), "No hay marcador en este teléfono.")
             }, ocupado = t?.enCurso != null)
             TextButton(onClick = { org.arviko.connect.datos.Preferencias.ponerModoSencillo(contextoInicio, false) },
-                modifier = Modifier.heightIn(min = 48.dp).align(Alignment.CenterHorizontally)) { Text("Ver todo (salir del modo sencillo)") }
+                modifier = Modifier.heightIn(min = 48.dp).align(Alignment.CenterHorizontally).pulsable()) { Text("Ver todo (salir del modo sencillo)") }
         } else {
         val hoyInicio = LocalDate.now()
-        if (tocaResumen(hoyInicio, org.arviko.connect.datos.Preferencias.resumenVisto(contextoInicio))) {
+        @Suppress("UNUSED_VARIABLE") val vbi = org.arviko.connect.datos.BloquesInicio.version
+        org.arviko.connect.datos.BloquesInicio.visibles(contextoInicio).forEachIndexed { i, bloque ->
+        val orden = (i / 2 + 1).coerceAtMost(3)
+        when (bloque) {
+        org.arviko.connect.datos.BloqueInicio.RESUMEN -> if (tocaResumen(hoyInicio, org.arviko.connect.datos.Preferencias.resumenVisto(contextoInicio))) {
             val historial = t?.historial()?.value.orEmpty()
             val mesPasado = java.time.YearMonth.from(hoyInicio).minusMonths(1)
             val r = remember(historial, compras) {
@@ -195,19 +217,25 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
             }
             if (!r.vacio) TarjetaTuMes(r, ocultoInicio, { org.arviko.connect.datos.Preferencias.ponerResumenVisto(contextoInicio, mesPasado.toString()) })
         }
+        org.arviko.connect.datos.BloqueInicio.ALCANCE -> {
         val planesAlcance = remember { catalogo.planes }
         saldoCupDe(ultimas[TipoConsulta.SALDO.name]?.respuesta)?.let { centimos ->
             @Suppress("UNUSED_VARIABLE") val vp = org.arviko.connect.datos.Preferencias.version
             val conBolsa = bolsaVigente(ultimas[TipoConsulta.DATOS.name], System.currentTimeMillis()) != null
-            LineaAlcance(remember(centimos, conBolsa) { queMeAlcanza(centimos, planesSinBolsa(planesAlcance, conBolsa)) }, { irA(Pestana.COMPRAR) }, Modifier.aparecer(1),
+            LineaAlcance(remember(centimos, conBolsa) { queMeAlcanza(centimos, planesSinBolsa(planesAlcance, conBolsa)) }, { irA(Pestana.COMPRAR) }, Modifier.aparecer(orden),
                 oculto = org.arviko.connect.datos.Preferencias.ocultarMontos(contextoInicio))
         }
-        AccesosRapidos(abrir = { hoja = it }, irA = irA, editar = { editarFavoritos = true }, modifier = Modifier.aparecer(1))
-        TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, editarFavoritos, { editarFavoritos = it }, Modifier.aparecer(2))
-        TarjetaNauta({ irA(Pestana.NAUTA) }, Modifier.aparecer(3))
+        }
+        org.arviko.connect.datos.BloqueInicio.ACCESOS -> AccesosRapidos(abrir = { hoja = it }, irA = irA, editar = { editarFavoritos = true }, modifier = Modifier.aparecer(orden))
+        org.arviko.connect.datos.BloqueInicio.FAVORITOS -> TusFavoritos(t?.enCurso, tocarFavorito, { irA(Pestana.COMPRAR) }, editarFavoritos, { editarFavoritos = it }, Modifier.aparecer(orden))
+        org.arviko.connect.datos.BloqueInicio.NAUTA -> TarjetaNauta({ irA(Pestana.NAUTA) }, Modifier.aparecer(orden))
+        org.arviko.connect.datos.BloqueInicio.PROXIMOS -> {
         val recargaDesde = (estadoRecarga(ultimas[TipoConsulta.PROXIMA_RECARGA.name]?.respuesta,
             recargas.map { Recarga(LocalDate.ofEpochDay(it.diaEpoca), it.importeCup) }, hoyInicio) as? EstadoRecarga.Bloqueada)?.desde
-        BloqueProximosDias(proximosDias(ultimas, recargaDesde, hoyInicio), hoyInicio, System.currentTimeMillis(), Modifier.aparecer(3))
+        BloqueProximosDias(proximosDias(ultimas, recargaDesde, hoyInicio), hoyInicio, System.currentTimeMillis(), Modifier.aparecer(orden))
+        }
+        }
+        }
         }
     }
     // Transferir, recargar y llamar: en hojas compactas, no en formularios largos en Inicio.
@@ -216,10 +244,10 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
             when (cual) {
                 "llamadas" -> { TituloHoja("Llamadas", Iconos.Llamar); Llamadas { codigo -> t?.llamar(codigo) } }
                 "pedir" -> { TituloHoja("Pedir saldo", Iconos.Mensaje); HojaPedirSaldo() }
-                "adelanto" -> HojaAdelanto(t?.sim?.nombre ?: "tu SIM") { cup -> t?.adelantarSaldo(cup) ?: "La línea no está lista. Prueba otra vez." }
+                "adelanto" -> HojaAdelanto(t?.sim?.let { org.arviko.connect.datos.SimsPersonales.etiqueta(contextoInicio, it, t.sims.size > 1) } ?: "tu SIM") { cup -> t?.adelantarSaldo(cup) ?: "La línea no está lista. Prueba otra vez." }
                 else -> RecargaYTransferencia(
                     parte = cual,
-                    simTexto = t?.sim?.let { if ((t.sims.size) > 1) "SIM ${it.ranura} · ${it.nombre}" else it.nombre } ?: "tu SIM",
+                    simTexto = t?.sim?.let { org.arviko.connect.datos.SimsPersonales.etiqueta(contextoInicio, it, t.sims.size > 1) } ?: "tu SIM",
                     abrirMenuTransferir = { codigos["menu_transferencias"]?.let { avisarSiHay(contextoInicio, t?.marcarMenuDinero(it.codigo)) } },
                     abrirMenuRecarga = { codigos["menu_recarga"]?.let { avisarSiHay(contextoInicio, t?.marcarMenuDinero(it.codigo)) } },
                     alAnotar = { dia, importe -> t?.anotarRecarga(dia, importe) },
@@ -270,9 +298,9 @@ private fun SaldoPorVer(libre: Boolean, espera: Long, ver: () -> Unit, ahoraNo: 
                 else "Toca para ver tu saldo nuevo", style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = CIFRAS),
                 color = c.onSecondaryContainer)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = ahoraNo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ahora no") }
+                TextButton(onClick = ahoraNo, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Ahora no") }
                 androidx.compose.material3.FilledTonalButton(onClick = ver, enabled = libre && espera == 0L,
-                    modifier = Modifier.heightIn(min = 48.dp)) { Text(if (espera > 0) "Ver saldo en $espera s" else "Ver saldo") }
+                    modifier = Modifier.heightIn(min = 48.dp).pulsable(libre && espera == 0L)) { Text(if (espera > 0) "Ver saldo en $espera s" else "Ver saldo") }
             }
         }
     }
@@ -294,7 +322,7 @@ private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irACom
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Iconos.Estrella, null, tint = ConnectTheme.estado.aviso, modifier = Modifier.size(20.dp))
                 Text("Tus favoritos", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                TextButton(onClick = { alEditar(true) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
+                TextButton(onClick = { alEditar(true) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Editar") }
             }
             if (lista.isEmpty()) {
                 Text("Fija tus consultas y planes de siempre: salen aquí y al mantener pulsado el icono de ARVIKO.",
@@ -328,12 +356,12 @@ private fun TusFavoritos(enCurso: TipoConsulta?, tocar: (String) -> Unit, irACom
             lista.filter { Favoritos.plan(it) != null }.forEach { id ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(Favoritos.nombre(id), modifier = Modifier.weight(1f))
-                    TextButton(onClick = { Favoritos.alternar(contexto, id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Quitar") }
+                    TextButton(onClick = { Favoritos.alternar(contexto, id) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Quitar") }
                 }
             }
         } },
-        confirmButton = { TextButton(onClick = { alEditar(false) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") } },
-        dismissButton = { TextButton(onClick = { alEditar(false); irAComprar() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ir a Comprar") } })
+        confirmButton = { TextButton(onClick = { alEditar(false) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Listo") } },
+        dismissButton = { TextButton(onClick = { alEditar(false); irAComprar() }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Ir a Comprar") } })
 }
 
 /** La bolsa del último *222*328#, mientras pueda seguir valiendo: en uso, sus horas; sin empezar, 3 días. */
@@ -383,9 +411,9 @@ private fun AvisoResultado(r: ResultadoConsulta?, cerrar: () -> Unit) {
                     // La mascota ya reacciona en la tarjeta del saldo: aquí no se repite.
                     Text(ultimo.mensaje, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = texto,
                         modifier = Modifier.weight(1f).padding(end = 12.dp))
-                    TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cerrar", color = texto) }
+                    TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cerrar", color = texto) }
                 }
-                if (ultimo.correcto) TextButton(onClick = { verRespuesta = !verRespuesta }, modifier = Modifier.heightIn(min = 48.dp)) {
+                if (ultimo.correcto) TextButton(onClick = { verRespuesta = !verRespuesta }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
                     Text(if (verRespuesta) "Ocultar respuesta" else "Ver respuesta de ETECSA", color = texto)
                 } else {
                     // El motivo, claro, y una salida.
@@ -440,17 +468,17 @@ private fun SalidaError(r: ResultadoConsulta, color: Color, cerrar: () -> Unit) 
     }
     when (r.salida) {
         org.arviko.connect.telefonia.Salida.REINTENTAR -> if (codigo != null)
-            TextButton(onClick = { cerrar(); t?.consultar(r.tipo, codigo) }, enabled = faltan == 0L, modifier = Modifier.heightIn(min = 48.dp).testTag("reintentar")) {
+            TextButton(onClick = { cerrar(); t?.consultar(r.tipo, codigo) }, enabled = faltan == 0L, modifier = Modifier.heightIn(min = 48.dp).testTag("reintentar").pulsable(faltan == 0L)) {
                 Text(if (faltan > 0) "Reintentar en $faltan s" else "Reintentar", color = if (faltan > 0) color.copy(alpha = 0.6f) else color,
                     style = LocalTextStyle.current.copy(fontFeatureSettings = CIFRAS))
             }
         org.arviko.connect.telefonia.Salida.MARCADOR -> Row {
-            if (codigo != null) TextButton(onClick = { cerrar(); t?.consultar(r.tipo, codigo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar", color = color) }
-            if (codigo != null) TextButton(onClick = { cerrar(); t?.marcar(codigo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Usar el marcador", color = color) }
+            if (codigo != null) TextButton(onClick = { cerrar(); t?.consultar(r.tipo, codigo) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Reintentar", color = color) }
+            if (codigo != null) TextButton(onClick = { cerrar(); t?.marcar(codigo) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Usar el marcador", color = color) }
         }
         org.arviko.connect.telefonia.Salida.AJUSTES_RED -> TextButton(onClick = {
             org.arviko.connect.telefonia.abrirSeguro(contexto, android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS), "Abre Ajustes → Redes móviles en tu teléfono.")
-        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ajustes de red", color = color) }
+        }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Abrir ajustes de red", color = color) }
         else -> Unit
     }
 }
@@ -459,11 +487,12 @@ private fun SalidaError(r: ResultadoConsulta, color: Color, cerrar: () -> Unit) 
 
 /** Un dato del panel se toca para preguntar a ETECSA (con efecto de pulsación). */
 @Composable
-private fun Modifier.tocable(activo: Boolean, relleno: Boolean = true, alTocar: () -> Unit): Modifier {
+private fun Modifier.tocable(activo: Boolean, relleno: Boolean = true, etiqueta: String = "Consultar", alTocar: () -> Unit): Modifier {
     val toque = remember { MutableInteractionSource() }
-    return this.clip(RoundedCornerShape(16.dp)).rebote(toque)
+    // Sin relleno no se recorta: las esquinas redondas se comían la primera letra y los bordes de las barras.
+    return this.then(if (relleno) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier).rebote(toque)
         .clickable(enabled = activo, interactionSource = toque, indication = androidx.compose.material3.ripple(),
-            role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Consultar", onClick = alTocar)
+            role = androidx.compose.ui.semantics.Role.Button, onClickLabel = etiqueta, onClick = alTocar)
         .then(if (relleno) Modifier.padding(horizontal = 6.dp, vertical = 4.dp) else Modifier)
 }
 
@@ -480,6 +509,7 @@ private fun PanelLinea(
     consultar: (TipoConsulta) -> Unit,
     modifier: Modifier = Modifier,
     verSaldo: () -> Unit = { consultar(TipoConsulta.SALDO) },
+    verDetalle: () -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     val hoy = LocalDate.now()
@@ -493,8 +523,10 @@ private fun PanelLinea(
     val brillo by animateColorAsState(if (enCurso != null) c.primary.copy(alpha = 0.28f) else c.primary.copy(alpha = 0.14f), label = "brillo")
 
     // Tarjeta héroe: la ÚNICA superficie de color fuerte de Inicio. Destellos pixel muy suaves detrás y confeti al recargar.
+    val brillar = remember { !brilloSaldoHecho }
+    androidx.compose.runtime.SideEffect { brilloSaldoHecho = true }
     Box(modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(28.dp), ambientColor = Marca.Azul.copy(alpha = 0.5f), spotColor = Marca.Azul.copy(alpha = 0.5f))
-        .clip(RoundedCornerShape(28.dp)).background(HERO)) {
+        .clip(RoundedCornerShape(28.dp)).background(HERO).brilloQueCruza(brillar)) {
         DestellosPixel(Modifier.matchParentSize())
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)) {
             val contexto = androidx.compose.ui.platform.LocalContext.current
@@ -513,18 +545,18 @@ private fun PanelLinea(
                     .semantics { liveRegion = LiveRegionMode.Polite })
                 androidx.compose.material3.IconButton(onClick = { org.arviko.connect.datos.Preferencias.ponerOcultarMontos(contexto, !oculto) },
                     modifier = Modifier.size(48.dp).testTag("ojo")
-                        .semantics { contentDescription = if (oculto) "Mostrar cantidades" else "Ocultar cantidades" }) {
+                        .semantics { contentDescription = if (oculto) "Mostrar cantidades" else "Ocultar cantidades" }.pulsable()) {
                     Icon(if (oculto) Iconos.Oculto else Iconos.Ojo, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 androidx.compose.material3.IconButton(onClick = actualizar, enabled = enCurso == null, modifier = Modifier.size(48.dp)
-                    .semantics { contentDescription = "Actualizar saldo, bono y datos" }) {
+                    .semantics { contentDescription = "Actualizar saldo, bono y datos" }.pulsable(enCurso == null)) {
                     if (enCurso != null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                     else Icon(Iconos.Recargar, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }
             }
             LocalTelefonia.current?.paso?.takeIf { it > 0 }?.let { PasosConsulta(it) }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp)) {
-                Column(Modifier.weight(1f).offset(x = (-6).dp).testTag("saldo").tocable(enCurso == null, alTocar = verSaldo)) {
+                Column(Modifier.weight(1f).offset(x = (-6).dp).testTag("saldo").tocable(true, etiqueta = "Ver detalle", alTocar = verDetalle)) {
                     when {
                         vSaldo is Cantidad.Dinero -> Row(verticalAlignment = Alignment.Bottom) {
                             if (oculto) Text(org.arviko.connect.datos.MONTO_OCULTO, style = MaterialTheme.typography.displayMedium.copy(
@@ -552,8 +584,18 @@ private fun PanelLinea(
                         Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Marca.Oro)
                     }
                 }
-                // Los momentos (cargando, éxito, error, celebración) mandan; si no, la cara del último saldo.
-                Mascota(mascota ?: caraSaldo(saldo?.respuesta), tamano = 56.dp)
+                // Los momentos (cargando, éxito, error, celebración) mandan; luego el saludo según la hora y, si no, la cara del último saldo.
+                var saludoHora by remember { mutableStateOf<org.arviko.connect.core.designsystem.EstadoMascota?>(null) }
+                var vuelta by remember { mutableStateOf(0) }
+                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vuelta++; onPauseOrDispose { } }
+                LaunchedEffect(vuelta) {
+                    if (vuelta == 0) return@LaunchedEffect
+                    // El brillo de la tarjeta va primero; el saludo espera a que termine para no pisarse.
+                    if (vuelta == 1 && brillar) kotlinx.coroutines.delay(650)
+                    saludoHora = escenaDeHora(java.time.LocalTime.now().hour)
+                    kotlinx.coroutines.delay(3_000); saludoHora = null
+                }
+                ArvikoTocable(mascota ?: saludoHora ?: caraSaldo(saldo?.respuesta), tamano = 56.dp, reaccionar = mascota == null)
             }
             // Datos, Minutos y SMS: tres cifras compactas con una barra fina.
             androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 14.dp, end = 12.dp), color = Color.White.copy(alpha = 0.14f))
@@ -564,18 +606,18 @@ private fun PanelLinea(
                     val (p, consulta) = recursoDe(tipo, saldo, ultimas[tipo.name])
                     val fr = queda(tipo, p?.cantidad)
                     Column(Modifier.weight(1f).heightIn(min = 48.dp)
-                        .clickable(enabled = enCurso == null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Consultar") { consultar(tipo) }
+                        .tocable(true, relleno = false, etiqueta = "Ver detalle", alTocar = verDetalle)
                         .semantics(mergeDescendants = true) {}) {
                         Text(titulo, style = MaterialTheme.typography.labelMedium, color = BLANCO_70, maxLines = 1)
                         if (p == null && enCurso != null) Destello(Modifier.padding(vertical = 3.dp).width(56.dp).height(18.dp), claro = true)
-                        else if (p == null && consulta == null) Text("Consultar", style = MaterialTheme.typography.labelLarge,
+                        else if (p == null && consulta == null) Text("Sin datos", style = MaterialTheme.typography.labelLarge,
                             color = CIAN_HALO, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp), modifier = Modifier.padding(vertical = 2.dp))
                         else androidx.compose.foundation.layout.BoxWithConstraints {
                             // Estrecho: letra un punto menor para que «44 h 52 min» no se corte.
                             val estilo = if (maxWidth < 100.dp) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium
-                            Text(p?.cantidad?.texto() ?: "Sin plan", style = estilo.copy(fontFeatureSettings = CIFRAS), color = Color.White,
-                                fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            CifraAnimada(p?.cantidad?.texto() ?: "Sin plan", estilo.copy(fontFeatureSettings = CIFRAS, color = Color.White),
+                                FontWeight.Bold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         BarraQueda(fr, if (fr != null && fr < 0.25f) Marca.Oro else tono, Modifier.padding(top = 6.dp))
                         p?.vence?.let { Text("vence ${FECHA_CORTA.format(it)}", style = MaterialTheme.typography.labelSmall, color = BLANCO_70, maxLines = 1) }
@@ -659,7 +701,7 @@ private fun AccesosRapidos(abrir: (String) -> Unit,
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Accesos rápidos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f).semantics { heading() })
-            TextButton(onClick = editar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
+            TextButton(onClick = editar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Editar") }
         }
         // Dos acciones principales, grandes; el resto, una fila compacta de iconos.
         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -686,7 +728,7 @@ private fun AccesosRapidos(abrir: (String) -> Unit,
 private class Acceso(val titulo: String, val detalle: String, val icono: ImageVector, val tono: Color, val accion: () -> Unit)
 
 @Composable
-private fun CIAN_ACCESO(c: androidx.compose.material3.ColorScheme) = if (c.background.luminance() < 0.2f) CIAN_HALO else Color(0xFF007C86)
+private fun CIAN_ACCESO(c: androidx.compose.material3.ColorScheme) = if (c.background.luminance() < 0.2f) CIAN_HALO else Color(0xFF0A5BD6)
 
 @Composable
 private fun AccesoCompacto(a: Acceso, modifier: Modifier) {
@@ -695,7 +737,9 @@ private fun AccesoCompacto(a: Acceso, modifier: Modifier) {
         role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir", onClick = a.accion).padding(vertical = 8.dp).heightIn(min = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(a.icono, null, tint = if (esNegroPuro()) MaterialTheme.colorScheme.secondary else a.tono, modifier = Modifier.size(24.dp))
-        Text(a.titulo, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
+        // Una palabra por línea y sin cortar palabras: si no cabe, la letra se achica (con letra muy grande salía «Pedir saldc»).
+        Text(a.titulo.replace(' ', '\n'), style = MaterialTheme.typography.labelMedium, maxLines = 2, softWrap = false,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize, stepSize = 0.5.sp))
     }
 }
@@ -794,8 +838,8 @@ internal fun HojaAdelanto(sim: String, pedir: (Int) -> String?) {
             confirmar = false
             val no = pedir(elegido)
             if (no == null) hecho = elegido else error = no
-        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sí, pedir") } },
-        dismissButton = { TextButton(onClick = { confirmar = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+        }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Sí, pedir") } },
+        dismissButton = { TextButton(onClick = { confirmar = false }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
 }
 
 /** Hoja inferior compacta de Inicio. */
@@ -819,15 +863,77 @@ private fun TituloHoja(titulo: String, icono: ImageVector, etiqueta: String? = n
 }
 
 
+private var brilloSaldoHecho = false
+
+/**
+ * Detalle de la línea: todo lo último que se sabe, sin preguntar a ETECSA. Solo el botón de actualizar
+ * consulta (decisión de Roz, 17 dic 2026). Se abre creciendo desde arriba, donde está la tarjeta.
+ */
+@Composable
+private fun DetalleLinea(ultimas: Map<String, ConsultaGuardada>, enCurso: TipoConsulta?, actualizar: () -> Unit, alCerrar: () -> Unit) {
+    val quieta = sinAnimaciones()
+    val entrada = remember { androidx.compose.animation.core.Animatable(if (quieta) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!quieta) entrada.animateTo(1f, tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    val ahora = System.currentTimeMillis()
+    val saldo = ultimas[TipoConsulta.SALDO.name]
+    val bono = ultimas[TipoConsulta.BONO.name]
+    val oculto = org.arviko.connect.datos.Preferencias.ocultarMontos(LocalContext.current)
+    androidx.compose.ui.window.Dialog(onDismissRequest = alCerrar,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().graphicsLayer {
+            alpha = entrada.value
+            val e = 0.9f + 0.1f * entrada.value
+            scaleX = e; scaleY = e
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.15f)
+        }) {
+            Column(Modifier.fillMaxSize().then(Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.Companion.systemBars)).verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.IconButton(onClick = alCerrar, modifier = Modifier.pulsable()) { Icon(Iconos.Atras, "Volver") }
+                    Text("Tu línea", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).semantics { heading() })
+                    androidx.compose.material3.IconButton(onClick = actualizar, enabled = enCurso == null,
+                        modifier = Modifier.semantics { contentDescription = "Actualizar saldo, bono y datos" }.pulsable(enCurso == null)) {
+                        if (enCurso != null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Icon(Iconos.Recargar, null)
+                    }
+                }
+                Text("Lo último que te dijo ETECSA. Para preguntar de nuevo, toca actualizar.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val vSaldo = principalDe(TipoConsulta.SALDO, saldo?.respuesta)?.cantidad
+                val vBono = principalDe(TipoConsulta.BONO, bono?.respuesta)?.cantidad
+                val filas = mutableListOf<@Composable (Modifier) -> Unit>()
+                filas += { m -> Indicador("Saldo", vSaldo, saldo, ahora, venceDe(TipoConsulta.SALDO, saldo), m, cargando = enCurso != null, oculto = oculto) }
+                filas += { m -> Indicador("Bono", vBono, bono, ahora, venceDe(TipoConsulta.BONO, bono), m, oculto = oculto) }
+                listOf("Datos" to TipoConsulta.DATOS, "Minutos" to TipoConsulta.VOZ, "SMS" to TipoConsulta.SMS).forEach { (titulo, tipo) ->
+                    filas += { m ->
+                        val (p, consulta) = recursoDe(tipo, saldo, ultimas[tipo.name])
+                        Indicador(titulo, p?.cantidad, consulta ?: saldo.takeIf { p != null }, ahora, p?.vence, m)
+                    }
+                }
+                bolsaVigente(ultimas[TipoConsulta.DATOS.name], ahora)?.let { b -> filas += { m ->
+                    Indicador("Bolsa Diaria", Cantidad.Datos(b.bytes), ultimas[TipoConsulta.DATOS.name], ahora, null, m)
+                } }
+                filas.forEachIndexed { i, fila ->
+                    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, border = bordeTarjeta(),
+                        modifier = Modifier.fillMaxWidth().aparecer(i)) { fila(Modifier.padding(16.dp)) }
+                }
+            }
+        }
+    }
+}
+
 private fun venceDe(tipo: TipoConsulta, c: ConsultaGuardada?): LocalDate? = principalDe(tipo, c?.respuesta, c?.fechaMs)?.vence
 
 @Composable
 private fun Indicador(titulo: String, valor: Cantidad?, consulta: ConsultaGuardada?, ahora: Long, vence: LocalDate?, modifier: Modifier,
-    queda: Float? = null, cargando: Boolean = false) {
+    queda: Float? = null, cargando: Boolean = false, oculto: Boolean = false) {
     val c = MaterialTheme.colorScheme
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(titulo, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
         when {
+            oculto && valor is Cantidad.Dinero -> Text("${org.arviko.connect.datos.MONTO_OCULTO} ${valor.moneda}", style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = "Cantidad oculta" })
             valor is Cantidad.Dinero -> Row(verticalAlignment = Alignment.Bottom) {
                 CifraAnimada(cantidadTexto(valor.centimos / 100.0), MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = CIFRAS), FontWeight.Bold)
                 Text(" ${valor.moneda}", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, maxLines = 1, softWrap = false,
@@ -840,7 +946,7 @@ private fun Indicador(titulo: String, valor: Cantidad?, consulta: ConsultaGuarda
         }
         queda?.let { BarraQueda(it) }
         vence?.let { Chip("Vence ${FECHA_CORTA.format(it)}", c.secondaryContainer, c.onSecondaryContainer) }
-        Text(consulta?.let { antiguedad(it.fechaMs, ahora) } ?: if (cargando) "Preguntando a ETECSA…" else "Toca para ver",
+        Text(consulta?.let { "Actualizado " + antiguedad(it.fechaMs, ahora) } ?: if (cargando) "Preguntando a ETECSA…" else "Sin consultar",
             style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
     }
 }
@@ -959,8 +1065,8 @@ private fun UltimosChips(numeros: List<String>, prefijo: String, usar: (String) 
     quitando?.let { n ->
         AlertDialog(onDismissRequest = { quitando = null }, title = { Text("¿Quitar ${numeroOculto(n)}?") },
             text = { Text("Solo se quita de esta lista de ARVIKO.") },
-            confirmButton = { TextButton(onClick = { quitar(n); quitando = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Quitar") } },
-            dismissButton = { TextButton(onClick = { quitando = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+            confirmButton = { TextButton(onClick = { quitar(n); quitando = null }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Quitar") } },
+            dismissButton = { TextButton(onClick = { quitando = null }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
     }
 }
 
@@ -1027,9 +1133,9 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                 verticalAlignment = Alignment.CenterVertically) {
                 frecuentes.forEach { d ->
                     FilterChip(selected = numeroCubacel(numero) == d.numero, onClick = { numero = d.numero; alias = d.alias },
-                        label = { Text(d.alias.ifBlank { numeroOculto(d.numero) }) }, modifier = Modifier.heightIn(min = 48.dp))
+                        label = { Text(d.alias.ifBlank { numeroOculto(d.numero) }) }, modifier = Modifier.heightIn(min = 48.dp).pulsable())
                 }
-                TextButton(onClick = { gestionando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
+                TextButton(onClick = { gestionando = true }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Editar") }
             }
         }
         // Últimos números a los que transferiste (además de los frecuentes con nombre).
@@ -1046,7 +1152,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
         OutlinedTextField(numero, { numero = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' }.take(16) },
             label = { Text("Número Cubacel") }, singleLine = true, isError = numero.isNotBlank() && destino == null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth(),
-            trailingIcon = { TextButton(onClick = elegir, modifier = Modifier.heightIn(min = 48.dp)) { Text("Contactos") } })
+            trailingIcon = { TextButton(onClick = elegir, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Contactos") } })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(monto, { monto = it.filter(Char::isDigit).trimStart('0').take(6) }, label = { Text("Monto CUP") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
@@ -1060,7 +1166,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                 FilterChip(selected = monto == m, onClick = { monto = m }, label = {
                     Text(m, maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "$m CUP" })
+                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "$m CUP" }.pulsable())
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically,
@@ -1070,14 +1176,14 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
         }
         if (guardarFrecuente) OutlinedTextField(alias, { alias = it.take(30) }, label = { Text("Nombre (opcional)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth())
-        val toque = remember { MutableInteractionSource() }
         val enviando = telefonia?.transfiriendo == true
-        BotonPrincipal(onClick = { resumen = "transferir" }, enabled = destino != null && cup != null && pin.length in 4..8 && !enviando,
-            interactionSource = toque, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).rebote(toque)) {
-            Text(if (enviando) "Transfiriendo…" else cup?.let { "Transferir $it CUP" } ?: "Transferir")
+        BotonConEspera(if (enviando) EstadoEspera.ESPERANDO else EstadoEspera.REPOSO, onClick = { resumen = "transferir" },
+            enabled = destino != null && cup != null && pin.length in 4..8 && !enviando, modifier = Modifier.fillMaxWidth(),
+            descripcionEspera = "Transfiriendo") {
+            Text(cup?.let { "Transferir $it CUP" } ?: "Transferir")
         }
         var cambiandoClave by remember { mutableStateOf(false) }
-        TextButton(onClick = { cambiandoClave = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cambiar clave de transferencia") }
+        TextButton(onClick = { cambiandoClave = true }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cambiar clave de transferencia") }
         if (cambiandoClave) DialogoCambiarClave({ cambiandoClave = false }) { vieja, nueva ->
             cambiandoClave = false
             if (telefonia?.cambiarClave(vieja, nueva) != true)
@@ -1097,7 +1203,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                     OutlinedTextField(codigo, { codigo = it.filter(Char::isDigit).take(20) }, label = { Text("Código") }, singleLine = true,
                         visualTransformation = if (verCodigo) EnBloques else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        trailingIcon = { androidx.compose.material3.IconButton(onClick = { verCodigo = !verCodigo }) {
+                        trailingIcon = { androidx.compose.material3.IconButton(onClick = { verCodigo = !verCodigo }, modifier = Modifier.pulsable()) {
                             Icon(if (verCodigo) Iconos.Oculto else Iconos.Ojo, if (verCodigo) "Ocultar código" else "Ver código")
                         } },
                         modifier = Modifier.weight(1f).semantics { contentDescription = "Código de la tarjeta" })
@@ -1109,8 +1215,8 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                     val pegado = codigoDelPortapapeles(contexto)
                     if (pegado != null) { codigo = pegado; verCodigo = true }
                     else android.widget.Toast.makeText(contexto, "No hay un código de recarga copiado.", android.widget.Toast.LENGTH_SHORT).show()
-                }, modifier = Modifier.heightIn(min = 48.dp).testTag("pegar-codigo")) { Text("Pegar código") }
-                TextButton(onClick = { anotando = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Anotar una recarga que ya hice") }
+                }, modifier = Modifier.heightIn(min = 48.dp).testTag("pegar-codigo").pulsable()) { Text("Pegar código") }
+                TextButton(onClick = { anotando = true }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Anotar una recarga que ya hice") }
             }
         }
       }
@@ -1118,8 +1224,13 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
 
     telefonia?.resultadoTransferencia?.let { r ->
         var formato by remember(r) { mutableStateOf<Tarjeta?>(null) }
+        val vistaR = androidx.compose.ui.platform.LocalView.current
+        LaunchedEffect(r) { vibrar(vistaR, r.exito) }
         androidx.compose.material3.AlertDialog(onDismissRequest = { telefonia.cerrarTransferencia() },
-            title = { Text(r.titulo) },
+            title = { Row(verticalAlignment = Alignment.CenterVertically) {
+                if (r.exito) PalomitaDibujada(Modifier.padding(end = 8.dp), tamano = 26.dp, descripcion = null)
+                Text(r.titulo)
+            } },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 r.detalle?.let { Text(it) }
                 if (!r.exito && r.respuesta.isNotBlank()) Text("«${r.respuesta}»", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -1128,12 +1239,12 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(null to "Comprobante", Tarjeta.REGALO to "Regalo", Tarjeta.CUMPLE to "Cumpleaños").forEach { (t, nombre) ->
                             androidx.compose.material3.FilterChip(selected = formato == t, onClick = { formato = t }, label = { Text(nombre) },
-                                modifier = Modifier.testTag("formato-$nombre"))
+                                modifier = Modifier.testTag("formato-$nombre").pulsable())
                         }
                     }
                 }
             } },
-            confirmButton = { TextButton(onClick = { telefonia.cerrarTransferencia() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Entendido") } },
+            confirmButton = { TextButton(onClick = { telefonia.cerrarTransferencia() }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Entendido") } },
             dismissButton = { val comp = r.comprobante
                 if (comp != null) {
                 val traje = org.arviko.connect.core.designsystem.LocalTraje.current
@@ -1152,9 +1263,9 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                             org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.MENSAJERO)
                         }
                     }
-                }, modifier = Modifier.heightIn(min = 48.dp).testTag("compartir-comprobante")) { Text("Compartir") }
+                }, modifier = Modifier.heightIn(min = 48.dp).testTag("compartir-comprobante").pulsable()) { Text("Compartir") }
             } else if (telefonia.hayPlanB) TextButton(onClick = { telefonia.transferenciaAlMarcador() },
-                modifier = Modifier.heightIn(min = 48.dp)) { Text("No salió: usar el marcador") } })
+                modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("No salió: usar el marcador") } })
     }
     when (resumen) {
         "transferir" -> if (destino != null && cup != null) HojaResumen(
@@ -1200,12 +1311,12 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(listOf(d.alias, numeroOculto(d.numero)).filter { it.isNotBlank() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { alcance.launch { agenda.borrar(d.numero) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Quitar") }
+                        TextButton(onClick = { alcance.launch { agenda.borrar(d.numero) } }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Quitar") }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { gestionando = false }) { Text("Listo") } })
+        confirmButton = { TextButton(onClick = { gestionando = false }, modifier = Modifier.pulsable()) { Text("Listo") } })
 }
 
 /** Solo se lee al tocar «Pegar código»: nunca en segundo plano. */
@@ -1252,7 +1363,7 @@ private fun HojaResumen(titulo: String, lineas: List<String>, nota: String, conf
             }
         },
         confirmButton = { if (!deslizar) BotonPrincipal(onClick = alConfirmar, modifier = Modifier.heightIn(min = 48.dp)) { Text(confirmar) } },
-        dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+        dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
 }
 
 @Composable
@@ -1275,7 +1386,7 @@ private fun DialogoAnotarRecarga(alCerrar: () -> Unit, alGuardar: (LocalDate, Lo
             }
         },
         confirmButton = { BotonPrincipal(onClick = { if (dia != null && cup != null) alGuardar(dia, cup) }, enabled = dia != null && cup != null) { Text("Guardar") } },
-        dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } })
+        dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.pulsable()) { Text("Cancelar") } })
 }
 
 /* ---------- Nauta ---------- */
@@ -1294,8 +1405,8 @@ private fun TarjetaNauta(abrir: () -> Unit, modifier: Modifier = Modifier) {
             if (directa) BotonPrincipal(onClick = { s.cerrar(alcance) }, enabled = !s.trabajando,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (s.trabajando) "Cerrando…" else "Cerrar sesión") }
             else OutlinedButton(onClick = { ContadorSesion.terminar(s.contexto); s.refrescar() },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Ya cerré la sesión") }
-            TextButton(onClick = abrir, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver en Nauta") }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pulsable()) { Text("Ya cerré la sesión") }
+            TextButton(onClick = abrir, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Ver en Nauta") }
         }
     }
     DialogoCierre(s, alcance)
@@ -1322,7 +1433,7 @@ private fun DialogoCambiarClave(alCerrar: () -> Unit, alCambiar: (CharArray, Cha
         confirmButton = { BotonPrincipal(onClick = {
             val a = vieja.toCharArray(); val b = nueva.toCharArray(); vieja = ""; nueva = ""; alCambiar(a, b)
         }, enabled = bien(vieja) && bien(nueva) && vieja != nueva, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cambiar") } },
-        dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+        dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
 }
 
 /** «Buenos días», «Buenas tardes» o «Buenas noches» según la hora. */

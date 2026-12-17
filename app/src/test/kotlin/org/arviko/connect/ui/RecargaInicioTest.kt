@@ -16,7 +16,7 @@ class RecargaInicioTest {
 
     @Test fun respuestaRealDaFechaYDias() {
         val e = estadoRecarga(real, emptyList(), hoy)!!
-        assertEquals("Puedes recargar desde el 28 dic" to "Faltan 19 días", textosRecarga(e, hoy))
+        assertEquals("Puedes recargar desde el 28 dic 2026" to "Faltan 19 días", textosRecarga(e, hoy))
     }
 
     @Test fun pasadaLaFechaYaSePuede() {

@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
@@ -68,6 +69,34 @@ class NuncaUssdSoloTest {
         regla.onNodeWithText("Toca para ver tu saldo nuevo").assertDoesNotExist()
     }
 
+    @Test fun unAtajoUOtraAppNoConsultanSinToque() {
+        preparar()
+        regla.setContent { ConnectApp(Pestana.INICIO, AjustesApariencia(ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.waitForIdle()
+        Favoritos.recibir(Intent().putExtra(Favoritos.EXTRA, Favoritos.deConsulta(org.arviko.connect.core.model.TipoConsulta.SALDO)))
+        regla.waitForIdle()
+        repeat(30) { avanzar(1_000) }
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("¿Consultar saldo?").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(emptyList<String>(), enviados)
+    }
+
+    @Test fun tocarAArvikoOLaTarjetaNoConsulta() {
+        preparar()
+        regla.setContent { ConnectApp(Pestana.INICIO, AjustesApariencia(ModoTema.OSCURO, reducirAnimaciones = true)) }
+        regla.waitForIdle()
+        val arviko = androidx.compose.ui.test.SemanticsMatcher("ARVIKO tocable") {
+            it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == "Saludar a ARVIKO"
+        }
+        regla.waitUntil(5_000) { regla.onAllNodes(arviko).fetchSemanticsNodes().isNotEmpty() }
+        repeat(8) { regla.onAllNodes(arviko)[0].performClick(); regla.mainClock.advanceTimeBy(400) }
+        regla.waitForIdle()
+        assertTrue("sigue en Inicio", regla.onAllNodes(arviko).fetchSemanticsNodes().isNotEmpty())
+        regla.onNodeWithTag("saldo").performClick()
+        regla.waitUntil(5_000) { regla.onAllNodesWithText("Lo último que te dijo ETECSA", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        repeat(5) { avanzar(1_000) }
+        assertEquals(emptyList<String>(), enviados)
+    }
+
     @Test fun widgetAlarmasYArranqueNoConsultan() = runBlocking {
         preparar()
         val app = RuntimeEnvironment.getApplication()
@@ -78,6 +107,16 @@ class NuncaUssdSoloTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
         Thread.sleep(300)
         assertEquals(emptyList<String>(), enviados)
+    }
+
+    @Test fun laVentanitaSoloLeeContadoresDeRed() {
+        val raiz = File("src/main/kotlin").takeIf { it.isDirectory } ?: File("app/src/main/kotlin")
+        listOf("org/arviko/connect/red/Ventanita.kt", "org/arviko/connect/red/VelocidadServicio.kt").forEach { ruta ->
+            val codigo = File(raiz, ruta).readText()
+            listOf("Ussd", "Repositorio", "telefonia", "Consulta", "saldo").forEach {
+                assertTrue("$ruta no debe mencionar $it", it !in codigo)
+            }
+        }
     }
 
     // Que ningún worker, receptor o widget pueda llegar al motor USSD: solo la pantalla abre el repositorio.

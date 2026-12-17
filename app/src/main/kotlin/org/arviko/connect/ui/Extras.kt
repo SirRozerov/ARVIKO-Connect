@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -62,7 +63,7 @@ fun BotonesSencillos(saldo: () -> Unit, recargar: () -> Unit, cobroRevertido: ()
 @Composable
 private fun BotonGrande(texto: String, icono: ImageVector, activo: Boolean, alTocar: () -> Unit, modifier: Modifier) {
     Surface(onClick = alTocar, enabled = activo, shape = RoundedCornerShape(28.dp), color = AZUL_BOTON, contentColor = Color.White,
-        modifier = modifier.heightIn(min = 140.dp)) {
+        modifier = modifier.heightIn(min = 140.dp).pulsable(activo)) {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(icono, null, modifier = Modifier.size(44.dp))
             Text(texto, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp),
@@ -102,13 +103,19 @@ fun BloqueProximosDias(lista: List<Proximo>, hoy: LocalDate, ahora: Long, modifi
     Bloque("Próximos días", Iconos.Reloj, modifier.testTag("proximos-dias")) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             lista.take(5).forEach { p ->
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                // La fecha, como mucho algo más de media fila: con letra muy grande dejaba el título en una columna de 3 letras.
+                val anchoFecha = maxWidth * 0.55f
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
                     Column(Modifier.weight(1f)) {
                         Text(p.titulo, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         p.datoDeMs?.let { Text("Dato de ${antiguedad(it, ahora)}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
                     }
                     Text(cuandoTexto(p.fecha, hoy), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = CIFRAS),
-                        color = if (p.fecha == hoy) org.arviko.connect.core.designsystem.ConnectTheme.estado.aviso else c.primary)
+                        color = if (p.fecha == hoy) org.arviko.connect.core.designsystem.ConnectTheme.estado.aviso else c.primary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                        modifier = Modifier.padding(start = 12.dp).widthIn(max = anchoFecha))
+                }
                 }
             }
         }
@@ -173,8 +180,8 @@ fun TarjetaTuMes(r: ResumenMes, oculto: Boolean, cerrar: () -> Unit, modifier: M
                             org.arviko.connect.datos.Logros.conseguir(contexto, org.arviko.connect.datos.Logro.MENSAJERO)
                         }
                     }
-                }, modifier = Modifier.heightIn(min = 48.dp).testTag("compartir-mes")) { Text("Compartir") }
-                TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cerrar") }
+                }, modifier = Modifier.heightIn(min = 48.dp).testTag("compartir-mes").pulsable()) { Text("Compartir") }
+                TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cerrar") }
             }
         }
     }

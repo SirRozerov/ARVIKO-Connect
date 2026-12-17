@@ -48,10 +48,16 @@ enum class EstadoMascota(val descripcion: String, val fotogramas: Int, val msPor
     CONECTADO("ARVIKO navega: estás conectado a Nauta", 6, 320, 3),
     CELEBRA("ARVIKO celebra con confeti", 8, 120, 3),
     GUINO("ARVIKO te guiña un ojo", 6, 260, 2),
+    RIE("ARVIKO se ríe", 4, 160, 2),
+    SUENO("ARVIKO tiene sueño y bosteza", 6, 350, 1),
+    SALTO("ARVIKO da un saltito", 6, 110, 1),
 }
 
-/** Trajes de ARVIKO: se desbloquean con logros y se ven en toda la app y en el widget. */
-enum class Traje(val nombre: String) {
+/**
+ * Trajes de ARVIKO: se desbloquean con logros y se ven en toda la app y en el widget. Los [deFecha] no se
+ * eligen: ARVIKO se los pone solo en su fecha y luego vuelve al traje elegido.
+ */
+enum class Traje(val nombre: String, val deFecha: Boolean = false) {
     NORMAL("Clásico"),
     GORRA("Gorra roja"),
     ANTENA_ORO("Antena dorada"),
@@ -62,6 +68,10 @@ enum class Traje(val nombre: String) {
     GORRO_FIESTA("Gorro de fiesta"),
     AURICULARES("Auriculares"),
     BUFANDA("Bufanda"),
+    GORRO_NAVIDAD("Gorro de Navidad", deFecha = true),
+    CORAZON("Corazón", deFecha = true),
+    FLOR("Flor", deFecha = true),
+    CORBATA("Corbata", deFecha = true),
 }
 
 val LocalTraje = androidx.compose.runtime.compositionLocalOf { Traje.NORMAL }
@@ -195,6 +205,18 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
                 rect(ex - 1, ey - 1, 3, 3, OJO); rect(ex + 6, ey - 1, 3, 3, OJO); put(ex - 1, ey - 1, BLANCO); put(ex + 6, ey - 1, BLANCO)
                 rect(ex + 3, ey + 3, 3, 3, OJO); put(ex + 4, ey + 4, MEJ)
             }
+            "risa" -> {
+                for (o in listOf(ex, ex + 6)) { put(o, ey + 1, OJO); put(o + 1, ey, OJO); put(o + 2, ey + 1, OJO) }
+                rect(ex + 2, ey + 3, 5, 3, OJO); rect(ex + 3, ey + 5, 3, 1, MEJ)
+            }
+            "sueno" -> {
+                rect(ex, ey + 1, 2, 1, OJO); rect(ex + 6, ey + 1, 2, 1, OJO)
+                put(ex, ey, LADO); put(ex + 1, ey, LADO); put(ex + 6, ey, LADO); put(ex + 7, ey, LADO)
+            }
+            "bostezo" -> {
+                rect(ex, ey + 1, 3, 1, OJO); rect(ex + 6, ey + 1, 3, 1, OJO)
+                rect(ex + 3, ey + 3, 3, 4, OJO); rect(ex + 4, ey + 5, 1, 1, MEJ)
+            }
             "guino" -> {
                 rect(ex, ey, 2, 2, OJO); rect(ex + 6, ey + 1, 3, 1, OJO)
                 put(ex + 3, ey + 3, OJO); put(ex + 4, ey + 4, OJO); put(ex + 5, ey + 4, OJO); put(ex + 6, ey + 3, OJO)
@@ -221,6 +243,27 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
             Traje.AURICULARES -> {
                 rect(x0, y0 - 2, 12, 1, OJO); rect(x0 - 1, y0 - 1, 1, 3, OJO); rect(x0 + 12, y0 - 1, 1, 3, OJO)
                 rect(x0 - 2, y0 + 1, 3, 5, ROSA); rect(x0 + 11, y0 + 1, 3, 5, ROSA); put(x0 - 2, y0 + 1, BLANCO); put(x0 + 13, y0 + 1, BLANCO)
+            }
+            Traje.GORRO_NAVIDAD -> {
+                rect(x0, y0 - 1, 9, 1, BLANCO); rect(x0 + 1, y0 - 3, 7, 2, ROJO); rect(x0 + 2, y0 - 5, 5, 2, ROJO)
+                rect(x0 + 4, y0 - 6, 3, 1, ROJO); put(x0 + 7, y0 - 6, ROJO_OSCURO); put(x0 + 8, y0 - 6, ROJO_OSCURO)
+                rect(x0 + 9, y0 - 8, 2, 2, BLANCO); put(x0 + 2, y0 - 3, ROJO_OSCURO); put(x0 + 3, y0 - 5, ROJO_OSCURO)
+            }
+            Traje.CORAZON -> {
+                val hx = x0 - 5; val hy = y0 - 8
+                put(hx + 1, hy, ROSA); put(hx + 3, hy, ROSA)
+                rect(hx, hy + 1, 5, 1, ROSA); rect(hx + 1, hy + 2, 3, 1, ROSA); put(hx + 2, hy + 3, ROSA)
+                put(hx + 1, hy + 1, BLANCO); put(hx + 4, hy + 1, ROJO_OSCURO)
+            }
+            Traje.FLOR -> {
+                val fx = x0 + 2; val fy = y0 - 3
+                put(fx, fy, ORO)
+                put(fx - 1, fy, ROSA); put(fx + 1, fy, ROSA); put(fx, fy - 1, ROSA); put(fx, fy + 1, ROSA)
+                put(fx - 1, fy - 1, MEJ); put(fx + 1, fy + 1, MEJ); put(fx + 2, fy + 2, CIAN); put(fx + 3, fy + 2, CIAN)
+            }
+            Traje.CORBATA -> {
+                put(x0 + 5, y0 + 9, BLANCO); put(x0 + 8, y0 + 9, BLANCO)
+                rect(x0 + 6, y0 + 9, 2, 1, ROJO_OSCURO); rect(x0 + 6, y0 + 10, 2, 1, ROJO); put(x0 + 6, y0 + 11, ROJO); put(x0 + 7, y0 + 11, ROJO_OSCURO)
             }
             Traje.BUFANDA -> {
                 rect(x0, y0 + 9, 12, 2, ROJO); rect(x0 + 1, y0 + 10, 10, 1, ROJO_OSCURO); rect(x0 + 8, y0 + 11, 2, 3, ROJO); put(x0 + 9, y0 + 13, ROJO_OSCURO)
@@ -333,6 +376,25 @@ internal fun pixeles(e: EstadoMascota, f: Int, traje: Traje = Traje.NORMAL): Map
         EstadoMascota.GUINO -> {
             cuerpo(ojos = if (f in 1..3) "guino" else "normal", brazoD = if (f in 1..3) 5 else 1)
             if (f in 1..3) { put(27, 4, PICO); put(28, 3, PICO); put(28, 5, PICO); put(29, 4, PICO) }
+        }
+        // Le hacen gracia: se sacude de risa con los brazos arriba y salen rayitas a los lados.
+        EstadoMascota.RIE -> {
+            cuerpo(dx = if (f % 2 == 0) 0 else 1, dy = if (f % 2 == 0) 0 else -1, ojos = "risa", brazoI = 4, brazoD = 4, pies = f)
+            val d = f % 2
+            put(2 + d, 9, PICO); put(3 + d, 8, PICO); put(2 + d, 13, PICO); put(3 + d, 14, PICO)
+            put(28 - d, 8, PICO); put(29 - d, 9, PICO); put(28 - d, 14, PICO); put(29 - d, 13, PICO)
+        }
+        // Por la mañana: ojos pesados, se estira, bosteza y suelta una «z» pequeña.
+        EstadoMascota.SUENO -> {
+            val boca = f in 2..3
+            cuerpo(dx = -2, dy = if (boca) -1 else 0, ojos = if (boca) "bostezo" else "sueno", brazoI = if (boca) 5 else 0, brazoD = if (boca) 5 else 0, antena = if (f < 2) 1 else 0)
+            if (f >= 4) { val y = 6 - (f - 4); rect(24, y, 3, 1, BLANCO); put(25, y + 1, BLANCO); rect(24, y + 2, 3, 1, BLANCO) }
+        }
+        // Un saltito alegre: sube, baja y levanta polvito al caer.
+        EstadoMascota.SALTO -> {
+            val dy = listOf(0, -3, -5, -3, 0, 0)[f]
+            cuerpo(dy = dy, ojos = if (f in 1..3) "arriba" else "normal", brazoI = if (f in 1..3) 5 else 2, brazoD = if (f in 1..3) 5 else 2, pies = if (f in 1..3) 1 else 0)
+            if (f == 0 || f == 4) { put(8, 25, METAL); put(6, 26, METAL); put(23, 25, METAL); put(25, 26, METAL) }
         }
     }
     // Quita los píxeles marcados como transparentes (esquinas redondeadas de los sellos).

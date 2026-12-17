@@ -126,7 +126,7 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
     val catalogo = remember { CargadorCatalogo.incluido() }
     var filtro by rememberSaveable { mutableStateOf(FiltroPlan.TODOS) }
     val t = LocalTelefonia.current
-    val ranura = t?.sim?.ranura ?: 1
+    val ranura = org.arviko.connect.datos.SimsPersonales.conCual(androidx.compose.ui.platform.LocalContext.current, t?.sim)
     var abierto by remember { mutableStateOf<Contratable?>(null) }
     // Solo lo que se compra con saldo por *133# con su código: lo demás (horas Nauta, Hogar, Datos Extra) va en una nota.
     val planes = remember(filtro) { catalogo.planes.filter { it.categoria in filtro.categorias && seCompraAqui(it) } }
@@ -160,7 +160,7 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
                             shape = RoundedCornerShape(50),
                             colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = CREMA, selectedLabelColor = MARINO, containerColor = c.surfaceContainer),
-                            modifier = Modifier.heightIn(min = 48.dp))
+                            modifier = Modifier.heightIn(min = 48.dp).pulsable())
                     }
                 }
             } }
@@ -212,11 +212,11 @@ fun DialogoComprarPlan(planId: String, alCerrar: () -> Unit) {
     val catalogo = remember { CargadorCatalogo.incluido() }
     val cosa = remember(planId) { catalogo.planes.firstOrNull { it.id == planId }?.contratable() }
     if (cosa == null) { androidx.compose.runtime.LaunchedEffect(planId) { alCerrar() }; return }
-    DialogoDe(cosa, LocalTelefonia.current?.sim?.ranura ?: 1, alCerrar)
+    DialogoDe(cosa, org.arviko.connect.datos.SimsPersonales.conCual(androidx.compose.ui.platform.LocalContext.current, LocalTelefonia.current?.sim), alCerrar)
 }
 
 @Composable
-private fun DialogoDe(cosa: Contratable, ranura: Int, alCerrar: () -> Unit) {
+private fun DialogoDe(cosa: Contratable, ranura: String, alCerrar: () -> Unit) {
     val catalogo = remember { CargadorCatalogo.incluido() }
     run {
         val categoria = catalogo.planes.firstOrNull { it.id == cosa.id }?.categoria
@@ -232,7 +232,7 @@ fun BotonFavorito(id: String, nombre: String) {
     @Suppress("UNUSED_VARIABLE") val v = Favoritos.version
     val fijado = Favoritos.contiene(c, id)
     androidx.compose.material3.IconToggleButton(checked = fijado, onCheckedChange = { Favoritos.alternar(c, id) },
-        modifier = Modifier.semantics { contentDescription = if (fijado) "Quitar $nombre de favoritos" else "Añadir $nombre a favoritos" }) {
+        modifier = Modifier.semantics { contentDescription = if (fijado) "Quitar $nombre de favoritos" else "Añadir $nombre a favoritos" }.pulsable()) {
         androidx.compose.material3.Icon(Iconos.Estrella, contentDescription = null,
             tint = if (fijado) ConnectTheme.estado.aviso else MaterialTheme.colorScheme.outline)
     }
@@ -361,7 +361,7 @@ private fun OpcionPlan(p: Plan, elegida: Boolean, elegir: () -> Unit) {
 
 /** Paso a paso de «Contratar». Ningún camino compra sin que la persona confirme en el menú de ETECSA. */
 @Composable
-private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, info: List<String>, alCerrar: () -> Unit) {
+private fun DialogoContratar(cosa: Contratable, ranura: String, paso: PasoCompra, info: List<String>, alCerrar: () -> Unit) {
     val contexto = LocalContext.current
     // Un precio sin confirmar no se enseña (Roz, 9 dic 2026: nada sin confirmar en la app).
     val precio = cosa.precio?.takeIf { !cosa.precioPorConfirmar }?.let { "${precioTexto(it)} CUP" }
@@ -383,7 +383,7 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(cosa.nombre, style = MaterialTheme.typography.titleMedium)
                 precio?.let { Text("Precio: $it", fontWeight = FontWeight.SemiBold) }
-                Text("Se cobra del saldo de la SIM $ranura.")
+                Text("Se cobra del saldo de $ranura.")
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Cómo comprarlo", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -405,7 +405,7 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                 paso.pasos?.let { android.widget.Toast.makeText(contexto, "*133#: $it", android.widget.Toast.LENGTH_LONG).show() }
                 marcar(paso.codigoMenu)
             }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Abrir ${paso.codigoMenu}") } },
-            dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+            dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
         is PasoCompra.Resumen -> {
             val t = LocalTelefonia.current
             var enviado by remember { mutableStateOf(false) }
@@ -415,14 +415,14 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                     ConfetiPixel(if (enviado) 1 else 0, Modifier.matchParentSize())
                 } },
                 title = { Text(if (enviado) "Confirma en la ventana de ETECSA"
-                    else "¿Comprar ${cosa.nombre}" + (cosa.precio?.let { " por ${precioTexto(it)} CUP" } ?: "") + " con la SIM $ranura?") },
+                    else "¿Comprar ${cosa.nombre}" + (cosa.precio?.let { " por ${precioTexto(it)} CUP" } ?: "") + " con $ranura?") },
                 text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!enviado) {
                         precio?.let { Text(it, style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = CIFRAS),
                             fontWeight = FontWeight.ExtraBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().testTag("resumen-grande")) }
                         Text(cosa.nombre, style = MaterialTheme.typography.titleMedium)
-                        Text("Se cobra del saldo de la SIM $ranura.")
+                        Text("Se cobra del saldo de $ranura.")
                         Text("Al deslizar, ETECSA te preguntará «¿Desea comprar…? Marque 1 para confirmar». Escribe 1 y pulsa Enviar.")
                         if (!paso.comprobado) Surface(color = ConnectTheme.estado.avisoFondo, shape = RoundedCornerShape(12.dp)) {
                             Text("Este código sigue el mismo camino que los ya probados. La primera vez, comprueba que ETECSA te pide confirmar; si no aparece esa pregunta, cancela.",
@@ -451,7 +451,7 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                 confirmButton = {
                     if (enviado) BotonPrincipal(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Listo") }
                 },
-                dismissButton = { if (!enviado) TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") } })
+                dismissButton = { if (!enviado) TextButton(onClick = alCerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cancelar") } })
         }
         is PasoCompra.CanalExterno -> AlertDialog(onDismissRequest = alCerrar,
             title = { Text(cosa.nombre) },
@@ -459,7 +459,7 @@ private fun DialogoContratar(cosa: Contratable, ranura: Int, paso: PasoCompra, i
                 Text("Este plan no se compra con saldo: se compra en ${paso.canal.texto()}.")
                 info.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             } },
-            confirmButton = { TextButton(onClick = alCerrar) { Text("Entendido") } })
+            confirmButton = { TextButton(onClick = alCerrar, modifier = Modifier.pulsable()) { Text("Entendido") } })
     }
 }
 

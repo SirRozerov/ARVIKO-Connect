@@ -27,6 +27,8 @@ import java.util.concurrent.TimeUnit
 class AvisoVersion(contexto: Context, parametros: WorkerParameters) : CoroutineWorker(contexto, parametros) {
     override suspend fun doWork(): Result {
         val c = applicationContext
+        // Aprovecha este aviso que ya existe para que el widget cambie de traje en las fechas especiales.
+        runCatching { org.arviko.connect.widget.WidgetSaldo.actualizar(c) }
         if (!activo(c) || BuildConfig.URL_VERSION.isBlank()) return Result.success()
         val r = Actualizacion.buscar(BuildConfig.URL_VERSION, BuildConfig.VERSION_CODE)
         if (r is EstadoActualizacion.Nueva) VersionNueva.guardar(c, r.v)

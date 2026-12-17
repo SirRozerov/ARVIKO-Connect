@@ -22,15 +22,19 @@ object Trajes {
         Traje.GORRO_FIESTA -> Logro.MENSAJERO
         Traje.AURICULARES -> Logro.CURIOSO
         Traje.BUFANDA -> Logro.PRECAVIDO
+        Traje.GORRO_NAVIDAD, Traje.CORAZON, Traje.FLOR, Traje.CORBATA -> null
     }
 
-    fun desbloqueado(t: Traje, logros: Set<Logro>) = logroDe(t)?.let { it in logros } ?: true
+    fun desbloqueado(t: Traje, logros: Set<Logro>) = !t.deFecha && (logroDe(t)?.let { it in logros } ?: true)
 
     /** Si el logro se borró (Borrar todo), el traje vuelve al clásico. */
     fun elegido(c: Context): Traje {
         val t = runCatching { Traje.valueOf(c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getString(CLAVE, null)!!) }.getOrDefault(Traje.NORMAL)
         return if (desbloqueado(t, Logros.conseguidos(c).keys)) t else Traje.NORMAL
     }
+
+    /** El que se ve: el de la fecha especial si hoy toca, si no el elegido. */
+    fun actual(c: Context): Traje = FechasEspeciales.deHoy(c) ?: elegido(c)
 
     fun elegir(c: Context, t: Traje): Boolean {
         if (!desbloqueado(t, Logros.conseguidos(c).keys)) return false

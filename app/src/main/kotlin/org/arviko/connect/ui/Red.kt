@@ -115,9 +115,9 @@ fun TuRed(modifier: Modifier = Modifier) {
         if (estados.any { it.generacion == null }) Text("Para ver si es 2G, 3G o 4G, da el permiso «Estado del teléfono» en Ajustes → Permisos.",
             style = MaterialTheme.typography.bodySmall, color = col.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-            TextButton(onClick = { estados = leerRed(c); conexion = conexionActual(c) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Actualizar") }
+            TextButton(onClick = { estados = leerRed(c); conexion = conexionActual(c) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Actualizar") }
             TextButton(onClick = { org.arviko.connect.telefonia.abrirSeguro(c, android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS), "Abre Ajustes → Redes móviles en tu teléfono.") },
-                modifier = Modifier.heightIn(min = 48.dp)) { Text("Ajustes de red") }
+                modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Ajustes de red") }
         }
     }
 }

@@ -1,5 +1,6 @@
 package org.arviko.connect.acerca
 
+import org.arviko.connect.ui.pulsable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,7 +53,7 @@ fun PantallaLicencias(alCerrar: () -> Unit) {
             Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(abierta?.titulo ?: "Licencias", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { if (abierta != null) abierta = null else alCerrar() }) { Text(if (abierta != null) "Volver" else "Cerrar") }
+                    TextButton(onClick = { if (abierta != null) abierta = null else alCerrar() }, modifier = Modifier.pulsable()) { Text(if (abierta != null) "Volver" else "Cerrar") }
                 }
                 val l = abierta
                 if (l == null) LazyColumn(Modifier.fillMaxSize()) {

@@ -44,7 +44,7 @@ fun EnlacesOficiales(modifier: Modifier = Modifier) {
         Text("Se abren en tu navegador. ARVIKO no ve lo que hagas en ellas.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         urls.forEach { u ->
-            OutlinedButton(onClick = { abrirOficial(c, u.url) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp)) {
+            OutlinedButton(onClick = { abrirOficial(c, u.url) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).pulsable()) {
                 Text(u.nombre)
             }
         }
@@ -67,10 +67,10 @@ fun InformacionUtil(modifier: Modifier = Modifier, titulo: String = "Informació
                     d.fuenteFecha?.let { Text("Revisado el ${fechaCorta(it)}", style = MaterialTheme.typography.labelSmall, color = col.onSurfaceVariant) }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     d.numero?.let { n ->
-                        TextButton(onClick = { abrirMarcador(c, n) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Llamar al $n") }
+                        TextButton(onClick = { abrirMarcador(c, n) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Llamar al $n") }
                     }
                     d.fuenteUrl?.takeIf { d.numero == null }?.let { u ->
-                        TextButton(onClick = { abrirOficial(c, u) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver fuente") }
+                        TextButton(onClick = { abrirOficial(c, u) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Ver fuente") }
                     }
                 }
             }
