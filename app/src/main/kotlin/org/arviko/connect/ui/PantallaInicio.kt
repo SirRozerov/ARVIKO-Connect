@@ -637,7 +637,7 @@ private fun PanelLinea(
                         else androidx.compose.foundation.layout.BoxWithConstraints {
                             // Estrecho: letra un punto menor para que «44 h 52 min» no se corte.
                             val estilo = if (maxWidth < 100.dp) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium
-                            CifraAnimada(p?.cantidad?.texto() ?: "Sin plan", estilo.copy(fontFeatureSettings = CIFRAS, color = Color.White),
+                            CifraAnimada(p?.cantidad?.texto() ?: if (tipo == TipoConsulta.DATOS) "0 MB" else "Sin plan", estilo.copy(fontFeatureSettings = CIFRAS, color = Color.White),
                                 FontWeight.Bold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         BarraQueda(fr, if (fr != null && fr < 0.25f) Marca.Oro else tono, Modifier.padding(top = 6.dp))

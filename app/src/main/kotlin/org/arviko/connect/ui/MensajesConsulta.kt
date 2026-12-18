@@ -93,7 +93,9 @@ internal fun recursoDe(tipo: TipoConsulta, saldo222: ConsultaGuardada?, detalle:
     }
     val de222 = saldosDe(TipoConsulta.SALDO, saldo222?.respuesta).firstOrNull { it.tipo == tipoSaldo }?.copy(vence = null)
     val delDetalle = principalDe(tipo, detalle?.respuesta, detalle?.fechaMs)
+    val de222Reciente = saldo222 != null && saldosDe(TipoConsulta.SALDO, saldo222.respuesta).isNotEmpty() && (detalle == null || saldo222.fechaMs >= detalle.fechaMs)
     return when {
+        de222 == null && de222Reciente -> null to saldo222
         de222 != null && (detalle == null || delDetalle == null || saldo222!!.fechaMs >= detalle.fechaMs) -> de222 to saldo222
         delDetalle != null -> delDetalle to detalle
         else -> null to (detalle ?: saldo222?.takeIf { de222 != null })

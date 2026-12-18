@@ -30,6 +30,7 @@ object ParserUssd {
     private val SMS = Regex("""(\d+)\s*SMS\b""", RegexOption.IGNORE_CASE)
     /** Separa «… MB no activos. Datos: 1.91 GB …» sin partir decimales con punto («1.91»). */
     private val TRAMO = Regex("""(?<!\d)\.(?!\d)|;|\n""")
+    private val SIN_DATOS_UTILES = Regex("""todus|no\s+activ""", RegexOption.IGNORE_CASE)
     private val SECUNDARIO = Regex("""todus|nacional|bono|diaria|no\s+activ""", RegexOption.IGNORE_CASE)
     private val DIAS = Regex("""v[aá]lid[oa]s?\s+(?:por\s+)?(\d{1,3})\s+d[ií]as?""", RegexOption.IGNORE_CASE)
     private val SMS_DETRAS = Regex("""\bSMS\s*:\s*(\d+)\b(?!\s*SMS)""", RegexOption.IGNORE_CASE)
@@ -48,7 +49,8 @@ object ParserUssd {
             }
             // Por tramos («Tarifa: … . toDus: 1024.00 MB no activos. Datos: 1.91 GB validos 23 dias.»):
             // primero los datos de uso general; toDus, nacionales o «no activos» van detrás.
-            val tramos = TRAMO.split(respuesta).filter { it.isNotBlank() }
+            // toDus y lo «no activo» no son datos que la persona pueda gastar: contarlos mostraba «1 GB» sin tener datos.
+            val tramos = TRAMO.split(respuesta).filter { it.isNotBlank() && !SIN_DATOS_UTILES.containsMatchIn(it) }
             tramos.flatMap { t ->
                 val secundario = SECUNDARIO.containsMatchIn(t)
                 val venceTramo = DIAS.find(t)?.let { hoy.plusDays(it.groupValues[1].toLong()) } ?: vence

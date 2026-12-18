@@ -72,7 +72,13 @@ class ParserUssdTest {
         val primero = r.saldos.first()
         assertEquals((1.91 * 1024 * 1024 * 1024).toLong(), (primero.cantidad as Cantidad.Datos).bytes)
         assertEquals(hoy.plusDays(23), primero.vence)
-        assertEquals(1024L * 1024 * 1024, (r.saldos[1].cantidad as Cantidad.Datos).bytes)
+        assertEquals(1, r.saldos.count { it.tipo == TipoSaldo.DATOS })
+    }
+
+    @Test
+    fun `solo toDus no activo no cuenta como datos`() {
+        val r = ParserUssd.parsear(TipoConsulta.DATOS, "Tarifa: No activa. toDus: 1024.00 MB no activos.", hoy)
+        assertInstanceOf(ResultadoParseo.NoInterpretado::class.java, r)
     }
 
     /** Respuesta REAL de *222# (9 dic 2026): una consulta trae saldo, datos, voz y SMS. */
