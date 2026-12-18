@@ -31,11 +31,24 @@ object AvisoNauta {
     private fun intento(c: Context) = PendingIntent.getBroadcast(c, 6, Intent(c, AvisoNautaReceptor::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    fun programar(c: Context, minutos: Int, cerrarSola: Boolean, ahora: Long = System.currentTimeMillis()) {
-        val cuando = ahora + minutos * 60_000L
-        prefs(c).edit().putLong("cuando", cuando).putInt("minutos", minutos).putBoolean("cerrar", cerrarSola).apply()
+    fun programar(c: Context, minutos: Int, cerrarSola: Boolean, ahora: Long = System.currentTimeMillis()) =
+        poner(c, ahora + minutos * 60_000L, minutos, null, cerrarSola)
+
+    /** A una hora del reloj (la próxima vez que dé esa hora, hoy o mañana). */
+    fun programarALa(c: Context, hora: Int, minuto: Int, cerrarSola: Boolean, ahora: Long = System.currentTimeMillis()) =
+        poner(c, proximaHora(ahora, hora, minuto), 0, "%02d:%02d".format(hora, minuto), cerrarSola)
+
+    private fun poner(c: Context, cuando: Long, minutos: Int, hora: String?, cerrarSola: Boolean) {
+        prefs(c).edit().putLong("cuando", cuando).putInt("minutos", minutos).putString("hora", hora).putBoolean("cerrar", cerrarSola).apply()
         // Inexacta a propósito: no pide el permiso de alarmas exactas; Android la lanza con unos segundos de margen.
         c.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, intento(c))
+    }
+
+    /** Si esa hora ya pasó hoy (o es justo ahora), la de mañana. */
+    internal fun proximaHora(ahora: Long, hora: Int, minuto: Int, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long {
+        val ahoraZ = java.time.Instant.ofEpochMilli(ahora).atZone(zona)
+        val hoy = ahoraZ.toLocalDate().atTime(hora, minuto).atZone(zona)
+        return (if (hoy.isAfter(ahoraZ)) hoy else ahoraZ.toLocalDate().plusDays(1).atTime(hora, minuto).atZone(zona)).toInstant().toEpochMilli()
     }
 
     /**
@@ -59,11 +72,17 @@ object AvisoNauta {
     internal fun sonar(c: Context, alTerminar: () -> Unit = {}) {
         val p = prefs(c)
         val minutos = p.getInt("minutos", 0)
+        val hora = p.getString("hora", null)
         val cerrar = p.getBoolean("cerrar", false)
+        val habia = p.getLong("cuando", 0L) != 0L
         p.edit().clear().apply()
-        if (SesionNauta.cuenta(c) == null || minutos == 0) { alTerminar(); return }
-        notificar(c, if (cerrar) "Se acabó tu tiempo: cerrando la sesión Nauta" else "Llevas $minutos min más en Nauta",
-            if (cerrar) "ARVIKO cierra la sesión como pediste." else "Si ya terminaste, cierra la sesión para no gastar tiempo.")
+        if (SesionNauta.cuenta(c) == null || !habia) { alTerminar(); return }
+        notificar(c, when {
+            cerrar && hora != null -> "Son las $hora: cerrando la sesión Nauta"
+            cerrar -> "Se acabó tu tiempo: cerrando la sesión Nauta"
+            hora != null -> "Son las $hora en Nauta"
+            else -> "Llevas $minutos min más en Nauta"
+        }, if (cerrar) "ARVIKO cierra la sesión como pediste." else "Si ya terminaste, cierra la sesión para no gastar tiempo.")
         if (cerrar) CoroutineScope(Dispatchers.IO).launch {
             try {
                 val r = runCatching { NautaDirecto.cerrar(c, desdeReceptor = true) }.getOrDefault(ResultadoCierre.SIN_RED)

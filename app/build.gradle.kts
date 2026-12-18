@@ -20,7 +20,9 @@ fun numeroDeCommits(): Int = runCatching {
 
 // +1: la 0.5.0 corregida para testers se entregó sin commit nuevo (Roz, 11 dic 2026) con el número 101.
 // +3: la 1.3.1, la 1.3.2 y la 1.3.3 se entregaron (17 dic 2026) encima de la 1.3.0, sin commit entre medias. Nunca bajar este extra.
-val EXTRA_VERSION_CODE = 4
+// +1 más: la 1.3.4 (pantallas pequeñas, 17 dic 2026), también sin commit.
+// +1 más: la 1.4.0 (18 dic 2026), también sin commit.
+val EXTRA_VERSION_CODE = 6
 fun codigoVersion() = numeroDeCommits() + EXTRA_VERSION_CODE
 
 // Un APK de entrega sin la llave oficial de Connect no se puede instalar encima del anterior: se para aquí.
@@ -57,7 +59,7 @@ android {
         // Sube solo en cada commit (número de commits de la rama): una entrega nueva siempre tiene un
         // versionCode mayor y Android la instala ENCIMA, sin borrar datos. Sin git (raro), 1.
         versionCode = codigoVersion()
-        versionName = "1.3.3"
+        versionName = "1.4.0"
         // Único sitio donde se cambia de dónde se lee la versión publicada (web de ARVIKO).
         buildConfigField("String", "URL_VERSION", "\"https://arviko-app.github.io/connect/version.json\"")
     }

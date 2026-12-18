@@ -111,9 +111,12 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             Interruptor("Negro puro", "En el tema oscuro, fondo totalmente negro: gasta menos batería en muchas pantallas.", apariencia.negroPuro) {
                 alCambiarApariencia(apariencia.copy(negroPuro = it))
             }
-            Interruptor("Reducir animaciones", "Si la app te va lenta: ARVIKO y las pantallas se quedan quietos y todo va más fluido.",
-                apariencia.reducirAnimaciones) {
-                alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
+            val telefonoModesto = org.arviko.connect.core.designsystem.LocalGamaBaja.current
+            Interruptor("Reducir animaciones",
+                if (telefonoModesto) "Tu teléfono es modesto: ARVIKO ya se queda quieto solo para que todo vaya más fluido."
+                else "Si la app te va lenta: ARVIKO y las pantallas se quedan quietos y todo va más fluido.",
+                apariencia.reducirAnimaciones || telefonoModesto) {
+                if (!telefonoModesto) alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
             }
             FechasDeArviko()
             InterruptoresPreferencias(listOf(Triple("Modo sencillo", "Inicio con 4 botones grandes: saldo, recargar, *99 y llamar. Pensado para mayores.",
@@ -144,6 +147,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 InterruptoresPreferencias(listOf(Triple("Contador de Nauta en la barra",
                     "Con Nauta abierta, el tiempo sale arriba en la barra de estado (Android 16 o más nuevo).",
                     org.arviko.connect.datos.Preferencias::contadorEnBarra to org.arviko.connect.datos.Preferencias::ponerContadorEnBarra)))
+                AvisoPocoTiempoAjuste()
             }
             Bloque("Permisos", Iconos.Candado) { EstadoPermisos() }
         }
@@ -920,32 +924,31 @@ private fun Selector(nombre: String, valor: String, menos: () -> Unit, mas: () -
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AvisoPocoTiempoAjuste() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var umbral by remember { mutableStateOf(org.arviko.connect.nauta.AvisoPocoTiempo.umbralMin(c)) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text("Aviso de poco tiempo en Nauta", style = MaterialTheme.typography.bodyLarge)
+        Text("Una notificación, una sola vez por sesión, cuando a tu cuenta le quede ese tiempo. Usa el tiempo que da el portal; no consulta nada más.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            org.arviko.connect.nauta.AvisoPocoTiempo.UMBRALES_MIN.forEach { m ->
+                androidx.compose.material3.FilterChip(selected = umbral == m, onClick = { umbral = m; org.arviko.connect.nauta.AvisoPocoTiempo.ponerUmbralMin(c, m) },
+                    label = { Text(when { m == 0 -> "Apagado"; m < 60 -> "$m min"; else -> "${m / 60} h" }) },
+                    modifier = Modifier.heightIn(min = 48.dp).pulsable())
+            }
+        }
+    }
+}
+
 @Composable
 private fun InterruptorVentanita() {
-    val c = androidx.compose.ui.platform.LocalContext.current
-    var activa by remember { mutableStateOf(org.arviko.connect.red.Ventanita.activa(c)) }
-    var explicar by remember { mutableStateOf(false) }
-    var esperandoPermiso by remember { mutableStateOf(false) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        if (esperandoPermiso && org.arviko.connect.red.Ventanita.puede(c)) org.arviko.connect.red.Ventanita.activar(c, true)
-        esperandoPermiso = false
-        if (org.arviko.connect.red.Ventanita.activa(c) && !org.arviko.connect.red.Ventanita.puede(c)) org.arviko.connect.red.Ventanita.activar(c, false)
-        activa = org.arviko.connect.red.Ventanita.activa(c)
-        onPauseOrDispose { }
-    }
-    Interruptor("Ventanita de velocidad", "Una pastilla azul pequeña con la velocidad y un mini ARVIKO, encima de las otras apps. Arrástrala a donde quieras; tócala para abrir ARVIKO y la × para cerrarla. Solo con la pantalla encendida.", activa) { si ->
-        if (si && !org.arviko.connect.red.Ventanita.puede(c)) explicar = true
-        else { org.arviko.connect.red.Ventanita.activar(c, si); activa = org.arviko.connect.red.Ventanita.activa(c) }
-    }
-    if (explicar) androidx.compose.material3.AlertDialog(onDismissRequest = { explicar = false },
-        title = { Text("Permiso para mostrarse encima") },
-        text = { Text("Para que la ventanita se vea encima de otras apps, Android pide el permiso «Mostrar sobre otras apps». En la pantalla que se abre, busca ARVIKO Connect y actívalo; luego vuelve aquí. ARVIKO solo lo usa para la ventanita, y puedes quitarlo cuando quieras.") },
-        confirmButton = { TextButton(onClick = {
-            explicar = false; esperandoPermiso = true
-            runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                android.net.Uri.parse("package:" + c.packageName))) }
-        }, modifier = Modifier.pulsable()) { Text("Abrir permiso") } },
-        dismissButton = { TextButton(onClick = { explicar = false }, modifier = Modifier.pulsable()) { Text("Ahora no") } })
+    val control = rememberControlVentanita()
+    Interruptor("Ventanita de velocidad", "Una pastilla azul pequeña con la velocidad y un mini ARVIKO, encima de las otras apps. Arrástrala a donde quieras; tócala para abrir ARVIKO y la × para cerrarla. $NOTA_BATERIA_VENTANITA",
+        control.activa, control::poner)
+    DialogoPermisoVentanita(control)
 }
 
 /** Mensaje bajo una acción: si salió bien, con la palomita que se dibuja y una vibración de confirmación. */

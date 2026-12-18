@@ -3,6 +3,8 @@ package org.arviko.connect.ui
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import org.arviko.connect.core.designsystem.esNegroPuro
+import org.arviko.connect.core.designsystem.LocalCompacto
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.mutableIntStateOf
 import org.arviko.connect.datos.UltimosNumeros
@@ -181,9 +183,11 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
     var editarFavoritos by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
         // Encabezado premium: saludo pequeño y «Tu línea hoy» grande; la SIM en pastilla.
+        val compacto = LocalCompacto.current
         Column(Modifier.fillMaxWidth()) {
-            Text(saludo(java.time.LocalTime.now().hour), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Tu línea hoy", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            if (!compacto) Text(saludo(java.time.LocalTime.now().hour), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tu línea hoy", style = if (compacto) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() })
         }
         if (t != null && (t.sims.size > 1 || t.hayVariasRanuras)) ElegirSim(t)
         AvisoResultado(t?.resultado, { t?.cerrarAviso() })
@@ -406,15 +410,25 @@ private fun AvisoResultado(r: ResultadoConsulta?, cerrar: () -> Unit) {
         val texto = if (ultimo.correcto) estado.bien else c.onErrorContainer
         Surface(color = fondo, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Polite }) {
-            Column(Modifier.padding(14.dp)) {
+            val compacto = LocalCompacto.current
+            val botonCerrar = @Composable {
+                TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cerrar", color = texto) }
+            }
+            val botonRespuesta = @Composable {
+                TextButton(onClick = { verRespuesta = !verRespuesta }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
+                    Text(if (verRespuesta) "Ocultar respuesta" else "Ver respuesta de ETECSA", color = texto)
+                }
+            }
+            Column(if (compacto) Modifier.padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 2.dp) else Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // La mascota ya reacciona en la tarjeta del saldo: aquí no se repite.
-                    Text(ultimo.mensaje, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = texto,
-                        modifier = Modifier.weight(1f).padding(end = 12.dp))
-                    TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cerrar", color = texto) }
+                    Text(ultimo.mensaje, style = if (compacto) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold, color = texto, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                    if (!compacto || !ultimo.correcto) botonCerrar()
                 }
-                if (ultimo.correcto) TextButton(onClick = { verRespuesta = !verRespuesta }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
-                    Text(if (verRespuesta) "Ocultar respuesta" else "Ver respuesta de ETECSA", color = texto)
+                if (ultimo.correcto) {
+                    if (compacto) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { botonRespuesta(); botonCerrar() }
+                    else botonRespuesta()
                 } else {
                     // El motivo, claro, y una salida.
                     Text(ultimo.respuesta, style = MaterialTheme.typography.bodyMedium, color = texto, modifier = Modifier.padding(top = 4.dp))
@@ -434,17 +448,20 @@ internal val PASOS = listOf("Enviando", "ETECSA responde", "Guardado")
 
 @Composable
 private fun PasosConsulta(paso: Int) {
-    Row(Modifier.padding(end = 12.dp, bottom = 4.dp).testTag("pasos-consulta").semantics(mergeDescendants = true) {
+    FlowRow(Modifier.padding(end = 12.dp, bottom = 4.dp).testTag("pasos-consulta").semantics(mergeDescendants = true) {
         contentDescription = PASOS.getOrElse(paso - 1) { "" }
-    }, verticalAlignment = Alignment.CenterVertically) {
+    }) {
         PASOS.forEachIndexed { i, nombre ->
             val hecho = i < paso
             val actual = i == paso - 1
-            if (i > 0) Box(Modifier.padding(horizontal = 6.dp).width(14.dp).height(2.dp)
-                .background(if (hecho) Color.White else Color.White.copy(alpha = 0.3f)))
-            Text((if (hecho && !(actual && paso == 1)) "✓ " else "") + nombre, style = MaterialTheme.typography.labelMedium,
-                color = if (hecho) Color.White else BLANCO_70.copy(alpha = 0.6f),
-                fontWeight = if (actual) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+            // La raya va pegada a su paso: si la fila se parte, no queda colgando al final.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (i > 0) Box(Modifier.padding(horizontal = 6.dp).width(14.dp).height(2.dp)
+                    .background(if (hecho) Color.White else Color.White.copy(alpha = 0.3f)))
+                Text((if (hecho && !(actual && paso == 1)) "✓ " else "") + nombre, style = MaterialTheme.typography.labelMedium,
+                    color = if (hecho) Color.White else BLANCO_70.copy(alpha = 0.6f),
+                    fontWeight = if (actual) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+            }
         }
     }
 }
@@ -528,7 +545,11 @@ private fun PanelLinea(
     Box(modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(28.dp), ambientColor = Marca.Azul.copy(alpha = 0.5f), spotColor = Marca.Azul.copy(alpha = 0.5f))
         .clip(RoundedCornerShape(28.dp)).background(HERO).brilloQueCruza(brillar)) {
         DestellosPixel(Modifier.matchParentSize())
-        Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)) {
+        val compacto = LocalCompacto.current
+        val cifra = if (compacto) 32.sp else 40.sp
+        val altoCifra = if (compacto) 36.sp else 44.sp
+        Column(Modifier.padding(start = if (compacto) 16.dp else 20.dp, end = if (compacto) 4.dp else 8.dp,
+            top = if (compacto) 2.dp else 8.dp, bottom = if (compacto) 12.dp else 20.dp)) {
             val contexto = androidx.compose.ui.platform.LocalContext.current
             val umbral = remember { org.arviko.connect.datos.Alertas.umbralCup(contexto) }
             val animo = animoSaldo(saldo?.respuesta, umbral)
@@ -560,10 +581,10 @@ private fun PanelLinea(
                     when {
                         vSaldo is Cantidad.Dinero -> Row(verticalAlignment = Alignment.Bottom) {
                             if (oculto) Text(org.arviko.connect.datos.MONTO_OCULTO, style = MaterialTheme.typography.displayMedium.copy(
-                                fontSize = 40.sp, lineHeight = 44.sp, color = Color.White), fontWeight = FontWeight.ExtraBold,
+                                fontSize = cifra, lineHeight = altoCifra, color = Color.White), fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.semantics { contentDescription = "Saldo oculto" })
                             else CifraAnimada(cantidadTexto(vSaldo.centimos / 100.0), MaterialTheme.typography.displayMedium.copy(
-                                fontSize = 40.sp, lineHeight = 44.sp, color = Color.White, fontFeatureSettings = CIFRAS), FontWeight.ExtraBold)
+                                fontSize = cifra, lineHeight = altoCifra, color = Color.White, fontFeatureSettings = CIFRAS), FontWeight.ExtraBold)
                             Text(" ${vSaldo.moneda}", style = MaterialTheme.typography.titleSmall, color = BLANCO_70, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(bottom = 7.dp))
                         }
@@ -595,10 +616,10 @@ private fun PanelLinea(
                     saludoHora = escenaDeHora(java.time.LocalTime.now().hour)
                     kotlinx.coroutines.delay(3_000); saludoHora = null
                 }
-                ArvikoTocable(mascota ?: saludoHora ?: caraSaldo(saldo?.respuesta), tamano = 56.dp, reaccionar = mascota == null)
+                ArvikoTocable(mascota ?: saludoHora ?: caraSaldo(saldo?.respuesta), tamano = if (compacto) 44.dp else 56.dp, reaccionar = mascota == null)
             }
             // Datos, Minutos y SMS: tres cifras compactas con una barra fina.
-            androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 14.dp, end = 12.dp), color = Color.White.copy(alpha = 0.14f))
+            androidx.compose.material3.HorizontalDivider(Modifier.padding(top = if (compacto) 8.dp else 16.dp, bottom = if (compacto) 8.dp else 14.dp, end = 12.dp), color = Color.White.copy(alpha = 0.14f))
             val bolsa = remember(ultimas[TipoConsulta.DATOS.name]) { bolsaVigente(ultimas[TipoConsulta.DATOS.name], ahora) }
             Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 listOf(Triple("Datos", TipoConsulta.DATOS, CIAN_HALO), Triple("Minutos", TipoConsulta.VOZ, TURQUESA_ARO),
@@ -627,13 +648,13 @@ private fun PanelLinea(
             // En 360 dp no caben cuatro cifras en fila: la bolsa va en su propia línea, debajo de Datos.
             bolsa?.let { BloqueBolsaDiaria(it, Modifier.padding(top = 10.dp, end = 12.dp)) }
             // Los tres de siempre, a la vista sin bajar (Roz, 9 dic 2026): Saldo, Bono y Recarga.
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = if (compacto) 8.dp else 16.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BotonLinea("Saldo", Iconos.Saldo, enCurso == null, Modifier.weight(1f), verSaldo)
                 BotonLinea("Bono", Iconos.Bono, enCurso == null, Modifier.weight(1f)) { consultar(TipoConsulta.BONO) }
                 BotonLinea("Recarga", Iconos.Recargar, enCurso == null, Modifier.weight(1f), consultarFecha)
             }
             // Roz (10 dic 2026): cuándo puedo recargar, junto al saldo y debajo de los tres botones.
-            FranjaRecarga(recarga, enCurso == null, consultarFecha, Modifier.padding(top = 10.dp, end = 12.dp))
+            FranjaRecarga(recarga, enCurso == null, consultarFecha, Modifier.padding(top = if (compacto) 8.dp else 10.dp, end = 12.dp))
         }
         ConfetiPixel(fiesta, Modifier.matchParentSize())
     }

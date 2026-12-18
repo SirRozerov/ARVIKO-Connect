@@ -1,5 +1,9 @@
 package org.arviko.connect.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.flow.first
 import android.Manifest
 import android.content.Context
@@ -526,21 +530,39 @@ fun ElegirSim(t: Telefonia) {
     val contexto = androidx.compose.ui.platform.LocalContext.current
     @Suppress("UNUSED_VARIABLE") val v = org.arviko.connect.datos.SimsPersonales.version
     var editando by remember { mutableStateOf<org.arviko.connect.telefonia.Sim?>(null) }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val compacto = org.arviko.connect.core.designsystem.LocalCompacto.current
+    val chips: @Composable (Modifier) -> Unit = { reparto ->
         t.sims.forEach { s ->
+            val etiqueta = org.arviko.connect.datos.SimsPersonales.etiqueta(contexto, s, t.sims.size > 1)
             FilterChip(selected = s.subId == t.sim?.subId, onClick = { t.elegir(s) },
-                label = { Text(org.arviko.connect.datos.SimsPersonales.etiqueta(contexto, s, t.sims.size > 1)) },
+                label = { Text(if (compacto) etiqueta.removePrefix("SIM ") else etiqueta,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 leadingIcon = { PuntoSim(s) },
-                modifier = Modifier.heightIn(min = 48.dp).pulsable())
+                modifier = reparto.heightIn(min = 48.dp).testTag("sim-${s.ranura}").pulsable())
         }
-        if (t.sims.size > 1) TextButton(onClick = { editando = t.sim }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
-            Text("Nombre y color")
+    }
+    val botones: @Composable () -> Unit = {
+        if (t.sims.size > 1) {
+            if (compacto) androidx.compose.material3.IconButton(onClick = { editando = t.sim }, modifier = Modifier.size(48.dp).pulsable()) {
+                androidx.compose.material3.Icon(org.arviko.connect.core.designsystem.Iconos.Ajustes, "Nombre y color",
+                    tint = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            } else TextButton(onClick = { editando = t.sim }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
+                Text("Nombre y color")
+            }
         }
         if (t.hayVariasRanuras && !t.puedeListarSims) {
             TextButton(onClick = { permiso.launch(Manifest.permission.READ_PHONE_STATE) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
                 Text("Ver mis dos SIM")
             }
         }
+    }
+    if (compacto) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        chips(Modifier.weight(1f, fill = false))
+        botones()
+    } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        chips(Modifier)
+        botones()
     }
     if (t.sims.size > 1) AvisoSimCambiada(t.sim)
     editando?.let { s -> DialogoNombreSim(s) { editando = null } }

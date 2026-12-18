@@ -107,6 +107,7 @@
         <receiver android:name=".datos.AvisoRecargaReceptor" android:exported="false" />
         <receiver android:name=".nauta.CerrarSesionReceptor" android:exported="false" />
         <receiver android:name=".nauta.AvisoNautaReceptor" android:exported="false" />
+        <receiver android:name=".nauta.AvisoPocoTiempoReceptor" android:exported="false" />
         <service android:name=".nauta.MosaicoNauta" android:exported="true" android:label="Nauta"
             android:icon="@drawable/ic_launcher_monochrome"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
@@ -642,6 +643,7 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
             hora.format(java.time.Instant.ofEpochMilli(cuando).atZone(java.time.ZoneId.systemDefault())) } ?: "Aviso de tiempo",
             style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
     }
+    BotonVentanita(rememberControlVentanita())
     BotonConEspera(if (s.trabajando) EstadoEspera.ESPERANDO else EstadoEspera.REPOSO, onClick = { confirmarCierre = true },
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ROJO_CIERRE, contentColor = BLANCO),
         modifier = Modifier.fillMaxWidth(), alto = 60.dp, descripcionEspera = "Cerrando la sesión") {
@@ -659,7 +661,10 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
 
     if (verAviso) HojaAvisoTiempo(aviso, alCerrar = { verAviso = false }, alGuardar = { min, cierra ->
         org.arviko.connect.nauta.AvisoNauta.programar(contexto, min, cierra); aviso = org.arviko.connect.nauta.AvisoNauta.actual(contexto); verAviso = false
-    }, alQuitar = { org.arviko.connect.nauta.AvisoNauta.cancelar(contexto); aviso = null; verAviso = false })
+    }, alQuitar = { org.arviko.connect.nauta.AvisoNauta.cancelar(contexto); aviso = null; verAviso = false },
+        alGuardarHora = { h, m, cierra ->
+            org.arviko.connect.nauta.AvisoNauta.programarALa(contexto, h, m, cierra); aviso = org.arviko.connect.nauta.AvisoNauta.actual(contexto); verAviso = false
+        })
 }
 
 private val MARINO = androidx.compose.ui.graphics.Color(0xFF020F4F)
@@ -790,18 +795,23 @@ private fun Velocidad() {
     }) }
 }
 
-/** Hoja «Aviso de tiempo»: avisar en 15/30/60 min o en los que digas; opción de cerrar la sesión sola. */
+/** Hoja «Aviso de tiempo»: avisar en 15/30/60 min, en los que digas o a una hora del reloj; opción de cerrar la sesión sola. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun HojaAvisoTiempo(actual: Pair<Long, Boolean>?, alCerrar: () -> Unit, alGuardar: (Int, Boolean) -> Unit, alQuitar: () -> Unit) {
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = alCerrar) { ContenidoAvisoTiempo(actual, alGuardar, alQuitar) }
+private fun HojaAvisoTiempo(actual: Pair<Long, Boolean>?, alCerrar: () -> Unit, alGuardar: (Int, Boolean) -> Unit, alQuitar: () -> Unit,
+    alGuardarHora: (Int, Int, Boolean) -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = alCerrar) { ContenidoAvisoTiempo(actual, alGuardar, alQuitar, alGuardarHora) }
 }
 
 @Composable
-internal fun ContenidoAvisoTiempo(actual: Pair<Long, Boolean>?, alGuardar: (Int, Boolean) -> Unit, alQuitar: () -> Unit) {
+internal fun ContenidoAvisoTiempo(actual: Pair<Long, Boolean>?, alGuardar: (Int, Boolean) -> Unit, alQuitar: () -> Unit,
+    alGuardarHora: (Int, Int, Boolean) -> Unit = { _, _, _ -> }) {
     var minutos by remember { mutableStateOf(30) }
     var propio by remember { mutableStateOf("") }
     var cierra by remember { mutableStateOf(actual?.second ?: false) }
+    var aUnaHora by remember { mutableStateOf(false) }
+    val reloj = androidx.compose.material3.rememberTimePickerState(
+        initialHour = java.time.LocalTime.now().plusHours(1).hour, initialMinute = 0, is24Hour = true)
     run {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -812,26 +822,38 @@ internal fun ContenidoAvisoTiempo(actual: Pair<Long, Boolean>?, alGuardar: (Int,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(15, 30, 60).forEach { m ->
-                    androidx.compose.material3.FilterChip(selected = propio.isBlank() && minutos == m, onClick = { minutos = m; propio = "" },
-                        label = { Text("$m min") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable())
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf("En unos minutos", "A una hora").forEachIndexed { i, nombre ->
+                    SegmentedButton(selected = aUnaHora == (i == 1), onClick = { aUnaHora = i == 1 },
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2), modifier = Modifier.pulsable()) { Text(nombre) }
                 }
             }
-            androidx.compose.material3.OutlinedTextField(propio, { propio = it.filter(Char::isDigit).take(3) }, singleLine = true,
-                label = { Text("Otro (minutos)") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+            if (aUnaHora) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.TimeInput(reloj)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(15, 30, 60).forEach { m ->
+                        androidx.compose.material3.FilterChip(selected = propio.isBlank() && minutos == m, onClick = { minutos = m; propio = "" },
+                            label = { Text("$m min") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable())
+                    }
+                }
+                androidx.compose.material3.OutlinedTextField(propio, { propio = it.filter(Char::isDigit).take(3) }, singleLine = true,
+                    label = { Text("Otro (minutos)") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Cerrar sesión sola al llegar", style = MaterialTheme.typography.bodyLarge)
+                    Text(if (aUnaHora) "Cerrar sesión sola a esa hora" else "Cerrar sesión sola al llegar", style = MaterialTheme.typography.bodyLarge)
                     Text("Además del aviso, ARVIKO cierra la sesión.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 androidx.compose.material3.Switch(cierra, { cierra = it })
             }
             val elegidos = propio.toIntOrNull()?.takeIf { it in 1..720 } ?: minutos
-            BotonPrincipal(onClick = { alGuardar(elegidos, cierra) }, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text("Avisarme en $elegidos min", style = MaterialTheme.typography.titleSmall)
+            BotonPrincipal(onClick = { if (aUnaHora) alGuardarHora(reloj.hour, reloj.minute, cierra) else alGuardar(elegidos, cierra) },
+                shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(if (aUnaHora) "%s a las %02d:%02d".format(if (cierra) "Cerrar" else "Avisarme", reloj.hour, reloj.minute)
+                    else "Avisarme en $elegidos min", style = MaterialTheme.typography.titleSmall)
             }
             if (actual != null) TextButton(onClick = alQuitar, modifier = Modifier.fillMaxWidth().pulsable()) { Text("Quitar el aviso") }
         }

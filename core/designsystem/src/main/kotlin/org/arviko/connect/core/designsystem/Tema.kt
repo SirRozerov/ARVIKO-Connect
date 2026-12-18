@@ -14,6 +14,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -176,6 +177,21 @@ val LocalEspaciado = staticCompositionLocalOf { Espaciado() }
 /** Letra final: la de Android por la de la app, sin pasar de 2× salvo que Android ya pida más. */
 fun escalaLetra(sistema: Float, tamano: TamanoLetra): Float = minOf(sistema * tamano.escala, maxOf(2f, sistema))
 
+private const val ANCHO_SIN_ESCALAR_DP = 400f
+private const val ALTO_SIN_ESCALAR_DP = 760f
+// Por debajo de 0,82 los botones de 48 dp quedan demasiado pequeños para el dedo.
+private const val ESCALA_MINIMA = 0.82f
+
+// Lado corto y lado largo, no ancho y alto: girar el teléfono no debe cambiar el tamaño de todo.
+fun escalaPantalla(anchoDp: Int, altoDp: Int): Float {
+    if (anchoDp <= 0 || altoDp <= 0) return 1f
+    val corto = minOf(anchoDp, altoDp)
+    val largo = maxOf(anchoDp, altoDp)
+    return minOf(1f, corto / ANCHO_SIN_ESCALAR_DP, largo / ALTO_SIN_ESCALAR_DP).coerceAtLeast(ESCALA_MINIMA)
+}
+
+val LocalCompacto = staticCompositionLocalOf { false }
+
 /** Negro puro: fondos #000 de verdad y superficies casi negras (los textos y acentos no cambian). */
 private val OscuroNegro = Oscuro.copy(
     background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
@@ -191,14 +207,17 @@ fun esquemaDe(oscuro: Boolean, negroPuro: Boolean) = if (oscuro) (if (negroPuro)
 fun ConnectTheme(ajustes: AjustesApariencia = AjustesApariencia(), contenido: @Composable () -> Unit) {
     val oscuro = ajustes.esOscuro()
     val densidad = LocalDensity.current
-    val densidadFinal = remember(densidad, ajustes.tamanoLetra) {
-        Density(densidad.density, escalaLetra(densidad.fontScale, ajustes.tamanoLetra))
+    val configuracion = LocalConfiguration.current
+    val escala = escalaPantalla(configuracion.screenWidthDp, configuracion.screenHeightDp)
+    val densidadFinal = remember(densidad, ajustes.tamanoLetra, escala) {
+        Density(densidad.density * escala, escalaLetra(densidad.fontScale, ajustes.tamanoLetra))
     }
     CompositionLocalProvider(
         LocalAjustesApariencia provides ajustes,
         LocalColoresEstado provides if (oscuro) EstadoOscuro else EstadoClaro,
         LocalEspaciado provides Espaciado(),
         LocalDensity provides densidadFinal,
+        LocalCompacto provides (escala < 1f || densidadFinal.fontScale >= 1.3f),
     ) {
         MaterialTheme(colorScheme = esquemaDe(oscuro, ajustes.negroPuro), typography = remember { tipografia() }, shapes = Formas, content = contenido)
     }

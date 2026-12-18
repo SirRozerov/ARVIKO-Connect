@@ -135,6 +135,7 @@ class ArranqueReceptor : BroadcastReceiver() {
                 runCatching { ContadorSesion.renotificar(c.applicationContext) }
                 runCatching { NotificacionSaldo.pintar(c.applicationContext) }
                 runCatching { org.arviko.connect.red.AvisosRed.restaurar(c.applicationContext) }
+                runCatching { org.arviko.connect.nauta.AvisoPocoTiempo.reprogramar(c.applicationContext) }
                 esperaNauta = runCatching { org.arviko.connect.nauta.AvisoNauta.restaurar(c.applicationContext) { fin.finish() } }.isSuccess
             } finally { if (!esperaNauta) fin.finish() }
         }

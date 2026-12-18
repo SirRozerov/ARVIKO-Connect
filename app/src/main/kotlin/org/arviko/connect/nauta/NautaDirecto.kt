@@ -166,7 +166,9 @@ object NautaDirecto {
         if (r is ResultadoLogin.Conectado) {
             SesionNauta.guardar(c, cuenta, r.sesion)
             ReconexionNauta.alEntrar(c)
+            AvisoPocoTiempo.nuevaSesion(c)
             r.sesion?.let { d -> runCatching { PortalNauta.tiempoRestante(TransporteWifi(red), d) }.getOrNull()?.let { SesionNauta.guardarRestante(c, it) } }
+            AvisoPocoTiempo.reprogramar(c)
             ContadorSesion.iniciar(c, titulo = "Conectado con ${cuenta.alias}", alias = cuenta.alias.ifBlank { "Cuenta Nauta" })
             withContext(Dispatchers.Main) { org.arviko.connect.datos.Logros.conseguir(c, org.arviko.connect.datos.Logro.PRIMERA_NAUTA) }
         }
@@ -177,7 +179,7 @@ object NautaDirecto {
     suspend fun refrescarRestante(c: Context): Long? = withContext(Dispatchers.IO) {
         val d = SesionNauta.leer(c) ?: return@withContext null
         val red = redWifi(c) ?: return@withContext null
-        PortalNauta.tiempoRestante(TransporteWifi(red), d)?.also { SesionNauta.guardarRestante(c, it); ContadorSesion.renotificar(c) }
+        PortalNauta.tiempoRestante(TransporteWifi(red), d)?.also { SesionNauta.guardarRestante(c, it); ContadorSesion.renotificar(c); AvisoPocoTiempo.reprogramar(c) }
     }
 
     /**
@@ -199,6 +201,7 @@ object NautaDirecto {
     /** Deja de recordar la sesión sin avisar a ETECSA (si allí siguiera abierta, caduca sola). */
     fun olvidar(c: Context) {
         AvisoNauta.cancelar(c)
+        AvisoPocoTiempo.cancelar(c)
         SesionNauta.borrar(c)
         ContadorSesion.terminar(c)
     }
