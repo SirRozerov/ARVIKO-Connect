@@ -259,7 +259,7 @@ private fun GastoPorDia() {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.material3.FilledTonalButton(onClick = { explicar = true },
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).pulsable()) { Text("Ver mi gasto") }
-        if (explicar) androidx.compose.material3.AlertDialog(onDismissRequest = { explicar = false },
+        if (explicar) AlertDialog(onDismissRequest = { explicar = false },
             title = { Text("Acceso de uso") },
             text = { Text("Android solo deja leer el gasto de datos con este permiso. ARVIKO lo usa únicamente para sumar los datos de cada día " +
                 "y de cada app, solo cuando abres esta pantalla. No mira qué haces dentro de las apps ni envía nada. Se quita en el mismo sitio cuando quieras.\n\n" +

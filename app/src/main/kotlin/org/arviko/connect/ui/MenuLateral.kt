@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -59,14 +60,18 @@ fun ContenidoMenu(pestana: Pestana, seccion: SeccionMenu?, alElegirPestana: (Pes
     val c = LocalContext.current
     val urls = remember { CargadorCatalogo.incluido().urlsOficiales.associateBy { it.id } }
     val colores = NavigationDrawerItemDefaults.colors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer)
-    ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    val vidrio = cristalActivo()
+    val formaMenu = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+    ModalDrawerSheet(modifier = Modifier.cristal(formaMenu, conFondo = true, casiSolido = true), drawerShape = formaMenu,
+        drawerContainerColor = if (vidrio) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+        drawerContentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 ArvikoTocable(EstadoMascota.ALEGRE, tamano = 52.dp)
                 Column(Modifier.padding(start = 12.dp)) {
                     Text("ARVIKO Connect", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() })
-                    Text("Versión ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall,
+                    Text("Versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

@@ -54,7 +54,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -172,7 +171,7 @@ fun PantallaInicio(irA: (Pestana) -> Unit, modifier: Modifier = Modifier) {
         }
     }
     consultaDeAtajo?.let { tipo ->
-        androidx.compose.material3.AlertDialog(onDismissRequest = { consultaDeAtajo = null },
+        AlertDialog(onDismissRequest = { consultaDeAtajo = null },
             title = { Text("¿Consultar ${Favoritos.nombre(Favoritos.deConsulta(tipo)).lowercase()}?") },
             text = { Text("ARVIKO pregunta a ETECSA solo cuando tú lo pides.") },
             confirmButton = { BotonPrincipal(onClick = { consultaDeAtajo = null; consultar(tipo) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Consultar") } },
@@ -283,8 +282,8 @@ internal fun textoEspera(segundos: Long) = "Espera $segundos s: ETECSA aún est�
 
 @Composable
 private fun AvisoEspera(segundos: Long) {
-    Surface(shape = RoundedCornerShape(20.dp), color = ConnectTheme.estado.avisoFondo, contentColor = ConnectTheme.estado.aviso,
-        modifier = Modifier.fillMaxWidth().testTag("aviso-espera")) {
+    Surface(shape = RoundedCornerShape(20.dp), color = colorDeAviso(ConnectTheme.estado.avisoFondo), contentColor = ConnectTheme.estado.aviso,
+        modifier = Modifier.fillMaxWidth().testTag("aviso-espera").cristal(RoundedCornerShape(20.dp), ConnectTheme.estado.avisoFondo)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Iconos.Reloj, null, modifier = Modifier.size(22.dp))
             Text(textoEspera(segundos), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = CIFRAS),
@@ -296,7 +295,8 @@ private fun AvisoEspera(segundos: Long) {
 @Composable
 private fun SaldoPorVer(libre: Boolean, espera: Long, ver: () -> Unit, ahoraNo: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(24.dp), color = c.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("saldo-por-ver")) {
+    Surface(shape = RoundedCornerShape(24.dp), color = colorDeAviso(c.secondaryContainer),
+        modifier = Modifier.fillMaxWidth().testTag("saldo-por-ver").cristal(RoundedCornerShape(24.dp), c.secondaryContainer)) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
             Text(if (espera > 0) "ETECSA está terminando la operación. Podrás ver tu saldo nuevo en $espera s."
                 else "Toca para ver tu saldo nuevo", style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = CIFRAS),
@@ -408,8 +408,8 @@ private fun AvisoResultado(r: ResultadoConsulta?, cerrar: () -> Unit) {
         val estado = ConnectTheme.estado
         val fondo = if (ultimo.correcto) estado.bienFondo else c.errorContainer
         val texto = if (ultimo.correcto) estado.bien else c.onErrorContainer
-        Surface(color = fondo, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite }) {
+        Surface(color = colorDeAviso(fondo), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()
+            .cristal(RoundedCornerShape(22.dp), fondo).semantics { liveRegion = LiveRegionMode.Polite }) {
             val compacto = LocalCompacto.current
             val botonCerrar = @Composable {
                 TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cerrar", color = texto) }
@@ -543,7 +543,8 @@ private fun PanelLinea(
     val brillar = remember { !brilloSaldoHecho }
     androidx.compose.runtime.SideEffect { brilloSaldoHecho = true }
     Box(modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(28.dp), ambientColor = Marca.Azul.copy(alpha = 0.5f), spotColor = Marca.Azul.copy(alpha = 0.5f))
-        .clip(RoundedCornerShape(28.dp)).background(HERO).brilloQueCruza(brillar)) {
+        .clip(RoundedCornerShape(28.dp)).then(if (cristalActivo()) Modifier.cristalDeColor(RoundedCornerShape(28.dp),
+            listOf(Color(0xFF0A6CFF), Color(0xFF0743B8), MARINO_HERO)) else Modifier.background(HERO)).brilloQueCruza(brillar)) {
         DestellosPixel(Modifier.matchParentSize())
         val compacto = LocalCompacto.current
         val cifra = if (compacto) 32.sp else 40.sp
@@ -1247,7 +1248,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
         var formato by remember(r) { mutableStateOf<Tarjeta?>(null) }
         val vistaR = androidx.compose.ui.platform.LocalView.current
         LaunchedEffect(r) { vibrar(vistaR, r.exito) }
-        androidx.compose.material3.AlertDialog(onDismissRequest = { telefonia.cerrarTransferencia() },
+        AlertDialog(onDismissRequest = { telefonia.cerrarTransferencia() },
             title = { Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r.exito) PalomitaDibujada(Modifier.padding(end = 8.dp), tamano = 26.dp, descripcion = null)
                 Text(r.titulo)

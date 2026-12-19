@@ -122,9 +122,16 @@ fun BotonPrincipal(
         disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.material3.ButtonDefaults.ContentPadding,
     interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
+    vidrio: Boolean = false,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
-) = androidx.compose.material3.Button(onClick = onClick, modifier = if (interactionSource == null) modifier.pulsable(enabled) else modifier, enabled = enabled, shape = shape, colors = colors,
-    elevation = null, contentPadding = contentPadding, interactionSource = interactionSource, content = content)
+) {
+    val deCristal = vidrio && enabled && cristalActivo()
+    androidx.compose.material3.Button(onClick = onClick,
+        modifier = (if (interactionSource == null) modifier.pulsable(enabled) else modifier).then(if (deCristal) Modifier.cristalDeColor(shape, listOf(AZUL_CRISTAL)) else Modifier),
+        enabled = enabled, shape = shape,
+        colors = if (deCristal) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White) else colors,
+        elevation = null, contentPadding = contentPadding, interactionSource = interactionSource, content = content)
+}
 
 /** Borde fino de tarjeta; en negro puro no lleva, como Ajustes y Shop: la tarjeta azul noche ya se separa del fondo. */
 @Composable

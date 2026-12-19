@@ -118,6 +118,10 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 apariencia.reducirAnimaciones || telefonoModesto) {
                 if (!telefonoModesto) alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
             }
+            Interruptor("Modo cristal", "Barra de abajo, menú, saldo, botones grandes y avisos con efecto cristal azulado. Gasta más batería; con «Reducir animaciones» no desenfoca.", apariencia.cristal) {
+                alCambiarApariencia(apariencia.copy(cristal = it))
+                org.arviko.connect.red.Ventanita.alCambiarCristal(contexto)
+            }
             FechasDeArviko()
             InterruptoresPreferencias(listOf(Triple("Modo sencillo", "Inicio con 4 botones grandes: saldo, recargar, *99 y llamar. Pensado para mayores.",
                 org.arviko.connect.datos.Preferencias::modoSencillo to org.arviko.connect.datos.Preferencias::ponerModoSencillo)))
@@ -607,7 +611,7 @@ private fun TusDatos() {
         CopiaConContrasena(alMensaje = { mensaje = it }, alTerminar = ::alTerminar)
         mensaje?.let { MensajeResultado(it, it.startsWith("Copia guardada") || it.startsWith("Copia cifrada guardada")) }
     }
-    if (borrar) androidx.compose.material3.AlertDialog(onDismissRequest = { borrar = false },
+    if (borrar) AlertDialog(onDismissRequest = { borrar = false },
         title = { Text("¿Borrar todo?") },
         text = { Text("Se borran de este teléfono tus cuentas Nauta, agenda, historial, favoritos y avisos. No se puede deshacer. Tu línea y tu saldo en ETECSA no cambian.") },
         confirmButton = { androidx.compose.material3.TextButton(onClick = {
@@ -829,7 +833,7 @@ private fun CopiaConContrasena(alMensaje: (String) -> Unit, alTerminar: () -> Un
     if (trabajando) Text("Trabajando… tarda unos segundos a propósito: así es más difícil adivinar tu contraseña.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val nueva = pedir ?: return
-    androidx.compose.material3.AlertDialog(onDismissRequest = { if (!trabajando) olvidar() },
+    AlertDialog(onDismissRequest = { if (!trabajando) olvidar() },
         title = { Text(if (nueva) "Contraseña de la copia" else "Abrir copia cifrada") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
@@ -892,7 +896,7 @@ private fun FechasDeArviko() {
         var mes by remember { mutableStateOf(cumple?.monthValue ?: 1) }
         val maxDia = java.time.Month.of(mes).maxLength()
         if (dia > maxDia) dia = maxDia
-        androidx.compose.material3.AlertDialog(onDismissRequest = { editando = false },
+        AlertDialog(onDismissRequest = { editando = false },
             title = { Text("Tu cumpleaños") },
             text = {
                 Column {

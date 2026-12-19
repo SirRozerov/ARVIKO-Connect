@@ -58,6 +58,8 @@ data class AjustesApariencia(
     val tamanoLetra: TamanoLetra = TamanoLetra.NORMAL,
     /** En el tema oscuro, fondo totalmente negro: en pantallas OLED gasta menos batería. */
     val negroPuro: Boolean = false,
+    /** Apagado de fábrica: el cristal cuesta batería y va lento en teléfonos modestos. */
+    val cristal: Boolean = false,
 )
 
 /** Mismas opciones y nombres que ARVIKO Shop. */

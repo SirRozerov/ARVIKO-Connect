@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,7 +86,7 @@ fun DialogoPermisoVentanita(control: ControlVentanita) {
 @Composable
 fun BotonVentanita(control: ControlVentanita, modifier: Modifier = Modifier) {
     BotonPrincipal(onClick = { control.poner(!control.activa) }, shape = RoundedCornerShape(20.dp),
-        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp), vidrio = true) {
         Mascota(EstadoMascota.ALEGRE, tamano = 36.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text("Ventanita de velocidad", style = MaterialTheme.typography.titleSmall)

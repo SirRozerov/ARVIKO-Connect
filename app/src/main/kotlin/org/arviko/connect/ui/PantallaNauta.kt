@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -265,7 +264,7 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
             modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("+ Agregar cuenta") }
         run {
             BotonPrincipal(onClick = { actual?.let { guardarUltima(contexto, it.id); conectando = it } }, enabled = actual?.tieneContrasena == true,
-                modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 60.dp)) {
+                modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 60.dp), vidrio = true) {
                 Text("Autenticar", style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -646,7 +645,7 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
     BotonVentanita(rememberControlVentanita())
     BotonConEspera(if (s.trabajando) EstadoEspera.ESPERANDO else EstadoEspera.REPOSO, onClick = { confirmarCierre = true },
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ROJO_CIERRE, contentColor = BLANCO),
-        modifier = Modifier.fillMaxWidth(), alto = 60.dp, descripcionEspera = "Cerrando la sesión") {
+        modifier = Modifier.fillMaxWidth(), alto = 60.dp, descripcionEspera = "Cerrando la sesión", cristalColor = ROJO_CIERRE) {
         Text("Cerrar sesión", style = MaterialTheme.typography.titleMedium)
     }
     Text("Cierra la sesión al terminar para no gastar tiempo de tu cuenta.", style = MaterialTheme.typography.bodySmall,

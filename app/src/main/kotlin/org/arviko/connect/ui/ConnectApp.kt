@@ -117,6 +117,8 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
     androidx.compose.runtime.CompositionLocalProvider(org.arviko.connect.core.designsystem.LocalGamaBaja provides gamaBaja,
         org.arviko.connect.core.designsystem.LocalTraje provides traje) {
     ConnectTheme(apariencia) {
+        val fuenteCristal = rememberFuenteCristal()
+        androidx.compose.runtime.CompositionLocalProvider(LocalFuenteCristal provides if (apariencia.cristal) fuenteCristal else null) {
         BarrasDelSistema()
         if (bloqueo?.bloqueada == true) PantallaBloqueo(bloqueo, pedirHuella()) else if (verPermisos) PantallaPermisos { verPermisos = false } else ConTelefonia {
         org.arviko.connect.nauta.VigilanteReconexion()
@@ -140,6 +142,7 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
             bottomBar = { BarraInferior(if (seccion == null) pestana else null) { pestana = it; seccion = null } },
         ) { relleno ->
             val e = ConnectTheme.espaciado
+            Box(Modifier.fillMaxSize().then(if (apariencia.cristal) Modifier.background(MaterialTheme.colorScheme.background).comoFuenteDeCristal(fuenteCristal) else Modifier)) {
             Column(Modifier.fillMaxSize().halo(org.arviko.connect.core.designsystem.esNegroPuro()).statusBarsPadding()) {
                 BarraSuperior(seccion, { moverMenu(true) }, { seccion = null })
                 val margen = Modifier.fillMaxSize()
@@ -158,8 +161,10 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
                     }
                 }
             }
+            }
         }
         if (!menu.isOpen) BordeMenu({ moverMenu(true) }, Modifier.align(Alignment.CenterStart).padding(bottom = 120.dp))
+        }
         }
         }
     } }
@@ -176,16 +181,17 @@ object AparienciaGuardada {
             p.getBoolean("reducir", false),
             runCatching { org.arviko.connect.core.designsystem.TamanoLetra.valueOf(p.getString("tamano", null)!!) }
                 .getOrElse { if (p.getBoolean("letra", false)) org.arviko.connect.core.designsystem.TamanoLetra.GRANDE else org.arviko.connect.core.designsystem.TamanoLetra.NORMAL },
-            p.getBoolean("negro", false))
+            p.getBoolean("negro", false),
+            p.getBoolean("cristal", false))
     }
     fun guardar(c: android.content.Context, a: AjustesApariencia) =
-        prefs(c).edit().putString("modo", a.modo.name).putBoolean("reducir", a.reducirAnimaciones).putString("tamano", a.tamanoLetra.name).putBoolean("negro", a.negroPuro).apply()
+        prefs(c).edit().putString("modo", a.modo.name).putBoolean("reducir", a.reducirAnimaciones).putString("tamano", a.tamanoLetra.name).putBoolean("negro", a.negroPuro).putBoolean("cristal", a.cristal).apply()
 }
 
 private val GuardadoApariencia = androidx.compose.runtime.saveable.Saver<AjustesApariencia, List<Any>>(
-    save = { listOf(it.modo.name, it.reducirAnimaciones, it.tamanoLetra.name, it.negroPuro) },
+    save = { listOf(it.modo.name, it.reducirAnimaciones, it.tamanoLetra.name, it.negroPuro, it.cristal) },
     restore = { AjustesApariencia(org.arviko.connect.core.designsystem.ModoTema.valueOf(it[0] as String), it[1] as Boolean,
-        org.arviko.connect.core.designsystem.TamanoLetra.valueOf(it[2] as String), it[3] as Boolean) },
+        org.arviko.connect.core.designsystem.TamanoLetra.valueOf(it[2] as String), it[3] as Boolean, it.getOrNull(4) as? Boolean ?: false) },
 )
 
 @Composable
@@ -206,11 +212,14 @@ private fun BarraInferior(actual: Pestana?, alElegir: (Pestana) -> Unit) {
     val negro = org.arviko.connect.core.designsystem.esNegroPuro()
     // Pastilla flotante (sin desenfoque: barato en gama baja); la pestaña activa, en degradado azul. Detrás, un velo del color
     // del fondo hasta el borde de la pantalla: lo que se desplaza no se ve pasar por debajo de la pastilla ni de la barra de Android.
-    Box(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-            0f to c.background.copy(alpha = 0f), 0.35f to c.background.copy(alpha = 0.92f), 1f to c.background))
+    val vidrio = cristalActivo()
+    val forma = RoundedCornerShape(50)
+    Box(Modifier.fillMaxWidth().then(if (vidrio) Modifier else Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to c.background.copy(alpha = 0f), 0.35f to c.background.copy(alpha = 0.92f), 1f to c.background)))
         .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-        Surface(Modifier.fillMaxWidth().widthIn(max = 520.dp), shape = RoundedCornerShape(50), color = c.surfaceContainer,
-            border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), shadowElevation = 10.dp) {
+        Surface(Modifier.fillMaxWidth().widthIn(max = 520.dp).cristal(forma, conFondo = true), shape = forma,
+            color = if (vidrio) androidx.compose.ui.graphics.Color.Transparent else c.surfaceContainer,
+            border = if (vidrio) null else androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant), shadowElevation = if (vidrio) 0.dp else 10.dp) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(6.dp)) {
             val hueco = 4.dp
             val ancho = (maxWidth - hueco * (Pestana.entries.size - 1)) / Pestana.entries.size

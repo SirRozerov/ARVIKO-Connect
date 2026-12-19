@@ -228,7 +228,7 @@ fun BotonConEspera(estado: EstadoEspera, onClick: () -> Unit, modifier: Modifier
         disabledContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest,
         disabledContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant),
     alto: androidx.compose.ui.unit.Dp = 48.dp,
-    descripcionEspera: String = "Un momento…", contenido: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    descripcionEspera: String = "Un momento…", cristalColor: androidx.compose.ui.graphics.Color? = null, contenido: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     val quieta = sinAnimaciones()
     val circulo = estado != EstadoEspera.REPOSO
     val fraccion by animateFloatAsState(if (circulo) 0f else 1f, if (quieta) androidx.compose.animation.core.snap() else tween(260, easing = FastOutSlowInEasing), label = "espera")
@@ -236,10 +236,14 @@ fun BotonConEspera(estado: EstadoEspera, onClick: () -> Unit, modifier: Modifier
         val lleno = maxWidth.takeIf { it != androidx.compose.ui.unit.Dp.Infinity } ?: 240.dp
         val ancho = 48.dp + (lleno - 48.dp) * fraccion
         // En espera el botón sigue con su color (no el gris de apagado): solo deja de aceptar toques.
-        androidx.compose.material3.Button(onClick = { if (!circulo) onClick() }, enabled = enabled || circulo, colors = colors,
+        val deCristal = cristalColor != null && (enabled || circulo) && cristalActivo()
+        androidx.compose.material3.Button(onClick = { if (!circulo) onClick() }, enabled = enabled || circulo,
+            colors = if (deCristal) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                contentColor = androidx.compose.ui.graphics.Color.White) else colors,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
             contentPadding = if (fraccion < 0.6f) androidx.compose.foundation.layout.PaddingValues(0.dp) else androidx.compose.material3.ButtonDefaults.ContentPadding,
             modifier = Modifier.width(ancho).heightIn(min = alto).pulsable(enabled && !circulo)
+                .then(if (deCristal && cristalColor != null) Modifier.cristalDeColor(androidx.compose.foundation.shape.RoundedCornerShape(50), listOf(cristalColor)) else Modifier)
                 .then(if (estado == EstadoEspera.ESPERANDO) Modifier.semantics { contentDescription = descripcionEspera } else Modifier)) {
             when {
                 estado == EstadoEspera.HECHO -> PalomitaDibujada(tamano = 24.dp)

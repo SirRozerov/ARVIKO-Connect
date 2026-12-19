@@ -77,7 +77,10 @@ internal class Ventanita(private val c: Context, private val alCerrar: () -> Uni
         texto = t
         return LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xE60A6CFF.toInt()) }
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                if (cristal(c)) { setColor(0xCC0A3FB0.toInt()); setStroke(dp(1), 0x99FFFFFF.toInt()) } else setColor(0xE60A6CFF.toInt())
+            }
             setPadding(dp(8), dp(5), dp(8), dp(5))
             contentDescription = "Velocidad de internet de ARVIKO. Toca para abrir la app"
             addView(cara); addView(t); addView(cerrar)
@@ -122,6 +125,15 @@ internal class Ventanita(private val c: Context, private val alCerrar: () -> Uni
         private fun p(c: Context) = c.getSharedPreferences(Preferencias.ARCHIVO, Context.MODE_PRIVATE)
 
         fun puede(c: Context) = Settings.canDrawOverlays(c)
+
+        // Una vista de otra ventana no puede desenfocar lo de detrás con esquinas redondas: aquí solo es translúcida, con azul más hondo para que el texto blanco se lea sobre cualquier app.
+        private fun cristal(c: Context) = c.getSharedPreferences("apariencia", Context.MODE_PRIVATE).getBoolean("cristal", false)
+
+        fun alCambiarCristal(c: Context) {
+            if (!activa(c)) return
+            activar(c, false)
+            activar(c, true)
+        }
         fun activa(c: Context) = p(c).getBoolean("ventanita", false)
 
         fun activar(c: Context, si: Boolean) {
