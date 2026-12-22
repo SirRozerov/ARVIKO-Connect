@@ -49,24 +49,29 @@ fun BloqueHistorialNauta(modifier: Modifier = Modifier, sesiones: List<SesionPas
     val vista = LocalInspectionMode.current
     val version = HistorialNauta.version
     val lista = sesiones ?: remember(version) { if (vista) emptyList() else HistorialNauta.lista(contexto) }
-    Bloque("Tu historial Nauta", Iconos.Reloj, modifier.testTag("historial-nauta")) {
-        if (lista.isEmpty()) {
+    if (lista.isEmpty()) {
+        Bloque("Este mes", Iconos.Reloj, modifier.testTag("historial-nauta")) {
             Text("Aquí verás cuántas horas navegas cada mes. Se guarda solo en este teléfono, sin contraseñas.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return@Bloque
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        val meses = remember(lista, hoy) { HistorialNauta.minutosPorMes(lista, hoy) }
-        val esteMes = meses.last().second
-        Text("Este mes: ${duracionTexto(esteMes)}", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = CIFRAS),
-            fontWeight = FontWeight.Bold)
-        BarrasMeses(meses, Modifier.padding(top = 8.dp))
-        Text("Últimas sesiones", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp))
-        lista.sortedByDescending { it.inicioMs }.take(5).forEach { s ->
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(s.alias, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
-                Text(DIA_HORA.format(Instant.ofEpochMilli(s.inicioMs).atZone(ZoneId.systemDefault())) + " · " + duracionTexto(s.minutos),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = CIFRAS), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val meses = remember(lista, hoy) { HistorialNauta.minutosPorMes(lista, hoy) }
+    val delMes = remember(lista, hoy) { lista.filter { YearMonth.from(Instant.ofEpochMilli(it.inicioMs).atZone(ZoneId.systemDefault())) == hoy } }
+    Column(modifier.testTag("historial-nauta")) {
+        TituloLista("Este mes")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DatoChico("Navegado", Modifier.weight(1f)) { CifraChica(duracionTexto(meses.last().second)) }
+            DatoChico("Sesiones", Modifier.weight(1f)) { CifraChica(delMes.size.toString()) }
+            DatoChico("Más larga", Modifier.weight(1f)) { CifraChica(duracionTexto(delMes.maxOfOrNull { it.minutos } ?: 0)) }
+        }
+        Bloque("Tus últimos meses", null) { BarrasMeses(meses) }
+        TituloLista("Últimas sesiones")
+        ListaPlana {
+            lista.sortedByDescending { it.inicioMs }.take(5).forEach { s ->
+                FilaPlana(s.alias, detalle = DIA_HORA.format(Instant.ofEpochMilli(s.inicioMs).atZone(ZoneId.systemDefault()))) {
+                    Text(duracionTexto(s.minutos), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = CIFRAS))
+                }
             }
         }
     }
@@ -78,7 +83,7 @@ private fun BarrasMeses(meses: List<Pair<YearMonth, Long>>, modifier: Modifier =
     val tope = (meses.maxOf { it.second }).coerceAtLeast(1)
     val descripcion = meses.joinToString(", ") { (m, v) -> "${m.month.getDisplayName(TextStyle.FULL, ES)}: ${duracionTexto(v)}" }
     Column(modifier.fillMaxWidth().semantics { contentDescription = "Horas por mes. $descripcion" }) {
-        Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(56.dp)) {
             val hueco = size.width / meses.size
             val ancho = hueco * 0.56f
             meses.forEachIndexed { i, (_, v) ->

@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.CoroutineScope
@@ -38,10 +39,57 @@ object AvisoNauta {
     fun programarALa(c: Context, hora: Int, minuto: Int, cerrarSola: Boolean, ahora: Long = System.currentTimeMillis()) =
         poner(c, proximaHora(ahora, hora, minuto), 0, "%02d:%02d".format(hora, minuto), cerrarSola)
 
+    internal data class Programado(val cuando: Long, val minutos: Int, val hora: String?, val cerrar: Boolean)
+
+    internal fun programado(c: Context): Programado? = prefs(c).let { p ->
+        p.getLong("cuando", 0L).takeIf { it > 0 }?.let { Programado(it, p.getInt("minutos", 0), p.getString("hora", null), p.getBoolean("cerrar", false)) }
+    }
+
     private fun poner(c: Context, cuando: Long, minutos: Int, hora: String?, cerrarSola: Boolean) {
-        prefs(c).edit().putLong("cuando", cuando).putInt("minutos", minutos).putString("hora", hora).putBoolean("cerrar", cerrarSola).apply()
-        // Inexacta a propósito: no pide el permiso de alarmas exactas; Android la lanza con unos segundos de margen.
-        c.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, intento(c))
+        guardar(c, Programado(cuando, minutos, hora, cerrarSola))
+        ponerAlarma(c, cuando)
+    }
+
+    private fun guardar(c: Context, a: Programado) {
+        prefs(c).edit().putLong("cuando", a.cuando).putInt("minutos", a.minutos).putString("hora", a.hora).putBoolean("cerrar", a.cerrar)
+            .putLong("cuando_encendido", SystemClock.elapsedRealtime() + a.cuando - System.currentTimeMillis()).putInt("encendido", encendido(c)).apply()
+    }
+
+    private fun encendido(c: Context): Int = runCatching {
+        android.provider.Settings.Global.getInt(c.contentResolver, android.provider.Settings.Global.BOOT_COUNT)
+    }.getOrDefault(-1)
+
+    fun puedeSerExacta(c: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+
+    private fun ponerAlarma(c: Context, cuando: Long) {
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        // El permiso puede quitarse entre la comprobación y la llamada: entonces vale más un aviso con retraso que ninguno.
+        val exacta = puedeSerExacta(c) &&
+            runCatching { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, intento(c)) }.isSuccess
+        if (!exacta) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, intento(c))
+    }
+
+    /** Tras reconectar: el mismo aviso para la sesión nueva; si su hora pasó mientras tanto, suena ya. */
+    internal fun reponer(c: Context, a: Programado) {
+        guardar(c, a)
+        restaurar(c)
+    }
+
+    /** Cambió la hora o la zona: «a las 21:00» sigue siendo a las 21:00, y «en 30 min» siguen siendo 30 min de verdad. */
+    fun alCambiarHora(c: Context, ahora: Long = System.currentTimeMillis(), alTerminar: () -> Unit = {}) {
+        val a = programado(c)
+        if (a != null) {
+            val p = prefs(c)
+            val nuevo = when {
+                a.hora != null -> if (a.cuando <= ahora) a.cuando else a.hora.split(':').let { (h, m) -> proximaHora(ahora, h.toInt(), m.toInt()) }
+                p.contains("cuando_encendido") && p.getInt("encendido", -2) == encendido(c) ->
+                    ahora + p.getLong("cuando_encendido", 0L) - SystemClock.elapsedRealtime()
+                else -> a.cuando
+            }
+            guardar(c, a.copy(cuando = nuevo))
+        }
+        restaurar(c, ahora, alTerminar)
     }
 
     /** Si esa hora ya pasó hoy (o es justo ahora), la de mañana. */
@@ -59,7 +107,7 @@ object AvisoNauta {
         val cuando = prefs(c).getLong("cuando", 0L)
         when {
             cuando == 0L -> alTerminar()
-            cuando > ahora -> { c.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, intento(c)); alTerminar() }
+            cuando > ahora -> { ponerAlarma(c, cuando); alTerminar() }
             else -> sonar(c, alTerminar)
         }
     }
@@ -70,13 +118,10 @@ object AvisoNauta {
     }
 
     internal fun sonar(c: Context, alTerminar: () -> Unit = {}) {
-        val p = prefs(c)
-        val minutos = p.getInt("minutos", 0)
-        val hora = p.getString("hora", null)
-        val cerrar = p.getBoolean("cerrar", false)
-        val habia = p.getLong("cuando", 0L) != 0L
-        p.edit().clear().apply()
-        if (SesionNauta.cuenta(c) == null || !habia) { alTerminar(); return }
+        // La alarma y el repaso al abrir la app pueden coincidir: solo uno se lleva el aviso.
+        val a = synchronized(this) { programado(c).also { prefs(c).edit().clear().apply() } }
+        if (SesionNauta.cuenta(c) == null || a == null) { alTerminar(); return }
+        val minutos = a.minutos; val hora = a.hora; val cerrar = a.cerrar
         notificar(c, when {
             cerrar && hora != null -> "Son las $hora: cerrando la sesión Nauta"
             cerrar -> "Se acabó tu tiempo: cerrando la sesión Nauta"
@@ -86,7 +131,7 @@ object AvisoNauta {
         if (cerrar) CoroutineScope(Dispatchers.IO).launch {
             try {
                 val r = runCatching { NautaDirecto.cerrar(c, desdeReceptor = true) }.getOrDefault(ResultadoCierre.SIN_RED)
-                notificar(c, if (r == ResultadoCierre.CERRADA) "Sesión Nauta cerrada" else "No se cerró la sesión Nauta", NautaDirecto.mensaje(r))
+                notificar(c, NautaDirecto.titulo(r), NautaDirecto.mensaje(r))
             } finally { alTerminar() }
         } else alTerminar()
     }

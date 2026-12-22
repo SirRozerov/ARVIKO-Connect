@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import org.arviko.connect.core.designsystem.AjustesApariencia
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +24,7 @@ class EnlacesLegalesTest {
 
     private fun buscar(texto: String) {
         regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(reducirAnimaciones = true)) }
+        regla.onNodeWithContentDescription("Buscar un ajuste").performClick()
         regla.onNodeWithText("Buscar un ajuste", substring = true).performTextInput(texto)
         regla.waitForIdle()
     }

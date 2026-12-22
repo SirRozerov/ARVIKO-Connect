@@ -30,7 +30,7 @@ import java.time.ZoneId
  */
 object AvisoRecarga {
     private const val CANAL = "recarga"
-    private const val ID = 7302
+    internal const val ID = 7304
     private fun prefs(c: Context) = c.getSharedPreferences("avisos", Context.MODE_PRIVATE)
 
     fun activo(c: Context) = prefs(c).getBoolean("recarga", false)
@@ -77,7 +77,10 @@ object AvisoRecarga {
         val pi = intencion(c)
         val estado = if (activo(c)) estadoActual(c) else null
         if (estado is EstadoRecarga.Bloqueada) {
-            am.set(AlarmManager.RTC_WAKEUP, momento(estado.desde, hora = hora(c), diasAntes = diasAntes(c)), pi)
+            val cuando = momento(estado.desde, hora = hora(c), diasAntes = diasAntes(c))
+            // Con la hora ya pasada la alarma suena al momento, y esto se llama tras cada consulta: solo una vez por fecha.
+            if (cuando <= System.currentTimeMillis() && prefs(c).getLong("recarga_avisada", -1L) == estado.desde.toEpochDay()) { am.cancel(pi); return }
+            am.set(AlarmManager.RTC_WAKEUP, cuando, pi)
             prefs(c).edit().putLong("recarga_desde", estado.desde.toEpochDay()).apply()
         } else am.cancel(pi)
     }
@@ -112,7 +115,8 @@ object AvisoRecarga {
             .setContentText(texto.second)
             .setAutoCancel(true).setContentIntent(abrir)
             .build()
-        try { nm.notify(ID, n) } catch (_: SecurityException) { }
+        try { nm.notify(ID, n) } catch (_: SecurityException) { return }
+        desde?.let { prefs(c).edit().putLong("recarga_avisada", it.toEpochDay()).apply() }
     }
 }
 
@@ -121,9 +125,13 @@ class AvisoRecargaReceptor : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) = AvisoRecarga.notificar(c)
 }
 
-/** Al encender el teléfono Android borra las alarmas: se vuelven a poner la del día de recarga y el aviso Nauta. */
+/**
+ * Al encender el teléfono Android borra las alarmas: se vuelven a poner. También al cambiar la hora o la zona
+ * (las alarmas guardan el instante, no «a las 9:00») y al dar el permiso de alarmas exactas.
+ */
 class ArranqueReceptor : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        if (i.action in SIN_REINICIO) { reponerAlarmas(c.applicationContext); return }
         if (i.action != Intent.ACTION_BOOT_COMPLETED) return
         val fin = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -139,5 +147,23 @@ class ArranqueReceptor : BroadcastReceiver() {
                 esperaNauta = runCatching { org.arviko.connect.nauta.AvisoNauta.restaurar(c.applicationContext) { fin.finish() } }.isSuccess
             } finally { if (!esperaNauta) fin.finish() }
         }
+    }
+
+    private fun reponerAlarmas(c: Context) {
+        val fin = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            var esperaNauta = false
+            try {
+                runCatching { AvisoRecarga.programar(c) }
+                runCatching { Alertas.reprogramar(c) }
+                runCatching { org.arviko.connect.nauta.AvisoPocoTiempo.reprogramar(c) }
+                esperaNauta = runCatching { org.arviko.connect.nauta.AvisoNauta.alCambiarHora(c) { fin.finish() } }.isSuccess
+            } finally { if (!esperaNauta) fin.finish() }
+        }
+    }
+
+    private companion object {
+        val SIN_REINICIO = setOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")
     }
 }

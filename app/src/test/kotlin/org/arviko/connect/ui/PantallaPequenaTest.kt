@@ -25,14 +25,12 @@ import kotlinx.coroutines.runBlocking
 import org.arviko.connect.core.designsystem.AjustesApariencia
 import org.arviko.connect.core.designsystem.ConnectTheme
 import org.arviko.connect.core.designsystem.ModoTema
-import org.arviko.connect.core.designsystem.escalaPantalla
 import org.arviko.connect.core.model.TipoConsulta
 import org.arviko.connect.datos.BaseConnect
 import org.arviko.connect.datos.ConsultaGuardada
 import org.arviko.connect.datos.RepositorioConsultas
 import org.arviko.connect.telefonia.RespuestaUssd
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,14 +51,6 @@ class PantallaPequenaTest {
     private val app get() = RuntimeEnvironment.getApplication()
 
     @After fun limpiar() = RepositorioConsultas.ponerParaPruebas(null)
-
-    @Test fun soloSeEscalanLasPantallasPequenas() {
-        assertEquals(1f, escalaPantalla(411, 891))
-        assertEquals(1f, escalaPantalla(496, 1097))
-        assertEquals(1f, escalaPantalla(1097, 496))
-        assertEquals(0.9f, escalaPantalla(360, 800))
-        assertEquals(0.82f, escalaPantalla(320, 568))
-    }
 
     @Test @Config(qualifiers = "es-w320dp-h568dp-xhdpi") fun p320() = capturar("320x568", 1f)
     @Test @Config(qualifiers = "es-w320dp-h568dp-xhdpi") fun p320LetraDoble() = capturar("320x568", 2f)

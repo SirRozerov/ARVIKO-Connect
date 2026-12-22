@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.arviko.connect.R
+import org.arviko.connect.datos.CuentaNauta
 import org.arviko.connect.datos.Preferencias
 import org.arviko.connect.datos.RepositorioNauta
 
@@ -75,7 +76,14 @@ object ReconexionNauta {
         val cuenta = runCatching { RepositorioNauta.de(c).una(id) }.getOrNull() ?: return
         val nombre = cuenta.alias.ifBlank { "tu cuenta" }
         // La sesión de antes ya no vale (el portal vuelve a pedir entrar): se olvida sin avisar a ETECSA.
+        val aviso = AvisoNauta.programado(c)
         NautaDirecto.olvidar(c)
+        // En finally: si la persona sale de la app justo al entrar, la sesión queda abierta y su cierre no puede perderse.
+        try { intentar(c, cuenta, nombre, ssid) }
+        finally { if (aviso != null && SesionNauta.cuenta(c) == id) AvisoNauta.reponer(c, aviso) }
+    }
+
+    private suspend fun intentar(c: Context, cuenta: CuentaNauta, nombre: String, ssid: String?) {
         for (i in 1..MAX_INTENTOS) {
             notificar(c, "Se cayó tu sesión Nauta", "Reconectando con $nombre (intento $i de $MAX_INTENTOS)…")
             delay(ESPERAS_MS[i - 1])

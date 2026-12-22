@@ -169,7 +169,7 @@ class Revision132Test {
         guardar("comprar-arriba", c)
         regla.onNodeWithText("Combinado 2 GB").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         guardar("comprar-elegido", c)
-        regla.onNodeWithContentDescription("Comprar Combinado 2 GB por 120 CUP").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        regla.onNodeWithContentDescription("Comprar Combinado 2 GB por 120 CUP").performSemanticsAction(SemanticsActions.OnClick)
         regla.waitForIdle()
         regla.onNodeWithText("¿Comprar Combinado 2 GB", substring = true).assertExists()
         guardar("comprar-dialogo", c, regla.onNode(isDialog()))
@@ -205,12 +205,12 @@ class Revision132Test {
         app(Pestana.MAS) { c ->
             guardar("ajustes-cerrado", c)
             seccionesAjustes.forEach { s ->
-                regla.onAllNodesWithText(s)[0].performScrollTo().performClick()
-                regla.onAllNodesWithText(s)[0].performScrollTo()
+                regla.onAllNodesWithText(s)[0].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
                 guardar("ajustes-${slug(s)}", c)
                 bajar()
                 guardar("ajustes-${slug(s)}-2", c)
-                regla.onAllNodesWithText(s)[0].performScrollTo().performClick()
+                regla.onNodeWithContentDescription("Volver").performClick()
+                regla.waitForIdle()
             }
         }
     }
@@ -221,7 +221,7 @@ class Revision132Test {
             regla.onNodeWithContentDescription("Abrir menú").performClick()
             guardar("menu-lateral", c)
             SeccionMenu.entries.forEach { s ->
-                regla.onNodeWithText(s.titulo).performClick()
+                regla.onNode(androidx.compose.ui.test.hasText(s.titulo) and androidx.compose.ui.test.isSelectable()).performClick()
                 regla.waitForIdle()
                 guardar("menu-${slug(s.titulo)}", c)
                 regla.onNodeWithContentDescription("Volver").performClick()

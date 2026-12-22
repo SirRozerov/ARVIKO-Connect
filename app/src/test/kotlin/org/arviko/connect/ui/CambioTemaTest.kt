@@ -73,7 +73,7 @@ class CambioTemaTest {
         regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO)) }
         regla.onNodeWithText("Apariencia").performClick()
         regla.onNodeWithText("Negro puro").performScrollTo().performClick()
-        regla.onNodeWithText("Apariencia").performScrollTo()
+        regla.onNodeWithText("Tema").performScrollTo()
         comprobar(true, "negro-1")
         regla.onNodeWithText("Claro").performScrollTo().performClick()
         comprobar(false, "negro-2-claro")

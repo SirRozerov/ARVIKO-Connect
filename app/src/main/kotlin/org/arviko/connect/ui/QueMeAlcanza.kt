@@ -83,39 +83,39 @@ private fun cupTexto(centimos: Long) = "${cantidadTexto(centimos / 100.0)} CUP"
 @Composable
 fun LineaAlcance(a: Alcance, abrir: () -> Unit, modifier: Modifier = Modifier, oculto: Boolean = false) {
     val c = MaterialTheme.colorScheme
-    val datos = a.grupo("Datos")
-    Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
+    Surface(shape = FORMA_BOTON, color = c.surfaceContainer,
         border = bordeTarjeta(), modifier = modifier.fillMaxWidth()) {
         Row(Modifier.clickable(role = Role.Button, onClickLabel = "Ver qué me alcanza", onClick = abrir)
-            .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp).testTag("linea-alcance"),
+            .heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 7.dp).testTag("linea-alcance"),
             verticalAlignment = Alignment.CenterVertically) {
-            Mascota(if (datos?.alcanzan.isNullOrEmpty()) EstadoMascota.TRISTE else EstadoMascota.ALEGRE, tamano = 36.dp)
+            Icon(Iconos.Comprar, null, tint = c.primary, modifier = Modifier.size(21.dp))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text("¿Qué me alcanza?", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+                Text("¿Qué me alcanza?", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
                 Text(if (oculto) "Toca para ver qué te alcanza" else resumenAlcance(a),
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = CIFRAS), fontWeight = FontWeight.Bold)
                 if (!oculto) resumenSecundario(a)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = CIFRAS), color = c.onSurfaceVariant)
                 }
             }
-            Icon(Iconos.Comprar, null, tint = c.primary, modifier = Modifier.size(22.dp))
+            FlechaFila()
         }
     }
 }
 
 @Composable
-fun TarjetaAlcance(a: Alcance, comprar: (Plan) -> Unit, modifier: Modifier = Modifier) {
+fun TarjetaAlcance(a: Alcance, comprar: (Plan) -> Unit, modifier: Modifier = Modifier, cerrar: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
-    Surface(color = c.surfaceContainer, shape = RoundedCornerShape(24.dp),
+    Surface(color = c.surfaceContainer, shape = FORMA_LISTA,
         border = bordeTarjeta(), modifier = modifier.fillMaxWidth().testTag("tarjeta-alcance")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Mascota(if (a.alcanzan.isEmpty()) EstadoMascota.TRISTE else EstadoMascota.SORPRENDIDO, tamano = 40.dp)
+                Mascota(if (a.alcanzan.isEmpty()) EstadoMascota.TRISTE else EstadoMascota.SORPRENDIDO, tamano = 34.dp)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text("¿Qué me alcanza?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Text("Con tu último saldo: ${cupTexto(a.saldoCentimos)}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = CIFRAS),
                         color = c.onSurfaceVariant)
                 }
+                if (cerrar != null) TextButton(onClick = cerrar, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Cerrar") }
             }
             a.grupos.filter { it.titulo != "Mensajería" }.forEach { g ->
                 Text(g.titulo, style = MaterialTheme.typography.labelLarge, color = c.primary, fontWeight = FontWeight.Bold,
@@ -123,7 +123,7 @@ fun TarjetaAlcance(a: Alcance, comprar: (Plan) -> Unit, modifier: Modifier = Mod
                 g.alcanzan.take(MAX_VISIBLES).forEach { p ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
-                            Text(p.nombre, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Text(p.nombre, style = MaterialTheme.typography.titleSmall)
                             Text((p.contenido.resumen() + "${precioTexto(p.precio)} CUP").joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = CIFRAS), color = c.onSurfaceVariant)
                         }

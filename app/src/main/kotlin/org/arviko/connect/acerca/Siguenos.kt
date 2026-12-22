@@ -6,7 +6,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import org.arviko.connect.ui.BotonPrincipal
-import androidx.compose.material3.OutlinedButton
+import org.arviko.connect.ui.OutlinedButton
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.size
@@ -16,6 +16,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -56,16 +57,14 @@ fun BloqueActualizacion(modifier: Modifier = Modifier, buscar: suspend () -> Est
     var buscando by remember { mutableStateOf(false) }
     var resultado by remember { mutableStateOf<EstadoActualizacion?>(null) }
     val col = MaterialTheme.colorScheme
-    // Como en ARVIKO Shop: tarjeta con degradado azul, la mascota al lado y un botón grande que «respira».
-    // Azul de marca a turquesa oscuro, como la tarjeta de ARVIKO Shop.
     val degradado = androidx.compose.ui.graphics.Brush.linearGradient(listOf(
-        androidx.compose.ui.graphics.Color(0xFF0B3FA8), androidx.compose.ui.graphics.Color(0xFF0A4D5C)))
+        androidx.compose.ui.graphics.Color(0xFF0B3FA8), androidx.compose.ui.graphics.Color(0xFF0A2C7A)))
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
     val respira = if (quieta || buscando) 1f else androidx.compose.animation.core.rememberInfiniteTransition(label = "respira").animateFloat(1f, 1.03f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100), androidx.compose.animation.core.RepeatMode.Reverse), label = "boton").value
-    androidx.compose.material3.Surface(color = col.surfaceContainerHigh, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+    androidx.compose.material3.Surface(color = col.surfaceContainerHigh, shape = org.arviko.connect.ui.FORMA_LISTA,
         modifier = modifier.fillMaxWidth()) {
-        androidx.compose.foundation.layout.Column(Modifier.background(degradado).destellos().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.foundation.layout.Column(Modifier.background(degradado).destellos().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 org.arviko.connect.core.designsystem.Mascota(when {
                     buscando -> org.arviko.connect.core.designsystem.EstadoMascota.CARGANDO
@@ -142,25 +141,14 @@ private fun Modifier.androidx_grupo() = this.then(Modifier.semantics { contentDe
 @Composable
 fun BloqueSiguenos(modifier: Modifier = Modifier) {
     val c = LocalContext.current
-    Bloque("Síguenos", Iconos.Estrella, modifier) {
-        Text("Novedades, consejos y avisos de ARVIKO Connect.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // Con letra muy grande, un botón por fila: dos juntos cortaban «Instagram».
-        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            maxItemsInEachRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 1 else 2) {
-            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.INSTAGRAM) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable()) {
-                androidx.compose.material3.Icon(Iconos.Instagram, null, Modifier.size(18.dp)); Text("  Instagram", maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp))
-            }
-            FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WHATSAPP) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable()) {
-                androidx.compose.material3.Icon(Iconos.Whatsapp, null, Modifier.size(18.dp)); Text("  Canal", maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp))
-            }
-        }
-        FilledTonalButton(onClick = { abrirWeb(c, Enlaces.WEB) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).pulsable()) {
-            androidx.compose.material3.Icon(Iconos.Web, null, Modifier.size(18.dp)); Text("  Página web")
-        }
-        OutlinedButton(onClick = { abrirWeb(c, Enlaces.GITHUB) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).pulsable()) {
-            androidx.compose.material3.Icon(Iconos.Github, null, Modifier.size(18.dp)); Text("  Código en GitHub")
-        }
+    Column(modifier) {
+        org.arviko.connect.ui.TituloLista("Síguenos")
+        org.arviko.connect.ui.RejillaAccesos(listOf(
+            Triple("Instagram", Iconos.Instagram) { abrirWeb(c, Enlaces.INSTAGRAM) },
+            Triple("Canal", Iconos.Whatsapp) { abrirWeb(c, Enlaces.WHATSAPP) },
+            Triple("Página web", Iconos.Web) { abrirWeb(c, Enlaces.WEB) },
+            Triple("GitHub", Iconos.Github) { abrirWeb(c, Enlaces.GITHUB) },
+        ))
     }
 }
 
@@ -172,7 +160,7 @@ private fun FilaInterruptor(titulo: String, detalle: String, valor: Boolean, cam
             Text(titulo, style = MaterialTheme.typography.bodyLarge)
             Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        androidx.compose.material3.Switch(valor, onCheckedChange = null)
+        org.arviko.connect.ui.InterruptorAzul(valor)
     }
 }
 
@@ -224,7 +212,7 @@ fun BloqueReportar(modifier: Modifier = Modifier) {
         }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Escribir por correo") }
         Text(CORREO, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         GITHUB_INCIDENCIAS?.let { url ->
-            androidx.compose.material3.OutlinedButton(onClick = { abrirWeb(c, url) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).pulsable()) {
+            org.arviko.connect.ui.OutlinedButton(onClick = { abrirWeb(c, url) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).pulsable()) {
                 Text("Reportar en GitHub (con cuenta)")
             }
         }

@@ -24,7 +24,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -44,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.arviko.connect.core.designsystem.AjustesApariencia
@@ -54,29 +54,32 @@ import org.arviko.connect.core.designsystem.Iconos
 import org.arviko.connect.core.designsystem.Mascota
 import org.arviko.connect.core.designsystem.ModoTema
 
-/** Ajustes (pestaña «Más»): secciones plegables con buscador, como en ARVIKO Shop. */
 @Composable
-fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (AjustesApariencia) -> Unit, modifier: Modifier = Modifier) {
+fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (AjustesApariencia) -> Unit, modifier: Modifier = Modifier,
+    abierta: String? = null, abrir: (String?) -> Unit = {}, buscando: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val e = ConnectTheme.espaciado
 
     val contexto = androidx.compose.ui.platform.LocalContext.current
-    var filtro by rememberSaveable { mutableStateOf("") }
-    var abierta by rememberSaveable { mutableStateOf<String?>(null) }
+    var escrito by rememberSaveable { mutableStateOf("") }
+    val filtro = if (buscando && abierta == null) escrito else ""
     val bloqueo = remember { org.arviko.connect.datos.Bloqueo.de(contexto) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
-        val negroPuro = org.arviko.connect.core.designsystem.LocalAjustesApariencia.current.let { it.negroPuro && it.esOscuro() }
-        if (negroPuro) Encabezado("Ajustes", subtitulo = "Tu línea, apariencia, privacidad y más.", mascota = EstadoMascota.ALEGRE)
-        else Encabezado("Ajustes", mascota = EstadoMascota.ALEGRE)
-        androidx.compose.material3.OutlinedTextField(filtro, { filtro = it.take(30) }, singleLine = true,
-            placeholder = { Text("Buscar un ajuste (PIN, tema, copia…)") },
-            leadingIcon = { Icon(Iconos.Info, null) }, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = org.arviko.connect.core.designsystem.Marca.Azul.copy(alpha = 0.35f),
-                focusedBorderColor = org.arviko.connect.core.designsystem.Marca.AzulClaro))
+        if (buscando && abierta == null) {
+            val foco = remember { androidx.compose.ui.focus.FocusRequester() }
+            androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
+            androidx.compose.material3.OutlinedTextField(escrito, { escrito = it.take(30) }, singleLine = true,
+                placeholder = { Text("Buscar un ajuste (PIN, tema, copia…)") }, leadingIcon = { Icon(Iconos.Buscar, null) }, shape = FORMA_BOTON,
+                modifier = Modifier.fillMaxWidth().focusRequester(foco))
+        }
+        if (abierta == null && filtro.isBlank()) ListaPlana {
+            SECCIONES.forEach { (titulo, detalle, icono) ->
+                FilaPlana(titulo, detalle = detalle, icono = icono, alTocar = { abrir(titulo) }, etiqueta = "Abrir") { FlechaFila() }
+            }
+        }
 
-        SeccionAjustes("Tu línea", Iconos.Movil, "sim historial compras recargas red señal 4g mensajes sms etecsa", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Tu línea", "sim historial compras recargas red señal 4g mensajes sms etecsa", filtro, abierta) {
             LocalTelefonia.current?.let { t ->
                 Bloque("SIM", Iconos.Movil) {
                     Text("Con cuál consulta ARVIKO.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
@@ -87,61 +90,63 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             TuRed()
         }
 
-        // Historial: su propia sección desplegable, cerrada al abrir Más (Roz, 9 dic 2026).
-        SeccionAjustes("Historial", Iconos.Reloj, "historial compras pedidos recargas gasto consejo consultas", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Historial", "historial compras pedidos recargas gasto consejo consultas", filtro, abierta) {
             Historial()
         }
-        SeccionAjustes("Apariencia", Iconos.Ajustes, "tema oscuro claro negro puro bateria letra tamaño grande animaciones lento inicio orden bloques esconder mover", filtro, abierta, { abierta = it }) {
-        Bloque("Tema y letra", Iconos.Ajustes) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = e.s)) {
+        SeccionAjustes("Apariencia", "tema oscuro claro negro puro bateria letra tamaño grande animaciones lento inicio orden bloques esconder mover", filtro, abierta) {
+        Bloque("Tema", Iconos.Ajustes) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ModoTema.entries.forEachIndexed { i, modo ->
                     SegmentedButton(selected = apariencia.modo == modo, onClick = { alCambiarApariencia(apariencia.copy(modo = modo)) },
-                        shape = SegmentedButtonDefaults.itemShape(i, ModoTema.entries.size), modifier = Modifier.pulsable()) { Text(modo.titulo) }
+                        shape = SegmentedButtonDefaults.itemShape(i, ModoTema.entries.size), icon = {}, modifier = Modifier.pulsable()) { TextoUnaLinea(modo.titulo) }
                 }
             }
-            Text("Tamaño de letra", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = e.s, bottom = e.s))
+        }
+        Bloque("Tamaño de letra", null) {
             val tamanos = org.arviko.connect.core.designsystem.TamanoLetra.entries
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 tamanos.forEachIndexed { i, t ->
                     SegmentedButton(selected = apariencia.tamanoLetra == t, onClick = { alCambiarApariencia(apariencia.copy(tamanoLetra = t)) },
-                        shape = SegmentedButtonDefaults.itemShape(i, tamanos.size), modifier = Modifier.pulsable()) {
-                        Text(t.titulo, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                        shape = SegmentedButtonDefaults.itemShape(i, tamanos.size), icon = {}, modifier = Modifier.pulsable()) {
+                        TextoUnaLinea(t.titulo) }
                 }
             }
-            Interruptor("Negro puro", "En el tema oscuro, fondo totalmente negro: gasta menos batería en muchas pantallas.", apariencia.negroPuro) {
+        }
+        ListaPlana {
+            Interruptor("Negro puro", "Fondo totalmente negro en el tema oscuro. Gasta menos batería.", apariencia.negroPuro) {
                 alCambiarApariencia(apariencia.copy(negroPuro = it))
             }
             val telefonoModesto = org.arviko.connect.core.designsystem.LocalGamaBaja.current
             Interruptor("Reducir animaciones",
-                if (telefonoModesto) "Tu teléfono es modesto: ARVIKO ya se queda quieto solo para que todo vaya más fluido."
-                else "Si la app te va lenta: ARVIKO y las pantallas se quedan quietos y todo va más fluido.",
+                if (telefonoModesto) "Tu teléfono es modesto: ARVIKO ya se queda quieto solo."
+                else "Si la app te va lenta, todo se queda quieto.",
                 apariencia.reducirAnimaciones || telefonoModesto) {
                 if (!telefonoModesto) alCambiarApariencia(apariencia.copy(reducirAnimaciones = it))
             }
-            Interruptor("Modo cristal", "Barra de abajo, menú, saldo, botones grandes y avisos con efecto cristal azulado. Gasta más batería; con «Reducir animaciones» no desenfoca.", apariencia.cristal) {
+            Interruptor("Modo cristal", "Barra, menú y saldo con efecto cristal azulado. Gasta más batería.", apariencia.cristal) {
                 alCambiarApariencia(apariencia.copy(cristal = it))
                 org.arviko.connect.red.Ventanita.alCambiarCristal(contexto)
             }
             FechasDeArviko()
-            InterruptoresPreferencias(listOf(Triple("Modo sencillo", "Inicio con 4 botones grandes: saldo, recargar, *99 y llamar. Pensado para mayores.",
+            InterruptoresPreferencias(listOf(Triple("Modo sencillo", "Inicio con 4 botones grandes, pensado para mayores.",
                 org.arviko.connect.datos.Preferencias::modoSencillo to org.arviko.connect.datos.Preferencias::ponerModoSencillo)))
-            InterruptoresPreferencias(listOf(Triple("Vibrar al terminar", "Un toque corto cuando una consulta o una compra sale bien o falla.",
+            InterruptoresPreferencias(listOf(Triple("Vibrar al terminar", "Un toque corto cuando algo sale bien o falla.",
                 org.arviko.connect.datos.Preferencias::vibrar to org.arviko.connect.datos.Preferencias::ponerVibrar)))
-            OrdenInicio()
         }
+        Bloque("Bloques del Inicio", null) { OrdenInicio() }
         }
 
-        SeccionAjustes("Seguridad y privacidad", Iconos.Candado, "pin huella bloqueo seguridad privacidad capturas contraseña datos conexion ocultar tapar saldo", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Seguridad y privacidad", "pin huella bloqueo seguridad privacidad capturas contraseña datos conexion ocultar tapar saldo", filtro, abierta) {
             BloqueSeguridad(bloqueo)
-            InterruptoresPreferencias(listOf(Triple("Ocultar cantidades", "Tu saldo sale como •••• CUP en Inicio, en el widget y en la notificación. También se cambia con el ojo de Inicio.",
+            ListaPlana { InterruptoresPreferencias(listOf(Triple("Ocultar cantidades", "Tu saldo sale como •••• CUP en Inicio, en el widget y en la notificación. También se cambia con el ojo de Inicio.",
                 org.arviko.connect.datos.Preferencias::ocultarMontos to org.arviko.connect.datos.Preferencias::ponerOcultarMontos),
                 Triple("Volver a tapar al salir", "Si destapas el saldo con el ojo, se vuelve a tapar cuando sales de ARVIKO.",
-                org.arviko.connect.datos.Preferencias::taparAlSalir to org.arviko.connect.datos.Preferencias::ponerTaparAlSalir)))
-            LimiteVerificar()
+                org.arviko.connect.datos.Preferencias::taparAlSalir to org.arviko.connect.datos.Preferencias::ponerTaparAlSalir))) }
+            Bloque("", null) { LimiteVerificar() }
             org.arviko.connect.acerca.BloquePrivacidad()
         }
 
-        SeccionAjustes("Alertas y permisos", Iconos.Reloj, "alerta aviso recarga saldo paquetes vencen permisos notificaciones telefono", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Alertas y permisos", "alerta aviso recarga saldo paquetes vencen permisos notificaciones telefono", filtro, abierta) {
             Bloque("Alertas", Iconos.Info) {
                 InterruptorDiaRecarga()
                 InterruptorConAviso("Último saldo en la barra",
@@ -156,7 +161,7 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             Bloque("Permisos", Iconos.Candado) { EstadoPermisos() }
         }
 
-        SeccionAjustes("Conexión", Iconos.Wifi, "internet conexion wifi nauta portal velocidad barra datos red avisos ventanita flotante burbuja", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Conexión", "internet conexion wifi nauta portal velocidad barra datos red avisos ventanita flotante burbuja", filtro, abierta) {
             Bloque("Avisos de conexión", Iconos.Wifi) {
                 Text("Todo apagado de serie. ARVIKO no hace pruebas de conexión propias ni consulta a ETECSA por su cuenta: solo escucha los avisos de Android.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -178,12 +183,12 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             }
         }
 
-        SeccionAjustes("Tus datos", Iconos.Datos, "copia guardar recuperar restaurar borrar todo", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Tus datos", "copia guardar recuperar restaurar borrar todo", filtro, abierta) {
             TusDatos()
         }
 
-        SeccionAjustes("Ayuda", Iconos.Info, "ayuda preguntas dudas faq error temporal opcion no valida pin cobra sim nauta borrar",
-            filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Ayuda", "ayuda preguntas dudas faq error temporal opcion no valida pin cobra sim nauta borrar",
+            filtro, abierta) {
             Bloque("Preguntas frecuentes", Iconos.Info) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = e.xs)) {
                     Mascota(EstadoMascota.GUINO, tamano = 48.dp)
@@ -193,17 +198,17 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
                 AyudaSinInternet()
             }
         }
-        SeccionAjustes("Logros", Iconos.Estrella, "logros medallas premios semana recarga compra nauta", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Logros", "logros medallas premios semana recarga compra nauta", filtro, abierta) {
             Bloque("Tus logros", Iconos.Estrella) { ListaLogros() }
         }
-        SeccionAjustes("Información y códigos", Iconos.Asterisco, "informacion util webs oficiales codigos avanzado ussd registro tecnico fallo depuracion", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Información y códigos", "informacion util webs oficiales codigos avanzado ussd registro tecnico fallo depuracion", filtro, abierta) {
             InformacionUtil()
             EnlacesOficiales()
             Bloque("Avanzado", Iconos.Asterisco) { CodigosDeCompra() }
             Bloque("Registro técnico", Iconos.Info) { RegistroTecnicoVista() }
         }
 
-        SeccionAjustes("Acerca de", Iconos.Info, "version actualizacion licencias terminos privacidad condiciones legal fallo sugerir correo mascota", filtro, abierta, { abierta = it }) {
+        SeccionAjustes("Acerca de", "version actualizacion licencias terminos privacidad condiciones legal fallo sugerir correo mascota", filtro, abierta) {
             var verLicencias by remember { mutableStateOf(false) }
             if (verLicencias) org.arviko.connect.acerca.PantallaLicencias { verLicencias = false }
             Bloque("Acerca de", Iconos.Info) {
@@ -227,60 +232,36 @@ fun PantallaAjustes(apariencia: AjustesApariencia, alCambiarApariencia: (Ajustes
             org.arviko.connect.acerca.BloqueReportar()
         }
 
-        // Siempre a la vista, como en Shop.
-        org.arviko.connect.acerca.BloqueActualizacion()
-        org.arviko.connect.acerca.BloqueSiguenos()
-        Surface(color = ConnectTheme.estado.avisoFondo, contentColor = ConnectTheme.estado.aviso, shape = RoundedCornerShape(14.dp)) {
+        if (abierta == null && filtro.isBlank()) {
+            org.arviko.connect.acerca.BloqueActualizacion()
+            org.arviko.connect.acerca.BloqueSiguenos()
             Text("ARVIKO no es una app oficial de ETECSA. Solo te ayuda a usar los códigos y canales oficiales.",
-                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(12.dp))
+                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
         }
     }
 }
 
-private val ORDEN_SECCIONES = listOf("Tu línea", "Historial", "Apariencia", "Seguridad y privacidad", "Alertas y permisos", "Conexión",
-    "Tus datos", "Ayuda")
+private val SECCIONES = listOf(
+    Triple("Tu línea", "SIM, red y señal", Iconos.Movil),
+    Triple("Historial", "Compras, recargas y consultas", Iconos.Reloj),
+    Triple("Apariencia", "Tema, letra, cristal y bloques", Iconos.Ajustes),
+    Triple("Seguridad y privacidad", "PIN, huella y cantidades ocultas", Iconos.Candado),
+    Triple("Alertas y permisos", "Recarga, saldo bajo y avisos", Iconos.Info),
+    Triple("Conexión", "Internet, Nauta y velocidad", Iconos.Wifi),
+    Triple("Tus datos", "Copia de seguridad y borrar", Iconos.Datos),
+    Triple("Logros", "Tus medallas y trajes de ARVIKO", Iconos.Estrella),
+    Triple("Ayuda", "Preguntas frecuentes", Iconos.Pregunta),
+    Triple("Información y códigos", "Webs oficiales y avanzado", Iconos.Asterisco),
+    Triple("Acerca de", "Versión, licencias y contacto", Iconos.Info),
+)
 
-/** Sección plegable de Ajustes. Con búsqueda, solo salen las que coinciden, ya abiertas. */
+/** Con búsqueda salen todas las que coinciden; sin ella, solo la que está abierta. */
 @Composable
-private fun SeccionAjustes(titulo: String, icono: androidx.compose.ui.graphics.vector.ImageVector, palabras: String, filtro: String,
-    abierta: String?, abrir: (String?) -> Unit, contenido: @Composable () -> Unit) {
+private fun SeccionAjustes(titulo: String, palabras: String, filtro: String, abierta: String?, contenido: @Composable () -> Unit) {
     val buscando = filtro.isNotBlank()
-    if (buscando && !coincideAjuste(filtro, titulo, palabras)) return
-    val abiertaAhora = buscando || abierta == titulo
-    val marca = org.arviko.connect.core.designsystem.Marca
-    val oscuro = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val acento = if (oscuro) marca.Cian else marca.Azul
-    val negro = oscuro && org.arviko.connect.core.designsystem.LocalAjustesApariencia.current.negroPuro
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-        border = if (negro && !abiertaAhora) null
-            else androidx.compose.foundation.BorderStroke(1.dp, if (abiertaAhora) acento.copy(alpha = 0.6f) else marca.Azul.copy(alpha = 0.22f)),
-        modifier = Modifier.fillMaxWidth().aparecer(ORDEN_SECCIONES.indexOf(titulo).let { if (it < 0) 7 else it })) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .androidx_clic(enabled = !buscando, etiqueta = if (abiertaAhora) "Cerrar" else "Abrir") { abrir(if (abiertaAhora) null else titulo) }
-            .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (negro) Icon(icono, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(26.dp))
-            else androidx.compose.foundation.layout.Box(Modifier.size(40.dp)
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(marca.Azul, marca.AzulClaro)), RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center) {
-                Icon(icono, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp))
-                androidx.compose.foundation.layout.Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(6.dp)
-                    .background(marca.Cian, androidx.compose.foundation.shape.CircleShape))
-            }
-            Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 14.dp)
-                .androidx_encabezado())
-            val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
-            val giro by androidx.compose.animation.core.animateFloatAsState(if (abiertaAhora) 270f else 90f,
-                androidx.compose.animation.core.tween(if (quieta) 0 else 220), label = "flecha")
-            if (!buscando) Icon(Iconos.Flecha, null, tint = if (abiertaAhora) acento else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.graphicsLayer { rotationZ = giro })
-        }
-    }
-    val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
-    androidx.compose.animation.AnimatedVisibility(abiertaAhora,
-        enter = if (quieta) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
-        exit = if (quieta) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
-        Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.m)) { contenido() }
-    }
+    if (if (buscando) !coincideAjuste(filtro, titulo, palabras) else abierta != titulo) return
+    if (buscando) Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp, top = 6.dp).semantics { heading() })
+    Column(verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.m)) { contenido() }
 }
 
 /** La búsqueda ignora mayúsculas y tildes. */
@@ -289,11 +270,6 @@ fun coincideAjuste(filtro: String, titulo: String, palabras: String): Boolean {
     val f = n(filtro.trim())
     return f.isEmpty() || f in n(titulo) || n(palabras).split(' ').any { it.startsWith(f) || f in it }
 }
-
-private fun Modifier.androidx_clic(enabled: Boolean, etiqueta: String, alTocar: () -> Unit) =
-    this.clickable(enabled = enabled, onClickLabel = etiqueta, role = Role.Button, onClick = alTocar)
-
-private fun Modifier.androidx_encabezado() = this.semantics { heading() }
 
 /** Bloqueo con PIN y huella. */
 @Composable
@@ -340,14 +316,12 @@ private fun EstadoMascota.nombreCorto() = when (this) {
 }
 
 @Composable
-private fun Fila(titulo: String, valor: String) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(titulo, style = MaterialTheme.typography.bodyLarge)
-            Text(valor, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(Iconos.Flecha, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-    }
+private fun TextoUnaLinea(texto: String) = Text(texto, maxLines = 1, softWrap = false,
+    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = letraMinima(), maxFontSize = MaterialTheme.typography.labelLarge.fontSize))
+
+@Composable
+private fun Fila(titulo: String, valor: String) = FilaPlana(titulo) {
+    Text(valor, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -382,15 +356,7 @@ private fun InterruptoresPreferencias(lista: List<Triple<String, String, Pair<(a
 
 @Composable
 private fun Interruptor(titulo: String, detalle: String, activo: Boolean, alCambiar: (Boolean) -> Unit) {
-    // Toda la fila se puede tocar, y TalkBack la lee como un solo interruptor.
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(activo, role = Role.Switch, onValueChange = alCambiar),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(titulo, style = MaterialTheme.typography.bodyLarge)
-            Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = activo, onCheckedChange = null)
-    }
+    FilaInterruptor(titulo, detalle, activo, alCambiar = alCambiar)
 }
 
 /**
@@ -435,7 +401,6 @@ private fun OrdenInicio() {
     @Suppress("UNUSED_VARIABLE") val v = org.arviko.connect.datos.BloquesInicio.version
     val orden = org.arviko.connect.datos.BloquesInicio.orden(contexto)
     val ocultos = org.arviko.connect.datos.BloquesInicio.ocultos(contexto)
-    Text("Bloques del Inicio", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
     Text("Cambia el orden con las flechas o esconde los que no uses. El saldo va siempre arriba.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     orden.forEachIndexed { i, b ->
@@ -824,10 +789,10 @@ private fun CopiaConContrasena(alMensaje: (String) -> Unit, alTerminar: () -> Un
         BotonConEspera(when { guardando -> EstadoEspera.ESPERANDO; guardadaHace -> EstadoEspera.HECHO; else -> EstadoEspera.REPOSO },
             onClick = { pedir = true }, enabled = !trabajando, modifier = Modifier.weight(1f).testTag("copia-cifrada"),
             colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(), descripcionEspera = "Guardando la copia cifrada") {
-            Text("Guardar cifrada", maxLines = 1)
+            TextoUnaLinea("Guardar cifrada")
         }
         OutlinedButton(onClick = { abrir.launch(arrayOf("*/*")) }, enabled = !trabajando, modifier = Modifier.weight(1f).heightIn(min = 48.dp).pulsable(!trabajando)) {
-            Text("Recuperar cifrada")
+            TextoUnaLinea("Recuperar cifrada")
         }
     }
     if (trabajando) Text("Trabajando… tarda unos segundos a propósito: así es más difícil adivinar tu contraseña.",
@@ -880,15 +845,11 @@ private fun FechasDeArviko() {
     var activas by remember { mutableStateOf(org.arviko.connect.datos.FechasEspeciales.activas(c)) }
     var cumple by remember { mutableStateOf(org.arviko.connect.datos.FechasEspeciales.cumple(c)) }
     var editando by remember { mutableStateOf(false) }
-    Interruptor("Trajes de fechas especiales", "ARVIKO se viste solo en Navidad, San Valentín, el Día de las Madres y de los Padres, tu cumpleaños y el aniversario de la app. Al pasar la fecha vuelve tu traje.", activas) {
+    Interruptor("Trajes de fechas especiales", "ARVIKO se viste solo en Navidad, San Valentín, tu cumpleaños y otras fechas.", activas) {
         activas = it; org.arviko.connect.datos.FechasEspeciales.activar(c, it)
     }
-    if (activas) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text("Tu cumpleaños (opcional)", style = MaterialTheme.typography.bodyLarge)
-            Text((cumple?.let { "${it.dayOfMonth} de ${MESES[it.monthValue - 1]}" } ?: "Sin poner") + ". Solo día y mes; se guarda solo en este teléfono y no va en la copia.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    if (activas) FilaPlana("Tu cumpleaños (opcional)", detalle = (cumple?.let { "${it.dayOfMonth} de ${MESES[it.monthValue - 1]}" } ?: "Sin poner") +
+        ". Solo día y mes; no sale de este teléfono ni va en la copia.") {
         TextButton(onClick = { editando = true }, modifier = Modifier.pulsable()) { Text(if (cumple == null) "Poner" else "Cambiar") }
     }
     if (editando) {

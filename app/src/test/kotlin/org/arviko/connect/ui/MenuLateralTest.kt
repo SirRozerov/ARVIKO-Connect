@@ -44,7 +44,7 @@ class MenuLateralTest {
     @Test fun menuOscuroYClaro() {
         abrir(ModoTema.OSCURO)
         listOf("Información útil", "Registro", "Servicios", "Red", "Ayuda", "Portal ETECSA", "Portal Nauta").forEach {
-            regla.onNodeWithText(it).assertExists()
+            regla.onNode(hasText(it) and androidx.compose.ui.test.isSelectable()).assertExists()
         }
         guardar("menu-lateral", "menu-oscuro")
     }
@@ -59,7 +59,7 @@ class MenuLateralTest {
         regla.onNode(hasText("Información útil") and isHeading()).assertExists()
         guardar("menu-lateral", "seccion-informacion")
         regla.onNodeWithContentDescription("Volver").performClick()
-        regla.onNodeWithText("Tu línea hoy").assertExists()
+        regla.onNodeWithText("Saldo principal").assertExists()
         regla.onNode(hasText("Información útil") and isHeading()).assertDoesNotExist()
     }
 

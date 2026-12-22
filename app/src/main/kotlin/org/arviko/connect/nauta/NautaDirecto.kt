@@ -206,6 +206,12 @@ object NautaDirecto {
         ContadorSesion.terminar(c)
     }
 
+    fun titulo(r: ResultadoCierre): String = when (r) {
+        ResultadoCierre.CERRADA -> "Sesión Nauta cerrada"
+        ResultadoCierre.YA_CERRADA -> "La sesión Nauta ya estaba cerrada"
+        else -> "No se cerró la sesión Nauta"
+    }
+
     fun mensaje(r: ResultadoCierre): String = when (r) {
         ResultadoCierre.CERRADA -> "Sesión cerrada en ETECSA."
         ResultadoCierre.YA_CERRADA -> "ETECSA dice que esa sesión ya no estaba abierta."
@@ -228,7 +234,7 @@ class CerrarSesionReceptor : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val r = runCatching { NautaDirecto.cerrar(c.applicationContext, desdeReceptor = true) }.getOrDefault(ResultadoCierre.SIN_RED)
-                if (r != ResultadoCierre.CERRADA) AvisoNauta.notificar(c.applicationContext, "No se cerró la sesión Nauta", NautaDirecto.mensaje(r))
+                if (r != ResultadoCierre.CERRADA) AvisoNauta.notificar(c.applicationContext, NautaDirecto.titulo(r), NautaDirecto.mensaje(r))
             } finally { fin.finish() }
         }
     }

@@ -72,6 +72,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 org.arviko.connect.acerca.AvisoVersion.programar(app)
                 runCatching { org.arviko.connect.red.AvisosRed.restaurar(app) }
+                // Al quitar el permiso de alarmas exactas, Android borra las que había sin avisar.
+                runCatching { org.arviko.connect.nauta.AvisoNauta.restaurar(app) }
                 runCatching { org.arviko.connect.widget.WidgetSaldo.actualizar(app) }
                 runCatching { org.arviko.connect.ui.limpiarCompartidos(app) }
                 org.arviko.connect.acerca.VersionNueva.alAbrir(app, hayInternet = org.arviko.connect.ui.conexionActual(app) != null)

@@ -22,6 +22,7 @@ import java.util.Locale
  */
 object Alertas {
     private const val CANAL = "alertas"
+    internal const val ID_SALDO_BAJO = 7305
     val UMBRALES = listOf(25L, 50L, 100L, 200L)
     const val DIAS_ANTES = 2L
     val DIAS_OPCIONES = listOf(1L, 2L, 3L, 5L, 7L)
@@ -39,11 +40,11 @@ object Alertas {
     }
 
     /** Vuelve a poner las alarmas de las fechas guardadas (al cambiar los días, al reiniciar el teléfono). */
-    fun reprogramar(c: Context, hoy: LocalDate = LocalDate.now()) {
+    fun reprogramar(c: Context, hoy: LocalDate = LocalDate.now(), avisarYa: Boolean = false) {
         fechas(c).all.forEach { (k, v) ->
             val tipo = runCatching { TipoConsulta.valueOf(k) }.getOrNull() ?: return@forEach
             val dia = (v as? Long) ?: return@forEach
-            programarVencimiento(c, tipo, LocalDate.ofEpochDay(dia), hoy, fechas(c).getString("renovar_$k", null), avisarYa = false)
+            programarVencimiento(c, tipo, LocalDate.ofEpochDay(dia), hoy, fechas(c).getString("renovar_$k", null), avisarYa)
         }
     }
 
@@ -64,7 +65,7 @@ object Alertas {
     fun paquetesActivo(c: Context) = prefs(c).getBoolean("paquetes", false)
     fun activarSaldoBajo(c: Context, si: Boolean) = prefs(c).edit().putBoolean("saldo_bajo", si).apply()
     fun ponerUmbral(c: Context, cup: Long) = prefs(c).edit().putLong("umbral_cup", cup).apply()
-    fun activarPaquetes(c: Context, si: Boolean) { prefs(c).edit().putBoolean("paquetes", si).apply(); reprogramar(c) }
+    fun activarPaquetes(c: Context, si: Boolean) { prefs(c).edit().putBoolean("paquetes", si).apply(); reprogramar(c, avisarYa = si) }
 
     fun esBajo(centimos: Long, umbralCup: Long) = centimos < umbralCup * 100
 
@@ -75,7 +76,7 @@ object Alertas {
     /** Tras consultar el saldo. */
     fun revisarSaldo(c: Context, centimos: Long) {
         if (!saldoBajoActivo(c) || !esBajo(centimos, umbralCup(c))) return
-        notificar(c, 7303, "Tu saldo está bajo", "Te quedan %.2f CUP (tu aviso es por debajo de %d CUP).".format(Locale.ROOT, centimos / 100.0, umbralCup(c)).replace('.', ','))
+        notificar(c, ID_SALDO_BAJO, "Tu saldo está bajo", "Te quedan %.2f CUP (tu aviso es por debajo de %d CUP).".format(Locale.ROOT, centimos / 100.0, umbralCup(c)).replace('.', ','))
     }
 
     /**
@@ -88,14 +89,16 @@ object Alertas {
         val pi = PendingIntent.getBroadcast(c, 100 + tipo.ordinal,
             Intent(c, AlertaPaqueteReceptor::class.java).putExtra("tipo", tipo.name).putExtra("vence", vence.toEpochDay()).putExtra("renovar", renovar),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        if (!paquetesActivo(c) || vence.isBefore(hoy)) {
+        if (vence.isBefore(hoy)) {
             am.cancel(pi)
-            if (vence.isBefore(hoy)) fechas(c).edit().remove(tipo.name).remove("renovar_${tipo.name}").apply()
+            fechas(c).edit().remove(tipo.name).remove("renovar_${tipo.name}").apply()
             return
         }
+        // Se guarda aunque el aviso esté apagado: al encenderlo no hace falta consultar otra vez.
         fechas(c).edit().putLong(tipo.name, vence.toEpochDay()).putString("renovar_${tipo.name}", renovar).apply()
+        if (!paquetesActivo(c)) { am.cancel(pi); return }
         val cuando = momentoAviso(vence, diasAntes(c))
-        if (cuando <= System.currentTimeMillis()) { am.cancel(pi); if (avisarYa) avisarVencimiento(c, tipo, vence, renovar) }
+        if (cuando <= System.currentTimeMillis()) { am.cancel(pi); if (avisarYa && !yaAvisado(c, tipo, vence)) avisarVencimiento(c, tipo, vence, renovar) }
         else am.set(AlarmManager.RTC_WAKEUP, cuando, pi)
     }
 
@@ -111,6 +114,12 @@ object Alertas {
             if (renovar != null) " Toca «Renovar» para comprar otra vez tu plan." else "", renovar)
     }
 
+    // ETECSA dice «válidos 23 días», así que la fecha calculada puede bailar un día entre dos consultas del mismo paquete.
+    private fun yaAvisado(c: Context, tipo: TipoConsulta, vence: LocalDate): Boolean {
+        val clave = "avisada_${tipo.name}"
+        return fechas(c).contains(clave) && vence.toEpochDay() - fechas(c).getLong(clave, 0L) in -1L..1L
+    }
+
     internal fun avisarVencimiento(c: Context, tipo: TipoConsulta, vence: LocalDate, renovar: String? = null) {
         if (!paquetesActivo(c)) return
         val que = when (tipo) {
@@ -121,14 +130,15 @@ object Alertas {
             else -> "Tu paquete"
         }
         val fecha = org.arviko.connect.ui.FECHA_LARGA.format(vence)
-        if (tipo == TipoConsulta.SALDO) notificar(c, 7310 + tipo.ordinal, "Tu línea vence pronto",
+        val salio = if (tipo == TipoConsulta.SALDO) notificar(c, 7310 + tipo.ordinal, "Tu línea vence pronto",
             "Está activa hasta el $fecha. Recarga antes para que siga activa.")
         else notificar(c, 7310 + tipo.ordinal, "$que vencen pronto", "Vencen el $fecha. Úsalos o compra otro a tiempo.", renovar)
+        if (salio) fechas(c).edit().putLong("avisada_${tipo.name}", vence.toEpochDay()).apply()
     }
 
-    private fun notificar(c: Context, id: Int, titulo: String, texto: String, renovar: String? = null) {
+    private fun notificar(c: Context, id: Int, titulo: String, texto: String, renovar: String? = null): Boolean {
         val nm = NotificationManagerCompat.from(c)
-        if (!nm.areNotificationsEnabled()) return
+        if (!nm.areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT >= 26) {
             c.getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CANAL, "Alertas de saldo y paquetes", NotificationManager.IMPORTANCE_DEFAULT))
@@ -147,7 +157,7 @@ object Alertas {
             b.addAction(0, "Renovar", PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
         val n = b.build()
-        try { nm.notify(id, n) } catch (_: SecurityException) { }
+        return try { nm.notify(id, n); true } catch (_: SecurityException) { false }
     }
 }
 

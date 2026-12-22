@@ -65,16 +65,19 @@ class VelocidadServicio : Service() {
     }
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
+        // Lo primero, aunque luego sobre: Android cierra la app si el servicio se para sin haber llamado a startForeground.
+        val n = notificacion(this, 0, 0)
+        val tipo = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        val enPrimerPlano = runCatching { ServiceCompat.startForeground(this, ID, n, tipo) }.isSuccess
+        if (i?.action == ARRANCAR) porArrancar.updateAndGet { (it - 1).coerceAtLeast(0) }
+        if (!enPrimerPlano) { stopSelf(); return START_NOT_STICKY }
         if (i?.action == CERRAR_VENTANITA) Ventanita.activar(this, false)
         if (Ventanita.activa(this) && !Ventanita.puede(this)) Ventanita.activar(this, false)
         if (!necesario(this)) { ventanita?.quitar(); stopSelf(); return START_NOT_STICKY }
-        val n = notificacion(this, 0, 0)
-        val tipo = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        runCatching { ServiceCompat.startForeground(this, ID, n, tipo) }.onFailure { stopSelf(); return START_NOT_STICKY }
         if (Ventanita.activa(this)) {
             val v = ventanita ?: Ventanita(this) {
                 Ventanita.activar(this, false)
-                android.widget.Toast.makeText(this, "Ventanita cerrada. Se vuelve a encender en Ajustes → Conexión.", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(this, "Ventanita cerrada. Se vuelve a encender en Más → Conexión.", android.widget.Toast.LENGTH_LONG).show()
             }.also { ventanita = it }
             if (!v.mostrar()) Ventanita.activar(this, false)
         } else { ventanita?.quitar(); ventanita = null }
@@ -109,6 +112,8 @@ class VelocidadServicio : Service() {
         const val INTERVALO_MS = 2_500L
         private const val CANAL = "velocidad"
         private const val CERRAR_VENTANITA = "org.arviko.connect.CERRAR_VENTANITA"
+        private const val ARRANCAR = "org.arviko.connect.ARRANCAR_VELOCIDAD"
+        internal val porArrancar = java.util.concurrent.atomic.AtomicInteger(0)
 
         fun activa(c: Context) = c.getSharedPreferences(Preferencias.ARCHIVO, Context.MODE_PRIVATE).getBoolean("velocidad_barra", false)
 
@@ -120,13 +125,17 @@ class VelocidadServicio : Service() {
         fun necesario(c: Context) = activa(c) || Ventanita.activa(c)
 
         internal fun refrescar(c: Context) {
-            if (necesario(c)) iniciar(c) else c.stopService(Intent(c, VelocidadServicio::class.java))
+            if (necesario(c)) iniciar(c)
+            // Con un arranque en camino, pararlo desde aquí cerraría la app: el propio servicio se para al ver que sobra.
+            else if (porArrancar.get() == 0) c.stopService(Intent(c, VelocidadServicio::class.java))
         }
 
         /** Desde la app abierta (Android no deja empezar un servicio así desde segundo plano). */
         fun iniciar(c: Context) {
             if (!necesario(c)) return
-            runCatching { ContextCompat.startForegroundService(c, Intent(c, VelocidadServicio::class.java)) }
+            porArrancar.incrementAndGet()
+            runCatching { ContextCompat.startForegroundService(c, Intent(c, VelocidadServicio::class.java).setAction(ARRANCAR)) }
+                .onFailure { porArrancar.decrementAndGet() }
         }
 
         /** Bytes en [ms] milisegundos → bytes por segundo. Los contadores pueden volver a 0 (p. ej. al cambiar de red). */
@@ -166,7 +175,7 @@ class VelocidadServicio : Service() {
             val barra = activa(c)
             val b = NotificationCompat.Builder(c, CANAL)
                 .setContentTitle(if (barra) "↓ ${texto(bajada)}   ↑ ${texto(subida)}" else "Ventanita de velocidad")
-                .setContentText("Se apaga en Ajustes de ARVIKO → Conexión")
+                .setContentText("Se apaga en ARVIKO: Más → Conexión")
                 .setContentIntent(abrir).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setShowWhen(false)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
             if (Ventanita.activa(c)) b.addAction(0, "Cerrar ventanita", PendingIntent.getService(c, 6,

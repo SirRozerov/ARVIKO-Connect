@@ -201,7 +201,7 @@ fun HojaPedirSaldo() {
                 Text("Añadir tarjeta de ARVIKO", style = MaterialTheme.typography.bodyLarge)
                 Text("Una imagen con tu número", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
-            Switch(conImagen, null)
+            InterruptorAzul(conImagen)
         }
         BotonPrincipal(onClick = {
             val n = numero ?: return@BotonPrincipal
@@ -215,7 +215,7 @@ fun HojaPedirSaldo() {
                 if (conImagen) org.arviko.connect.datos.Logros.conseguir(c, org.arviko.connect.datos.Logro.MENSAJERO)
             }
         }, enabled = numero != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Compartir") }
-        androidx.compose.material3.OutlinedButton(onClick = {
+        OutlinedButton(onClick = {
             alcance.launch {
                 val envio = withContext(Dispatchers.IO) { runCatching { compartirTarjeta(c, Tarjeta.GRACIAS, traje) }.getOrNull() }
                 if (envio == null) android.widget.Toast.makeText(c, "No se pudo preparar la imagen. Libera espacio y prueba otra vez.", android.widget.Toast.LENGTH_LONG).show()

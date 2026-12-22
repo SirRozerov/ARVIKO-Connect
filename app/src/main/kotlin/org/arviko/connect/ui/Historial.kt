@@ -140,76 +140,74 @@ fun Historial(modifier: Modifier = Modifier) {
     val colorCompras = c.primary
     val colorRecargas = ConnectTheme.estado.bien
 
-    // El título lo pone la sección desplegable de Más.
-    Bloque("", null, modifier) {
-        LineaSim(t?.sim, (t?.sims?.size ?: 0) > 1, Modifier.padding(bottom = 6.dp))
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
+        LineaSim(t?.sim, (t?.sims?.size ?: 0) > 1)
         if (lista.isEmpty()) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 org.arviko.connect.core.designsystem.Mascota(org.arviko.connect.core.designsystem.EstadoMascota.VACIO, tamano = 72.dp)
                 Text("Aún no hay nada. Aquí verás tus compras desde ARVIKO, las recargas que apuntes y tus consultas de saldo.",
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-            return@Bloque
+            return@Column
         }
-        val tope = meses.maxOf { maxOf(it.compras, it.recargas) }.coerceAtLeast(1)
-        val formatoMes = { m: YearMonth -> m.month.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("es")).trimEnd('.') }
-        val descripcion = meses.joinToString("; ") { "${formatoMes(it.mes)}: compras ${cup(it.compras)} CUP, recargas ${cup(it.recargas)} CUP" }
-        Canvas(Modifier.fillMaxWidth().height(140.dp).padding(top = 8.dp).semantics { contentDescription = "Gráfico por mes. $descripcion" }) {
-            val ancho = size.width / meses.size
-            val barra = ancho * 0.28f
-            meses.forEachIndexed { i, m ->
-                val x = i * ancho + ancho / 2
-                listOf(m.compras to colorCompras, m.recargas to colorRecargas).forEachIndexed { j, (v, color) ->
-                    val alto = (v.toFloat() / tope) * size.height
-                    val izq = x - barra - 2f + j * (barra + 4f)
-                    drawRoundRect(color.copy(alpha = if (v == 0L) 0.15f else 1f), Offset(izq, size.height - alto.coerceAtLeast(4f)),
-                        Size(barra, alto.coerceAtLeast(4f)), CornerRadius(6f, 6f))
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth()) {
-            meses.forEach { m ->
-                Text(formatoMes(m.mes), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
-                    modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 6.dp)) {
-            Leyenda(colorCompras, "Pedidos ${cup(meses.last().compras)} CUP")
-            Leyenda(colorRecargas, "Recargas ${cup(meses.last().recargas)} CUP")
-        }
-        Text("Este mes. Solo cuenta lo que pasa por ARVIKO.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.outlineVariant)
         var periodo by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(Periodo.MES) }
-        Text("En qué se va tu saldo", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Periodo.entries.forEach { p ->
-                androidx.compose.material3.FilterChip(selected = p == periodo, onClick = { periodo = p }, label = { Text(p.titulo) },
-                    modifier = Modifier.heightIn(min = 48.dp).pulsable())
+                androidx.compose.material3.FilterChip(selected = p == periodo, onClick = { periodo = p }, label = { Text(p.titulo) }, border = null,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = AZUL_BOTON, selectedLabelColor = Color.White,
+                        containerColor = c.surfaceContainer), modifier = Modifier.heightIn(min = 48.dp).pulsable())
             }
         }
         val totales = totalesPorTipo(compras, recargas, periodo, LocalDate.now())
-        if (totales.isEmpty()) Text("Nada en este periodo.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-        totales.forEach { (tipo, cent) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                Text(tipo, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text("${cup(cent)} CUP", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DatoChico("Total pedido", Modifier.weight(1f)) { CifraChica("${cup(totales.filter { it.first != "Recargas" }.sumOf { it.second })} CUP") }
+            DatoChico("Recargado", Modifier.weight(1f)) { CifraChica("${cup(totales.firstOrNull { it.first == "Recargas" }?.second ?: 0)} CUP") }
+        }
+        Bloque("", null) {
+            val tope = meses.maxOf { maxOf(it.compras, it.recargas) }.coerceAtLeast(1)
+            val formatoMes = { m: YearMonth -> m.month.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("es")).trimEnd('.') }
+            val descripcion = meses.joinToString("; ") { "${formatoMes(it.mes)}: compras ${cup(it.compras)} CUP, recargas ${cup(it.recargas)} CUP" }
+            Canvas(Modifier.fillMaxWidth().height(72.dp).semantics { contentDescription = "Gráfico por mes. $descripcion" }) {
+                val ancho = size.width / meses.size
+                val barra = ancho * 0.28f
+                meses.forEachIndexed { i, m ->
+                    val x = i * ancho + ancho / 2
+                    listOf(m.compras to colorCompras, m.recargas to colorRecargas).forEachIndexed { j, (v, color) ->
+                        val alto = (v.toFloat() / tope) * size.height
+                        val izq = x - barra - 2f + j * (barra + 4f)
+                        drawRoundRect(color.copy(alpha = if (v == 0L) 0.15f else 1f), Offset(izq, size.height - alto.coerceAtLeast(4f)),
+                            Size(barra, alto.coerceAtLeast(4f)), CornerRadius(6f, 6f))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth()) {
+                meses.forEach { m ->
+                    Text(formatoMes(m.mes), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
+                        modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Leyenda(colorCompras, "Pedidos")
+                Leyenda(colorRecargas, "Recargas")
             }
         }
-        val gastado = totales.filter { it.first != "Recargas" }.sumOf { it.second }
-        if (gastado > 0) Text("Total pedido: ${cup(gastado)} CUP", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+        totales.filter { it.first != "Recargas" }.takeIf { it.isNotEmpty() }?.let { gastos ->
+            TituloLista("En qué se va tu saldo")
+            ListaPlana {
+                gastos.forEach { (tipo, cent) -> FilaPlana(tipo) { Text("${cup(cent)} CUP", style = MaterialTheme.typography.titleSmall) } }
+            }
+        }
         val planesCatalogo = androidx.compose.runtime.remember { org.arviko.connect.core.catalog.CargadorCatalogo.incluido().planes }
         consejoDelMes(compras, planesCatalogo, LocalDate.now())?.let { consejo ->
             androidx.compose.material3.Surface(color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Column(Modifier.padding(12.dp)) {
+                shape = FORMA_BOTON, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                     Text("Consejo", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Text(consejo, style = MaterialTheme.typography.bodyMedium)
+                    Text(consejo, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        Text("Compras y transferencias se apuntan al enviarlas a ETECSA. Si no confirmaste allí o ETECSA no lo aceptó, no se cobró: mira el SMS de ETECSA.",
-            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.outlineVariant)
         val fecha = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("es"))
         val soloDia = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es"))
         // «Repetir compra»: abre la misma confirmación de ARVIKO y luego el «Marque 1» de ETECSA. Nunca compra solo.
@@ -219,27 +217,20 @@ fun Historial(modifier: Modifier = Modifier) {
             org.arviko.connect.core.catalog.CargadorCatalogo.incluido().planes.filter(::seCompraAqui).map { it.id }.toSet()
         }
         var verTodo by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        (if (verTodo) lista else lista.take(10)).forEachIndexed { i, e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).aparecer(i), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(e.titulo, style = MaterialTheme.typography.bodyMedium)
-                    Text((if (e.tipo == TipoEvento.RECARGA) soloDia else fecha).format(Instant.ofEpochMilli(e.ms).atZone(ZoneId.systemDefault())), style = MaterialTheme.typography.labelSmall,
-                        color = c.onSurfaceVariant)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(e.detalle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = when (e.tipo) {
-                        TipoEvento.COMPRA, TipoEvento.TRANSFERENCIA -> c.primary
-                        TipoEvento.RECARGA -> colorRecargas
-                        TipoEvento.CONSULTA -> c.onSurface
-                    })
-                    if (e.planId != null && e.planId in comprables) androidx.compose.material3.TextButton(onClick = { repetir = e.planId },
-                        modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Repetir compra") }
+        TituloLista("Movimientos", accion = if (lista.size <= 10) null else if (verTodo) "Ver menos" else "Ver todo (${lista.size})") { verTodo = !verTodo }
+        ListaPlana {
+            (if (verTodo) lista else lista.take(10)).forEach { e ->
+                FilaPlana(e.titulo, detalle = (if (e.tipo == TipoEvento.RECARGA) soloDia else fecha).format(Instant.ofEpochMilli(e.ms).atZone(ZoneId.systemDefault()))) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(e.detalle, style = MaterialTheme.typography.titleSmall, color = if (e.tipo == TipoEvento.RECARGA) colorRecargas else c.onSurface)
+                        if (e.planId != null && e.planId in comprables) androidx.compose.material3.TextButton(onClick = { repetir = e.planId },
+                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Repetir compra" }.pulsable()) { Text("Repetir") }
+                    }
                 }
             }
         }
-        if (lista.size > 10) androidx.compose.material3.TextButton(onClick = { verTodo = !verTodo }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
-            Text(if (verTodo) "Ver menos" else "Ver todo (${lista.size})")
-        }
+        Text("Compras y transferencias se apuntan al enviarlas a ETECSA. Si no confirmaste allí o ETECSA no lo aceptó, no se cobró: mira el SMS de ETECSA. Solo cuenta lo que pasa por ARVIKO.",
+            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 

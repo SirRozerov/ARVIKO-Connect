@@ -22,12 +22,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,41 +59,48 @@ enum class SeccionMenu(val titulo: String, val icono: ImageVector) {
 fun ContenidoMenu(pestana: Pestana, seccion: SeccionMenu?, alElegirPestana: (Pestana) -> Unit, alElegirSeccion: (SeccionMenu) -> Unit, abierto: Boolean = true) {
     val c = LocalContext.current
     val urls = remember { CargadorCatalogo.incluido().urlsOficiales.associateBy { it.id } }
-    val colores = NavigationDrawerItemDefaults.colors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer)
     val vidrio = cristalActivo()
-    val formaMenu = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+    val formaMenu = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
     ModalDrawerSheet(modifier = Modifier.cristal(formaMenu, conFondo = true, casiSolido = true), drawerShape = formaMenu,
         drawerContainerColor = if (vidrio) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
         drawerContentColor = MaterialTheme.colorScheme.onSurface) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                ArvikoTocable(EstadoMascota.ALEGRE, tamano = 52.dp)
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text("ARVIKO Connect", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ArvikoTocable(EstadoMascota.ALEGRE, tamano = 44.dp)
+                Column(Modifier.padding(start = 10.dp)) {
+                    Text("ARVIKO Connect", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() })
                     Text("Versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             listOf(Pestana.INICIO, Pestana.COMPRAR, Pestana.NAUTA).forEachIndexed { i, p ->
-                NavigationDrawerItem(label = { Text(p.titulo) }, icon = { Icon(p.icono, null) }, colors = colores,
-                    selected = seccion == null && pestana == p, onClick = { alElegirPestana(p) }, modifier = Modifier.aparecerCuando(abierto, i))
+                FilaMenu(p.titulo, p.icono, seccion == null && pestana == p, Modifier.aparecerCuando(abierto, i)) { alElegirPestana(p) }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SeccionMenu.entries.forEachIndexed { i, s ->
-                NavigationDrawerItem(label = { Text(s.titulo) }, icon = { Icon(s.icono, null) }, colors = colores,
-                    selected = seccion == s, onClick = { alElegirSeccion(s) }, modifier = Modifier.aparecerCuando(abierto, i + 3))
+                FilaMenu(s.titulo, s.icono, seccion == s, Modifier.aparecerCuando(abierto, i + 3)) { alElegirSeccion(s) }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            Text("Se abren en tu navegador", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Text("Se abren en tu navegador", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, bottom = 2.dp))
             listOfNotNull(urls["etecsa"]?.let { "Portal ETECSA" to it.url }, urls["portal_nauta"]?.let { "Portal Nauta" to it.url }).forEach { (nombre, url) ->
-                NavigationDrawerItem(label = { Text(nombre) }, icon = { Icon(Iconos.Web, null) }, selected = false,
-                    onClick = { abrirOficial(c, url) })
+                FilaMenu(nombre, Iconos.Web, false) { abrirOficial(c, url) }
             }
-            NavigationDrawerItem(label = { Text("Código en GitHub") }, icon = { Icon(Iconos.Github, null) }, selected = false,
-                onClick = { abrirWeb(c, org.arviko.connect.acerca.Enlaces.GITHUB) })
+            FilaMenu("Código en GitHub", Iconos.Github, false) { abrirWeb(c, org.arviko.connect.acerca.Enlaces.GITHUB) }
         }
+    }
+}
+
+@Composable
+private fun FilaMenu(titulo: String, icono: ImageVector, elegida: Boolean, modifier: Modifier = Modifier, alTocar: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(modifier.fillMaxWidth().clip(FORMA_BOTON).background(if (elegida) AZUL_BOTON else androidx.compose.ui.graphics.Color.Transparent)
+        .selectable(elegida, role = androidx.compose.ui.semantics.Role.Tab, onClick = alTocar).heightIn(min = 46.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icono, null, tint = if (elegida) androidx.compose.ui.graphics.Color.White else c.primary, modifier = Modifier.size(21.dp))
+        Text(titulo, style = MaterialTheme.typography.titleSmall, color = if (elegida) androidx.compose.ui.graphics.Color.White else c.onSurface,
+            modifier = Modifier.padding(start = 14.dp))
     }
 }
 
@@ -114,7 +121,6 @@ fun BordeMenu(abrir: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun PaginaSeccion(seccion: SeccionMenu, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.m)) {
-        Encabezado(seccion.titulo)
         when (seccion) {
             SeccionMenu.INFO -> { ConsultasRapidas(); Tarifas(); InformacionUtil(titulo = "Datos útiles") }
             SeccionMenu.REGISTRO -> Historial()

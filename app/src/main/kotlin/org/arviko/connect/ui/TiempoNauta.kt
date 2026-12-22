@@ -13,6 +13,3 @@ fun tiempoAro(segundos: Long): TiempoAro {
     return if (h < 100) TiempoAro(String.format(Locale.ROOT, "%d:%02d:%02d", h, m, r), null)
     else TiempoAro(String.format(Locale.ROOT, "%d h %02d min", h, m), String.format(Locale.ROOT, "%02d s", r))
 }
-
-fun pastillasSinRepetir(alias: String, pastillas: List<String>): List<String> =
-    pastillas.distinctBy { it.trim().lowercase() }.filterNot { it.trim().equals(alias.trim(), ignoreCase = true) }

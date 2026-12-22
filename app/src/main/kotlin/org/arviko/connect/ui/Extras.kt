@@ -99,24 +99,13 @@ internal fun cuandoTexto(fecha: LocalDate, hoy: LocalDate): String = when (val d
 @Composable
 fun BloqueProximosDias(lista: List<Proximo>, hoy: LocalDate, ahora: Long, modifier: Modifier = Modifier) {
     if (lista.isEmpty()) return
-    val c = MaterialTheme.colorScheme
-    Bloque("Próximos días", Iconos.Reloj, modifier.testTag("proximos-dias")) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth().testTag("proximos-dias")) {
+        TituloLista("Próximos días")
+        ListaPlana {
             lista.take(5).forEach { p ->
-                androidx.compose.foundation.layout.BoxWithConstraints {
-                // La fecha, como mucho algo más de media fila: con letra muy grande dejaba el título en una columna de 3 letras.
-                val anchoFecha = maxWidth * 0.55f
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.titulo, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        p.datoDeMs?.let { Text("Dato de ${antiguedad(it, ahora)}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
-                    }
-                    Text(cuandoTexto(p.fecha, hoy), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = CIFRAS),
-                        color = if (p.fecha == hoy) org.arviko.connect.core.designsystem.ConnectTheme.estado.aviso else c.primary,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                        modifier = Modifier.padding(start = 12.dp).widthIn(max = anchoFecha))
-                }
-                }
+                FilaPlana(p.titulo, Modifier.semantics(mergeDescendants = true) {},
+                    detalle = listOfNotNull(cuandoTexto(p.fecha, hoy), p.datoDeMs?.let { "dato de ${antiguedad(it, ahora)}" }).joinToString(" · "),
+                    icono = Iconos.Reloj)
             }
         }
     }

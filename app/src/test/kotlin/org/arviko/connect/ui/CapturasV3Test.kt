@@ -19,6 +19,7 @@ import org.arviko.connect.datos.ConsultaGuardada
 import org.arviko.connect.datos.RepositorioConsultas
 import org.arviko.connect.telefonia.RespuestaUssd
 import org.junit.After
+import androidx.compose.ui.test.onNodeWithContentDescription
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,8 +65,8 @@ class CapturasV3Test {
         conDatos()
         regla.setContent { ConnectApp(Pestana.INICIO, AjustesApariencia(modo = modo, reducirAnimaciones = true)) }
         regla.waitUntil(5_000) { regla.onAllNodesWithText("1,38 GB").fetchSemanticsNodes().isNotEmpty() }
-        regla.onNodeWithText("Bono").assertExists()
-        regla.onNodeWithText("Recarga").assertExists()
+        regla.onNodeWithContentDescription("Consultar bono").assertExists()
+        regla.onNodeWithContentDescription("Consultar recarga").assertExists()
         guardar(nombre)
     }
 
@@ -164,7 +165,7 @@ class CapturasV3Test {
         regla.onNodeWithText("Avisarme de versiones nuevas").performScrollTo()
         regla.onNodeWithText("3 h").assertExists()
         regla.onNodeWithText("Solo con Wi-Fi").assertExists()
-        regla.onAllNodesWithText("Acerca de")[0].performScrollTo()
+        regla.onNodeWithText("Versiones nuevas").performScrollTo()
         guardar("actualizar-acerca-de")
     }
 }

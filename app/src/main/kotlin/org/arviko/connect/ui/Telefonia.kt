@@ -32,6 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -326,24 +329,36 @@ class Telefonia internal constructor(
     /**
      * Recarga con el código de la tarjeta, enviado por la SIM elegida. El código solo vive en memoria y
      * se borra; nunca se guarda ni se reintenta. Si ETECSA confirma importe, se apunta la recarga.
+     * Devuelve null si se envió, o por qué no.
      */
-    fun recargar(codigo: CharArray, ahora: Long = System.currentTimeMillis()): Boolean {
+    fun recargar(codigo: CharArray, ahora: Long = System.currentTimeMillis()): String? {
         val ussd = codigoRecarga(codigo)
         codigo.fill('0')
-        if (ussd == null || transfiriendo || bloqueado("transferencia", ahora) || ventanaAbierta(ahora)) return false
+        val motivo = when {
+            ussd == null -> "Revisa el código de la tarjeta."
+            transfiriendo -> "Hay una operación en marcha. Espera a que termine."
+            enCurso != null -> "Espera a que termine la consulta en curso y vuelve a tocar «Recargar»."
+            bloqueado("transferencia", ahora) -> "Espera 30 segundos antes de volver a intentarlo."
+            ventanaAbierta(ahora) -> textoVentana
+            org.arviko.connect.telefonia.esperaAntesDeMarcar() > 0 -> esperaTexto()
+            else -> null
+        }
+        if (motivo != null || ussd == null) return motivo
         ultimaTransferenciaMs = ahora
         refrescarDesde = ahora
         abrirVentana(ahora)
         transfiriendo = true; mascota = EstadoMascota.CARGANDO
         val subId = sim?.subId ?: -1
         alcance.launch {
-            val r = repo.transferir(subId, ussd)
-            transfiriendo = false
+            val r = try { repo.transferir(subId, ussd) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { RespuestaUssd.Fallida("No se pudo enviar la recarga. Consulta tu saldo antes de repetirla.") }
+                finally { transfiriendo = false }
             val res = when (r) {
                 is RespuestaUssd.Correcta -> interpretarRecarga(r.texto)
                 is RespuestaUssd.Fallida -> ResultadoTransferencia(false, "No se pudo enviar", r.motivo, "")
                 RespuestaUssd.SinPermiso -> ResultadoTransferencia(false, "Falta el permiso «Teléfono»",
-                    "Dalo en Ajustes → Permisos para recargar desde ARVIKO.", "")
+                    "Dalo en Más → Alertas y permisos para recargar desde ARVIKO.", "")
             }
             resultadoTransferencia = res
             mascota = if (res.exito) EstadoMascota.EXITO else EstadoMascota.ERROR
@@ -354,7 +369,7 @@ class Telefonia internal constructor(
             }
             delay(3500); if (enCurso == null) mascota = null
         }
-        return true
+        return null
     }
 
     /** Momento de la última compra enviada: evita el doble toque (una compra cada 30 s). */
@@ -483,11 +498,24 @@ const val TRANSFERENCIA = "transferencia"
 
 val LocalTelefonia = staticCompositionLocalOf<Telefonia?> { null }
 
+/** Sobrevive al giro del teléfono: si se cancelara, se perdería la respuesta de ETECSA a una recarga ya enviada. */
+internal class TelefoniaRetenida(app: android.app.Application) : androidx.lifecycle.ViewModel() {
+    val telefonia = Telefonia(app, RepositorioConsultas.de(app), viewModelScope)
+}
+
+// Con fábrica propia: la de Android guarda para siempre la primera Application, y en las pruebas sería la de otra prueba.
+internal fun telefoniaRetenida(actividad: androidx.activity.ComponentActivity): Telefonia =
+    androidx.lifecycle.ViewModelProvider(actividad, viewModelFactory { initializer { TelefoniaRetenida(actividad.application) } })[TelefoniaRetenida::class.java].telefonia
+
 @Composable
 fun ConTelefonia(contenido: @Composable () -> Unit) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
-    val t = remember { Telefonia(contexto, RepositorioConsultas.de(contexto), alcance) }
+    val actividad = androidx.activity.compose.LocalActivity.current as? androidx.activity.ComponentActivity
+    val t = remember(actividad) {
+        actividad?.let(::telefoniaRetenida)
+            ?: Telefonia(contexto, RepositorioConsultas.de(contexto), alcance)
+    }
     // Borra los «Error Temporal» que versiones anteriores guardaron como si fueran datos.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { RepositorioConsultas.de(contexto).limpiarErrores() } }
@@ -499,7 +527,7 @@ fun ConTelefonia(contenido: @Composable () -> Unit) {
         if (p != null) {
             if (concedido) t.consultar(p.first, p.second)
             else {
-                android.widget.Toast.makeText(contexto, "Sin permiso, te abro el marcador. Puedes darlo luego en Ajustes → Permisos.",
+                android.widget.Toast.makeText(contexto, "Sin permiso, te abro el marcador. Puedes darlo luego en Más → Alertas y permisos.",
                     android.widget.Toast.LENGTH_LONG).show()
                 t.alMarcador(p.second)
             }
@@ -529,39 +557,23 @@ fun ElegirSim(t: Telefonia) {
     val contexto = androidx.compose.ui.platform.LocalContext.current
     @Suppress("UNUSED_VARIABLE") val v = org.arviko.connect.datos.SimsPersonales.version
     var editando by remember { mutableStateOf<org.arviko.connect.telefonia.Sim?>(null) }
-    val compacto = org.arviko.connect.core.designsystem.LocalCompacto.current
-    val chips: @Composable (Modifier) -> Unit = { reparto ->
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         t.sims.forEach { s ->
-            val etiqueta = org.arviko.connect.datos.SimsPersonales.etiqueta(contexto, s, t.sims.size > 1)
             FilterChip(selected = s.subId == t.sim?.subId, onClick = { t.elegir(s) },
-                label = { Text(if (compacto) etiqueta.removePrefix("SIM ") else etiqueta,
+                label = { Text(org.arviko.connect.datos.SimsPersonales.etiqueta(contexto, s, t.sims.size > 1).removePrefix("SIM "),
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 leadingIcon = { PuntoSim(s) },
-                modifier = reparto.heightIn(min = 48.dp).testTag("sim-${s.ranura}").pulsable())
+                modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp).testTag("sim-${s.ranura}").pulsable())
+        }
+        if (t.sims.size > 1) androidx.compose.material3.IconButton(onClick = { editando = t.sim }, modifier = Modifier.size(48.dp).pulsable()) {
+            androidx.compose.material3.Icon(org.arviko.connect.core.designsystem.Iconos.Ajustes, "Nombre y color",
+                tint = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         }
     }
-    val botones: @Composable () -> Unit = {
-        if (t.sims.size > 1) {
-            if (compacto) androidx.compose.material3.IconButton(onClick = { editando = t.sim }, modifier = Modifier.size(48.dp).pulsable()) {
-                androidx.compose.material3.Icon(org.arviko.connect.core.designsystem.Iconos.Ajustes, "Nombre y color",
-                    tint = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-            } else TextButton(onClick = { editando = t.sim }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
-                Text("Nombre y color")
-            }
+    if (t.hayVariasRanuras && !t.puedeListarSims) {
+        TextButton(onClick = { permiso.launch(Manifest.permission.READ_PHONE_STATE) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
+            Text("Ver mis dos SIM")
         }
-        if (t.hayVariasRanuras && !t.puedeListarSims) {
-            TextButton(onClick = { permiso.launch(Manifest.permission.READ_PHONE_STATE) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
-                Text("Ver mis dos SIM")
-            }
-        }
-    }
-    if (compacto) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        chips(Modifier.weight(1f, fill = false))
-        botones()
-    } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        chips(Modifier)
-        botones()
     }
     if (t.sims.size > 1) AvisoSimCambiada(t.sim)
     editando?.let { s -> DialogoNombreSim(s) { editando = null } }

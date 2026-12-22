@@ -1,7 +1,15 @@
 package org.arviko.connect.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,44 +33,155 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import org.arviko.connect.core.designsystem.ConnectTheme
-import org.arviko.connect.core.designsystem.EstadoMascota
-import org.arviko.connect.core.designsystem.Mascota
-import org.arviko.connect.core.designsystem.esNegroPuro
 import org.arviko.connect.core.designsystem.sinAnimaciones
 
-/** Título de pantalla con subtítulo y, si se pide, ARVIKO a la derecha. */
 @Composable
-fun Encabezado(titulo: String, modifier: Modifier = Modifier, subtitulo: String? = null, mascota: EstadoMascota? = null) {
-    Row(modifier.fillMaxWidth().padding(bottom = ConnectTheme.espaciado.m), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(titulo, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-            if (subtitulo != null) Text(subtitulo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        val negro = esNegroPuro()
-        val conMascota = mascota ?: if (negro && subtitulo != null) EstadoMascota.ALEGRE else null
-        if (conMascota != null) {
-            if (negro) MascotaQueSaluda(conMascota) else ArvikoTocable(conMascota, 72.dp)
+fun Encabezado(titulo: String, modifier: Modifier = Modifier, subtitulo: String? = null) {
+    Row(modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        if (subtitulo != null) Text(subtitulo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+@Composable
+fun Bloque(titulo: String, icono: ImageVector?, modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
+    val quieta = sinAnimaciones()
+    Column(modifier.fillMaxWidth()) {
+        if (titulo.isNotEmpty()) TituloLista(titulo)
+        Surface(Modifier.fillMaxWidth().then(if (quieta) Modifier else Modifier.animateContentSize()),
+            shape = FORMA_LISTA, color = MaterialTheme.colorScheme.surfaceContainer, border = bordeTarjeta()) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalEnBloque provides true) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { contenido() }
+            }
         }
     }
 }
 
-/** Tarjeta de bloque con icono y título (Ajustes, Nauta). */
+// El bloque ya pone el margen de los lados: una fila dentro de él no lo repite.
+private val LocalEnBloque = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+val FORMA_LISTA = RoundedCornerShape(16.dp)
+val FORMA_BOTON = RoundedCornerShape(12.dp)
+
 @Composable
-fun Bloque(titulo: String, icono: ImageVector?, modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
+fun TituloLista(titulo: String, modifier: Modifier = Modifier, accion: String? = null, alTocar: () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(start = 4.dp).heightIn(min = if (accion == null) 30.dp else 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(titulo, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).semantics { heading() })
+        if (accion != null) androidx.compose.material3.TextButton(onClick = alTocar, modifier = Modifier.heightIn(min = 40.dp).pulsable()) { Text(accion) }
+    }
+}
+
+/** Las filas pintan su propio fondo: la línea fina entre ellas es el fondo de la lista, que asoma por el hueco de 1 dp. */
+@Composable
+fun ListaPlana(modifier: Modifier = Modifier, contenido: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val borde = bordeTarjeta()
+    Column(modifier.fillMaxWidth().clip(FORMA_LISTA).background(c.outlineVariant.copy(alpha = 0.7f).compositeOver(c.surfaceContainer))
+        .then(if (borde != null) Modifier.border(borde, FORMA_LISTA) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalEnBloque provides false) { contenido() }
+    }
+}
+
+@Composable
+fun FilaPlana(titulo: String, modifier: Modifier = Modifier, detalle: String? = null, icono: ImageVector? = null, elegida: Boolean = false,
+    alTocar: (() -> Unit)? = null, etiqueta: String? = null, fin: (@Composable () -> Unit)? = null) {
+    val c = MaterialTheme.colorScheme
     val quieta = sinAnimaciones()
-    Surface(
-        modifier.fillMaxWidth().then(if (quieta) Modifier else Modifier.animateContentSize()),
-        shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-        border = bordeTarjeta(),
-    ) {
-        Column(Modifier.padding(ConnectTheme.espaciado.l)) {
-            if (titulo.isNotEmpty() || icono != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(bottom = ConnectTheme.espaciado.s)) {
-                if (icono != null) CajaIcono(icono, MaterialTheme.colorScheme.primary, 36.dp)
-                Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            }
+    val fondo by androidx.compose.animation.animateColorAsState(
+        if (elegida) org.arviko.connect.core.designsystem.Marca.Azul.copy(alpha = 0.28f).compositeOver(c.surfaceContainer) else c.surfaceContainer,
+        if (quieta) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180), label = "fila")
+    Row(Modifier.fillMaxWidth().background(fondo)
+        .then(if (alTocar != null) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = etiqueta, onClick = alTocar) else Modifier)
+        .then(modifier).heightIn(min = 50.dp).padding(horizontal = if (LocalEnBloque.current) 0.dp else 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icono != null) Icon(icono, null, tint = c.primary, modifier = Modifier.padding(end = 12.dp).size(21.dp))
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.titleSmall)
+            if (detalle != null) Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+        if (fin != null) Box(Modifier.padding(start = 10.dp)) { fin() }
+    }
+}
+
+@Composable
+fun FlechaFila() = Icon(org.arviko.connect.core.designsystem.Iconos.Flecha, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+
+@Composable
+fun FilaInterruptor(titulo: String, detalle: String?, activo: Boolean, modifier: Modifier = Modifier, icono: ImageVector? = null, alCambiar: (Boolean) -> Unit) {
+    FilaPlana(titulo, modifier.toggleable(activo, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = alCambiar), detalle, icono) {
+        InterruptorAzul(activo)
+    }
+}
+
+@Composable
+fun InterruptorAzul(activo: Boolean, alCambiar: ((Boolean) -> Unit)? = null) = androidx.compose.material3.Switch(activo, alCambiar,
+    colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = AZUL_BOTON, checkedThumbColor = Color.White))
+
+/** En sp, pero descontando la letra grande de Android: en una casilla estrecha vale más encoger que cortar la palabra. */
+@Composable
+internal fun letraMinima() = (9f / androidx.compose.ui.platform.LocalDensity.current.fontScale).sp
+
+/** Resumen pequeño para ponerlo en tira: rótulo arriba y cifra debajo. */
+@Composable
+fun DatoChico(titulo: String, modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(modifier, shape = FORMA_BOTON, color = c.surfaceContainer, border = bordeTarjeta()) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(titulo, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1, softWrap = false,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = letraMinima(), maxFontSize = MaterialTheme.typography.labelMedium.fontSize, stepSize = 0.5.sp))
             contenido()
+        }
+    }
+}
+
+@Composable
+fun CifraChica(texto: String, modifier: Modifier = Modifier) = Text(texto, modifier = modifier, maxLines = 1, softWrap = false,
+    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = org.arviko.connect.core.designsystem.CIFRAS), fontWeight = FontWeight.Bold,
+    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = letraMinima(), maxFontSize = MaterialTheme.typography.titleMedium.fontSize, stepSize = 0.5.sp))
+
+@Composable
+fun AccesoPlano(titulo: String, icono: ImageVector, modifier: Modifier = Modifier, alTocar: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val toque = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Surface(onClick = alTocar, interactionSource = toque, shape = FORMA_BOTON, color = c.surfaceContainer, border = bordeTarjeta(),
+        modifier = modifier.heightIn(min = 48.dp).rebote(toque)) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icono, null, tint = c.primary, modifier = Modifier.size(21.dp))
+            Text(titulo, style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp),
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = letraMinima(), maxFontSize = MaterialTheme.typography.titleSmall.fontSize, stepSize = 0.5.sp))
+        }
+    }
+}
+
+@Composable
+fun RejillaAccesos(accesos: List<Triple<String, ImageVector, () -> Unit>>, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        accesos.chunked(2).forEach { fila ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                fila.forEach { (titulo, icono, accion) -> AccesoPlano(titulo, icono, Modifier.weight(1f), accion) }
+                if (fila.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+fun BotonPlano(texto: String, modifier: Modifier = Modifier, icono: ImageVector? = null, activo: Boolean = true, principal: Boolean = false,
+    fondo: Color? = null, tinta: Color? = null, alTocar: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val toque = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val color = fondo ?: if (principal && activo) AZUL_BOTON else c.surfaceContainerHigh
+    val letra = tinta ?: if (principal && activo) Color.White else c.onSurface
+    val vidrio = principal && activo && cristalActivo()
+    Surface(onClick = alTocar, enabled = activo, interactionSource = toque, shape = FORMA_BOTON, border = if ((principal && activo) || fondo != null) null else bordeTarjeta(),
+        color = if (vidrio) Color.Transparent else color, contentColor = letra.copy(alpha = if (activo) 1f else 0.5f),
+        modifier = modifier.heightIn(min = 48.dp).rebote(toque).then(if (vidrio) Modifier.cristalDeColor(FORMA_BOTON, listOf(AZUL_CRISTAL)) else Modifier)) {
+        Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (icono != null) Icon(icono, null, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+            Text(texto, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = letraMinima(), maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp))
         }
     }
 }
@@ -80,26 +198,10 @@ fun Etiqueta(texto: String, fondo: Color, color: Color, icono: ImageVector? = nu
     }
 }
 
-/** Icono sobre un cuadrito de color suave. */
-@Composable
-fun IconoEnCaja(icono: ImageVector, fondo: Color, color: Color, tamano: Dp = 44.dp) {
-    if (esNegroPuro()) return CajaIcono(icono, color, tamano)
-    Surface(color = fondo, contentColor = color, shape = RoundedCornerShape(14.dp), modifier = Modifier.size(tamano)) {
-        Box(contentAlignment = Alignment.Center) { Icon(icono, contentDescription = null, modifier = Modifier.size(tamano * 0.5f)) }
-    }
-}
-
-/** Icono en caja tintada (estilo premium ARVIKO). En negro puro, icono suelto en cian como en Shop. */
 @Composable
 fun CajaIcono(icono: ImageVector, color: Color, tamano: Dp = 36.dp) {
-    if (esNegroPuro()) {
-        Box(Modifier.size(tamano), contentAlignment = Alignment.Center) {
-            Icon(icono, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(tamano * 0.7f))
-        }
-        return
-    }
-    Box(Modifier.size(tamano).background(color.copy(alpha = 0.16f), RoundedCornerShape(tamano * 0.32f)), contentAlignment = Alignment.Center) {
-        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(tamano * 0.55f))
+    Box(Modifier.size(tamano), contentAlignment = Alignment.Center) {
+        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(tamano * 0.62f))
     }
 }
 
@@ -115,7 +217,7 @@ fun BotonPrincipal(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp),
+    shape: androidx.compose.ui.graphics.Shape = FORMA_BOTON,
     colors: androidx.compose.material3.ButtonColors = androidx.compose.material3.ButtonDefaults.buttonColors(
         containerColor = AZUL_BOTON, contentColor = Color.White,
         disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -133,16 +235,20 @@ fun BotonPrincipal(
         elevation = null, contentPadding = contentPadding, interactionSource = interactionSource, content = content)
 }
 
-/** Borde fino de tarjeta; en negro puro no lleva, como Ajustes y Shop: la tarjeta azul noche ya se separa del fondo. */
+/** Solo el tema claro lleva borde: la tarjeta blanca se pierde en el fondo gris; en oscuro el color ya la separa. */
 @Composable
 fun bordeTarjeta(color: Color = MaterialTheme.colorScheme.outlineVariant): androidx.compose.foundation.BorderStroke? =
-    if (esNegroPuro()) null else androidx.compose.foundation.BorderStroke(1.dp, color)
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) null else androidx.compose.foundation.BorderStroke(1.dp, color)
+
+/** Misma firma que el de Material, con las esquinas de los demás botones de ARVIKO en vez de una pastilla. */
+@Composable
+fun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: androidx.compose.ui.graphics.Shape = FORMA_BOTON,
+    colors: androidx.compose.material3.ButtonColors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(),
+    contenido: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) =
+    androidx.compose.material3.OutlinedButton(onClick, modifier, enabled, shape, colors, content = contenido)
 
 @Composable
-fun acentoElegido(): Color = if (esNegroPuro()) MaterialTheme.colorScheme.secondary else org.arviko.connect.core.designsystem.Marca.AzulClaro
+fun Modifier.conBordeClaro(): Modifier = bordeTarjeta()?.let { border(it, FORMA_BOTON) } ?: this
 
-/** ARVIKO entra con un rebote y, si lo tocas, reacciona con una frase. */
 @Composable
-private fun MascotaQueSaluda(estado: EstadoMascota) {
-    Box { MascotaEntrada(estado, 72.dp) { e -> ArvikoTocable(e, 72.dp) } }
-}
+fun acentoElegido(): Color = org.arviko.connect.core.designsystem.Marca.AzulClaro

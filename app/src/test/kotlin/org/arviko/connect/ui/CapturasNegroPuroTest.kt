@@ -32,8 +32,8 @@ class CapturasNegroPuroTest {
         }
     }
 
-    @Test @Config(qualifiers = "+h1750dp") fun inicio() = capturar("1-inicio", Pestana.INICIO, "Tu línea hoy")
-    @Test @Config(qualifiers = "+h3000dp") fun comprar() = capturar("2-comprar", Pestana.COMPRAR, "Revisado el")
+    @Test @Config(qualifiers = "+h1750dp") fun inicio() = capturar("1-inicio", Pestana.INICIO, "Saldo principal")
+    @Test @Config(qualifiers = "+h3000dp") fun comprar() = capturar("2-comprar", Pestana.COMPRAR, "revisados el")
     @Test @Config(qualifiers = "+h1500dp") fun nauta() = capturar("5-nauta", Pestana.NAUTA, "Añade tu cuenta Nauta")
 
     @Test fun soloEnOscuro() {

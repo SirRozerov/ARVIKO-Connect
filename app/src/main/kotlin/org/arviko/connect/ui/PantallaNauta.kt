@@ -25,6 +25,11 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.combinedClickable
 import android.Manifest
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.togetherWith
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -48,7 +53,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -99,6 +103,8 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 
+private enum class PanelNauta { CONTADOR, HOGAR, MAS }
+
 /** Cuenta que se está editando (null = cerrada; id null = nueva). */
 private data class Edicion(val id: String?, val usuario: String, val alias: String, val tipo: TipoCuenta)
 
@@ -123,8 +129,6 @@ fun PantallaNauta(modifier: Modifier = Modifier) {
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(e.m)) {
-        // Una sola pantalla: las cuentas Nauta (Wi-Fi ETECSA) y Nauta Hogar entran por el mismo portal oficial.
-        Encabezado("Nauta", subtitulo = "Wi-Fi ETECSA y Nauta Hogar")
         NautaWifi(cuentas, repo, { edicion = it }, hogar)
         BloqueHistorialNauta()
     }
@@ -146,7 +150,7 @@ private fun guardarUltima(c: Context, id: String) = c.getSharedPreferences("naut
 private fun ultimoUso(c: Context, id: String): Long = c.getSharedPreferences("nauta_ui", Context.MODE_PRIVATE).getLong("uso_$id", 0L)
 
 /**
- * Wi-Fi en dos toques: eliges la cuenta y pulsas «Autenticar». Con sesión abierta, el mismo sitio
+ * Wi-Fi en dos toques: eliges la cuenta y pulsas «Conectar». Con sesión abierta, el mismo sitio
  * enseña el tiempo y «Cerrar sesión». Editar o borrar: mantener pulsada la cuenta. Lo demás, en «Más opciones».
  */
 @Composable
@@ -164,7 +168,9 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
     var borrando by remember { mutableStateOf<CuentaNauta?>(null) }
     var conectando by remember { mutableStateOf<CuentaNauta?>(null) }
     var menuDe by remember { mutableStateOf<String?>(null) }
-    var mas by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf<PanelNauta?>(null) }
+    fun alternar(p: PanelNauta) { panel = if (panel == p) null else p }
+    val ventanita = rememberControlVentanita()
     // Con bloqueo activo, editar o borrar una cuenta pide el PIN antes.
     var trasPin by remember { mutableStateOf<(() -> Unit)?>(null) }
     trasPin?.let { accion -> ConfirmarPin("Para cambiar tus cuentas Nauta", { trasPin = null }) { trasPin = null; accion() } }
@@ -172,11 +178,10 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
 
     if (sesion.cuenta != null) {
         val enSesion = usables.firstOrNull { it.id == sesion.id }
-        EstadoSesionDirecta(sesion, enSesion?.usuario, red ?: enSesion?.tipo, Modifier.aparecer(0))
+        EstadoSesionDirecta(sesion, enSesion?.usuario, red ?: enSesion?.tipo, ventanita, Modifier.aparecer(0))
     }
     DialogoCierre(sesion, alcance)
-    if (sesion.cuenta == null) Bloque(when (red) { TipoCuenta.HOGAR -> "Conectarte · Nauta Hogar"; TipoCuenta.WIFI -> "Conectarte · Wi-Fi ETECSA"; else -> "Conectarte" },
-        if (red == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, Modifier.aparecer(0)) {
+    if (sesion.cuenta == null) Column(Modifier.aparecer(0)) {
         val textoDeRed = textoWifi(estadoWifi)
         val pedirUbicacion = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { releerRed() }
@@ -194,61 +199,29 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
             }
             else -> null
         }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 32.dp)) {
             Box(Modifier.size(8.dp).background(if (accion != null || estadoWifi == EstadoWifi.SinWifi) c.outline else ConnectTheme.estado.bien, CircleShape))
             Text(textoDeRed, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f).padding(start = 8.dp))
             accion?.let { (texto, hacer) -> TextButton(onClick = hacer, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text(texto) } }
         }
-        if (usables.isEmpty()) {
-            // Sin cuentas: la misma pantalla, con un hueco para la primera cuenta.
-            androidx.compose.material3.Surface(color = c.surfaceContainerHigh, shape = RoundedCornerShape(20.dp),
-                border = bordeTarjeta(),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .clickable(role = Role.Button) { editar(Edicion(null, "", "", TipoCuenta.WIFI)) }) {
-                Row(Modifier.heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Mascota(EstadoMascota.VACIO, tamano = 44.dp)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("Añade tu cuenta Nauta", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        Text("Nauta, nacional o Nauta Plus. La contraseña queda cifrada en este teléfono.",
-                            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                    }
-                }
-            }
+        TituloLista(when (red) { TipoCuenta.HOGAR -> "Tus cuentas · Nauta Hogar"; TipoCuenta.WIFI -> "Tus cuentas · Wi-Fi ETECSA"; else -> "Tus cuentas" },
+            accion = "Agregar cuenta".takeIf { usables.isNotEmpty() }) { editar(Edicion(null, "", "", TipoCuenta.WIFI)) }
+        if (usables.isEmpty()) ListaPlana {
+            FilaPlana("Añade tu cuenta Nauta", detalle = "Nauta, nacional o Nauta Plus. La contraseña queda cifrada en este teléfono.",
+                icono = Iconos.Wifi, alTocar = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) }) { FlechaFila() }
         }
-        // Cuentas como tarjetas: tocar elige (con animación); mantener pulsada, editar o borrar.
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        else ListaPlana(Modifier.selectableGroup()) {
             usables.forEach { cuenta ->
                 val si = cuenta.id == actual?.id
-                val borde by androidx.compose.animation.animateColorAsState(if (si) (if (esNegroPuro()) c.secondary else c.primary) else c.outlineVariant, label = "borde")
-                val fondo by androidx.compose.animation.animateColorAsState(if (si) c.primary.copy(alpha = 0.12f) else c.surfaceContainerHigh, label = "fondo")
-                val escala by androidx.compose.animation.core.animateFloatAsState(if (si) 1f else 0.97f, label = "escala")
+                val uso = remember(cuenta.id) { ultimoUso(contexto, cuenta.id) }
                 Box {
-                    androidx.compose.material3.Surface(color = fondo, shape = RoundedCornerShape(20.dp),
-                        border = if (si) androidx.compose.foundation.BorderStroke(2.dp, borde) else bordeTarjeta(borde),
-                        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = escala; scaleY = escala }
-                            .clip(RoundedCornerShape(20.dp))
-                            .combinedClickable(role = Role.RadioButton, onLongClick = { menuDe = cuenta.id },
-                                onLongClickLabel = "Editar o borrar") { elegida = cuenta.id }
-                            .semantics { selected = si }) {
-                        Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(40.dp).background(if (si) c.primary else c.secondaryContainer, CircleShape),
-                                contentAlignment = Alignment.Center) {
-                                androidx.compose.material3.Icon(if (cuenta.tipo == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, null,
-                                    tint = if (si) c.onPrimary else c.onSecondaryContainer,
-                                    modifier = Modifier.size(22.dp))
-                            }
-                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text(cuenta.alias.ifBlank { "Cuenta Nauta" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                Text(usuarioOculto(cuenta.usuario), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                                val uso = remember(cuenta.id) { ultimoUso(contexto, cuenta.id) }
-                                Text(nombreTipo(cuenta.tipo) + if (uso > 0) " · usada ${org.arviko.connect.datos.antiguedad(uso, System.currentTimeMillis())}" else "",
-                                    style = MaterialTheme.typography.labelSmall, color = c.secondary, fontWeight = FontWeight.SemiBold)
-                                if (!cuenta.tieneContrasena) Text("Sin contraseña: mantén pulsado para añadirla", style = MaterialTheme.typography.labelSmall,
-                                    color = ConnectTheme.estado.aviso)
-                            }
-                            androidx.compose.animation.AnimatedVisibility(si) {
-                                Text("✓", color = c.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            }
+                    FilaPlana(cuenta.alias.ifBlank { "Cuenta Nauta" }, Modifier.combinedClickable(role = Role.RadioButton, onLongClick = { menuDe = cuenta.id },
+                        onLongClickLabel = "Editar o borrar") { elegida = cuenta.id }.semantics { selected = si },
+                        detalle = usuarioOculto(cuenta.usuario) + "\n" + if (!cuenta.tieneContrasena) "Sin contraseña: mantén pulsado para añadirla"
+                            else nombreTipo(cuenta.tipo) + if (uso > 0) " · usada ${org.arviko.connect.datos.antiguedad(uso, System.currentTimeMillis())}" else "",
+                        icono = if (cuenta.tipo == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, elegida = si) {
+                        androidx.compose.animation.AnimatedVisibility(si) {
+                            Text("✓", color = c.primary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                     }
                     androidx.compose.material3.DropdownMenu(expanded = menuDe == cuenta.id, onDismissRequest = { menuDe = null }) {
@@ -260,41 +233,44 @@ private fun NautaWifi(cuentas: List<CuentaNauta>, repo: RepositorioNauta?, edita
                 }
             }
         }
-        TextButton(onClick = { editar(Edicion(null, "", "", TipoCuenta.WIFI)) },
-            modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("+ Agregar cuenta") }
-        run {
-            BotonPrincipal(onClick = { actual?.let { guardarUltima(contexto, it.id); conectando = it } }, enabled = actual?.tieneContrasena == true,
-                modifier = Modifier.fillMaxWidth().padding(top = e.xs).heightIn(min = 60.dp), vidrio = true) {
-                Text("Autenticar", style = MaterialTheme.typography.titleMedium)
+        BotonPlano("Conectar", Modifier.fillMaxWidth().padding(top = 8.dp), Iconos.Wifi, activo = actual?.tieneContrasena == true, principal = true) {
+            actual?.let { guardarUltima(contexto, it.id); conectando = it }
+        }
+        RejillaAccesos(listOf(
+            Triple(if (ventanita.activa) "Quitar ventanita" else "Ventanita", Iconos.Senal) { ventanita.poner(!ventanita.activa) },
+            Triple("Contador", Iconos.Reloj) { alternar(PanelNauta.CONTADOR) },
+            Triple("Nauta Hogar", Iconos.Inicio) { alternar(PanelNauta.HOGAR) },
+            Triple(if (panel == PanelNauta.MAS) "Menos opciones" else "Más opciones", Iconos.Mas) { alternar(PanelNauta.MAS) },
+        ), Modifier.padding(top = 8.dp))
+    } else ListaPlana {
+        FilaPlana("Nauta Hogar", detalle = "Pagar, consultar y tu día de pago", icono = Iconos.Inicio, alTocar = { alternar(PanelNauta.HOGAR) }) { FlechaFila() }
+        FilaPlana(if (panel == PanelNauta.MAS) "Menos opciones" else "Más opciones", detalle = "Ventana oficial y rellenar la contraseña", icono = Iconos.Mas,
+            alTocar = { alternar(PanelNauta.MAS) }) { FlechaFila() }
+    }
+    DialogoPermisoVentanita(ventanita)
+    val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
+    androidx.compose.animation.AnimatedContent(panel, label = "panel", transitionSpec = {
+        if (quieta) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+        else androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut()
+    }) { p ->
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(e.m)) {
+            when (p) {
+                null -> {}
+                PanelNauta.CONTADOR -> if (sesion.cuenta == null) ContadorDeSesion()
+                PanelNauta.HOGAR -> NautaHogar(hogar, repo)
+                PanelNauta.MAS -> {
+                    Bloque("Ventana oficial", Iconos.Wifi) {
+                        Text("Si prefieres entrar tú en la web de ETECSA. ARVIKO no ve tu contraseña allí.",
+                            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        BotonPlano("Abrir ventana oficial", Modifier.fillMaxWidth().padding(top = e.s)) {
+                            abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443")) }
+                        BotonPlano("Gestionar en el Portal Nauta", Modifier.fillMaxWidth().padding(top = e.s)) {
+                            abrirWeb(contexto, url("portal_nauta", "https://www.nauta.cu")) }
+                    }
+                    Autocompletado()
+                }
             }
         }
-    }
-
-    // Atajo directo: lo de pagar y consultar Nauta Hogar vive en «Más opciones».
-    if (!mas) androidx.compose.material3.Surface(onClick = { mas = true }, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer,
-        border = bordeTarjeta(), modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).pulsable()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(Iconos.Inicio, null, tint = if (esNegroPuro()) c.secondary else c.onSurface, modifier = Modifier.size(22.dp))
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text("Nauta Hogar: pagar y consultar", style = MaterialTheme.typography.titleSmall)
-                Text("Ventana oficial, Portal Nauta y tu día de pago", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            }
-            androidx.compose.material3.Icon(Iconos.Flecha, null, tint = c.onSurfaceVariant, modifier = Modifier.size(18.dp))
-        }
-    }
-    TextButton(onClick = { mas = !mas }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text(if (mas) "Menos opciones" else "Más opciones") }
-    if (mas) {
-        Bloque("Ventana oficial", Iconos.Wifi) {
-            Text("Si prefieres entrar tú en la web de ETECSA. ARVIKO no ve tu contraseña allí.",
-                style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-            OutlinedButton(onClick = { abrirWeb(contexto, url("portal_wifi", "https://secure.etecsa.net:8443")) },
-                modifier = Modifier.fillMaxWidth().padding(top = e.s).heightIn(min = 48.dp).pulsable()) { Text("Abrir ventana oficial") }
-            OutlinedButton(onClick = { abrirWeb(contexto, url("portal_nauta", "https://www.nauta.cu")) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pulsable()) { Text("Gestionar en el Portal Nauta") }
-        }
-        if (sesion.cuenta == null) ContadorDeSesion()
-        Autocompletado()
-        NautaHogar(hogar, repo)
     }
 
     conectando?.let { cuenta ->
@@ -360,7 +336,11 @@ private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Mod
     DisposableEffect(Unit) {
         val ventana = contexto.actividad()?.window
         ventana?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { ventana?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        onDispose {
+            ventana?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            // Con PIN, la app entera sigue sin capturas.
+            (contexto.actividad() as? org.arviko.connect.MainActivity)?.protegerPantalla()
+        }
     }
     BackHandler(onBack = cerrar)
     var usuario by rememberSaveable { mutableStateOf(ed.usuario) }
@@ -394,23 +374,12 @@ private fun FormularioCuenta(ed: Edicion, repo: RepositorioNauta?, modifier: Mod
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth())
         Text("Tipo de cuenta", style = MaterialTheme.typography.labelLarge)
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(e.s)) {
+        ListaPlana(Modifier.selectableGroup()) {
             listOf(Triple(TipoCuenta.WIFI, "Nauta (Wi-Fi ETECSA)", "Para las zonas Wi-Fi públicas (WIFI_ETECSA)."),
                 Triple(TipoCuenta.HOGAR, "Nauta Hogar", "Para la Wi-Fi de tu casa (nauta_Hogar_…).")).forEach { (t, titulo, frase) ->
                 val si = tipo == t
-                androidx.compose.material3.Surface(shape = RoundedCornerShape(18.dp),
-                    color = if (si) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = if (si) androidx.compose.foundation.BorderStroke(2.dp, if (esNegroPuro()) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary) else bordeTarjeta(),
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).selectable(si, role = Role.RadioButton) { tipo = t }) {
-                    Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CajaIcono(if (t == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, MaterialTheme.colorScheme.primary, 36.dp)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(titulo, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            Text(frase, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        androidx.compose.material3.RadioButton(si, onClick = null)
-                    }
-                }
+                FilaPlana(titulo, Modifier.selectable(si, role = Role.RadioButton) { tipo = t }, frase,
+                    if (t == TipoCuenta.HOGAR) Iconos.Inicio else Iconos.Wifi, elegida = si) { RadioButton(si, onClick = null) }
             }
         }
         Text("La contraseña se cifra con la llave segura de Android y no sale de este teléfono.",
@@ -544,7 +513,7 @@ internal fun DialogoCierre(s: SesionDirecta, alcance: kotlinx.coroutines.Corouti
         })
 }
 
-/** Estado de la sesión abierta con «Autenticar» (se recuerda aunque se cierre la app). */
+/** Estado de la sesión abierta con «Conectar» (se recuerda aunque se cierre la app). */
 class SesionDirecta(private val c: Context) {
     val contexto: Context get() = c
     var cuenta by mutableStateOf(org.arviko.connect.nauta.SesionNauta.alias(c))
@@ -579,7 +548,7 @@ internal fun rememberSesionDirecta(): SesionDirecta {
 }
 
 @Composable
-private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCuenta?, modifier: Modifier = Modifier) {
+private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCuenta?, ventanita: ControlVentanita, modifier: Modifier = Modifier) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
@@ -601,55 +570,48 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
 
     fun cerrar() { s.cerrar(alcance); aviso = org.arviko.connect.nauta.AvisoNauta.actual(contexto) }
 
-    // Tarjeta principal con los colores de ARVIKO (marino → azul), igual en claro y oscuro: texto blanco, contraste AA.
-    androidx.compose.material3.Surface(shape = RoundedCornerShape(32.dp), color = androidx.compose.ui.graphics.Color.Transparent,
-        modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(MARINO, AZUL_HONDO)))
-            .padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PastillaConectado(quieta)
-                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+    val hora = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+    fun enReloj(ms: Long) = hora.format(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()))
+    val c = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ConnectTheme.espaciado.s)) {
+        // Los colores de ARVIKO (marino → azul), igual en claro y oscuro: texto blanco, contraste AA.
+        Row(Modifier.fillMaxWidth().clip(FORMA_LISTA).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MARINO, AZUL_HONDO)))
+            .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                AroNauta(ahora, fin, total, quieta)
                 MascotaFlotando(quieta)
             }
-            // Con letra grande el aro crece un poco (hasta 283 dp: cabe en 360 dp de ancho) y el texto va al 60 % de
-            // su ancho, la cuerda que queda libre arriba y abajo sin pisar el trazo.
-            val aro = 236.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.2f)
-            Box(Modifier.padding(top = 4.dp).size(aro), contentAlignment = Alignment.Center) {
-                AroNauta(ahora, fin, total, quieta)
-                Column(Modifier.widthIn(max = aro * 0.6f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (fin != null) "Tiempo restante" else "Tiempo de sesión", style = MaterialTheme.typography.labelLarge,
-                        color = BLANCO_SUAVE, maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                            minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize))
-                    if (fin != null) Cuenta(ahora, hasta = fin, grande = true)
-                    else s.inicio?.let { Cuenta(ahora, desde = it, grande = true) }
-                    if (fin != null) s.inicio?.let { Cuenta(ahora, desde = it, grande = false, prefijo = "conectado ") }
-                }
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                PastillaConectado(quieta)
+                Text(if (fin != null) "Tiempo restante" else "Tiempo de sesión", style = MaterialTheme.typography.labelMedium, color = BLANCO_SUAVE,
+                    modifier = Modifier.padding(top = 6.dp))
+                if (fin != null) Cuenta(ahora, hasta = fin, grande = true) else s.inicio?.let { Cuenta(ahora, desde = it, grande = true) }
+                Text(s.cuenta.orEmpty().ifBlank { "Tu cuenta" }, color = BLANCO, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                usuario?.let { Text(it, color = BLANCO_SUAVE, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
-            if (fin == null) androidx.compose.material3.Surface(color = BLANCO.copy(alpha = 0.1f), shape = RoundedCornerShape(50)) {
-                Text("Tiempo restante no disponible", style = MaterialTheme.typography.labelMedium, color = BLANCO_SUAVE,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-            }
-            TarjetaCuenta(s.cuenta.orEmpty(), usuario, s.inicio, red, Modifier.padding(top = 16.dp))
+        }
+        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val celda = Modifier.weight(1f).fillMaxHeight()
+            DatoChico("Desde", celda) { CifraChica(s.inicio?.let(::enReloj) ?: "—") }
+            DatoChico("Red", celda) { CifraChica(nombreTipo(red ?: TipoCuenta.WIFI)) }
+            if (fin != null) DatoChico("Conectado", celda) { s.inicio?.let { Cuenta(ahora, desde = it, grande = false) } }
+            else DatoChico("Queda", celda) { CifraChica("Sin dato", Modifier.semantics { contentDescription = "Tiempo restante no disponible" }) }
+            Velocidad(celda)
+        }
+        s.mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        BotonConEspera(if (s.trabajando) EstadoEspera.ESPERANDO else EstadoEspera.REPOSO, onClick = { confirmarCierre = true },
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = c.errorContainer, contentColor = c.onErrorContainer),
+            modifier = Modifier.fillMaxWidth(), descripcionEspera = "Cerrando la sesión", cristalColor = ROJO_CIERRE) {
+            Text("Cerrar sesión", style = MaterialTheme.typography.titleSmall)
+        }
+        ListaPlana {
+            FilaPlana("Aviso de tiempo", detalle = aviso?.let { (cuando, cierra) -> (if (cierra) "Se cierra sola a las " else "Aviso a las ") + enReloj(cuando) }
+                ?: "Te aviso para no gastar de más", icono = Iconos.Reloj, alTocar = { verAviso = true }) { FlechaFila() }
+            FilaInterruptor("Ventanita de velocidad", "Encima de las otras apps", ventanita.activa, icono = Iconos.Senal, alCambiar = ventanita::poner)
         }
     }
-
-    s.mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
-    val hora = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-    androidx.compose.material3.OutlinedButton(onClick = { verAviso = true }, shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).pulsable()) {
-        Icon(Iconos.Reloj, null, Modifier.size(20.dp))
-        Text(aviso?.let { (cuando, cierra) -> (if (cierra) "Se cierra sola a las " else "Aviso a las ") +
-            hora.format(java.time.Instant.ofEpochMilli(cuando).atZone(java.time.ZoneId.systemDefault())) } ?: "Aviso de tiempo",
-            style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
-    }
-    BotonVentanita(rememberControlVentanita())
-    BotonConEspera(if (s.trabajando) EstadoEspera.ESPERANDO else EstadoEspera.REPOSO, onClick = { confirmarCierre = true },
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ROJO_CIERRE, contentColor = BLANCO),
-        modifier = Modifier.fillMaxWidth(), alto = 60.dp, descripcionEspera = "Cerrando la sesión", cristalColor = ROJO_CIERRE) {
-        Text("Cerrar sesión", style = MaterialTheme.typography.titleMedium)
-    }
-    Text("Cierra la sesión al terminar para no gastar tiempo de tu cuenta.", style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
 
     if (confirmarCierre) AlertDialog(onDismissRequest = { confirmarCierre = false },
         title = { Text("¿Cerrar la sesión Nauta?") },
@@ -658,11 +620,16 @@ private fun EstadoSesionDirecta(s: SesionDirecta, usuario: String?, red: TipoCue
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Cerrar sesión") } },
         dismissButton = { TextButton(onClick = { confirmarCierre = false }, modifier = Modifier.pulsable()) { Text("Seguir conectado") } })
 
+    var pedirExacta by remember { mutableStateOf(false) }
+    fun trasProgramar(cierra: Boolean) { if (cierra && !org.arviko.connect.nauta.AvisoNauta.puedeSerExacta(contexto)) pedirExacta = true }
+    if (pedirExacta) DialogoAlarmaExacta { pedirExacta = false }
     if (verAviso) HojaAvisoTiempo(aviso, alCerrar = { verAviso = false }, alGuardar = { min, cierra ->
         org.arviko.connect.nauta.AvisoNauta.programar(contexto, min, cierra); aviso = org.arviko.connect.nauta.AvisoNauta.actual(contexto); verAviso = false
+        trasProgramar(cierra)
     }, alQuitar = { org.arviko.connect.nauta.AvisoNauta.cancelar(contexto); aviso = null; verAviso = false },
         alGuardarHora = { h, m, cierra ->
             org.arviko.connect.nauta.AvisoNauta.programarALa(contexto, h, m, cierra); aviso = org.arviko.connect.nauta.AvisoNauta.actual(contexto); verAviso = false
+            trasProgramar(cierra)
         })
 }
 
@@ -679,15 +646,14 @@ private val BLANCO_SUAVE = androidx.compose.ui.graphics.Color(0xFFD5E2FF)
 private fun Cuenta(ahora: androidx.compose.runtime.State<Long>, desde: Long? = null, hasta: Long? = null, grande: Boolean, prefijo: String = "") {
     val seg = (if (hasta != null) (hasta - ahora.value) / 1000 else (ahora.value - (desde ?: ahora.value)) / 1000).coerceAtLeast(0)
     val t = tiempoAro(seg)
-    val estilo = (if (grande) MaterialTheme.typography.displayMedium else MaterialTheme.typography.labelLarge).copy(fontFeatureSettings = CIFRAS)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics(mergeDescendants = true) {
+    val estilo = (if (grande) MaterialTheme.typography.displayMedium else MaterialTheme.typography.titleMedium).copy(fontFeatureSettings = CIFRAS)
+    Column(modifier = Modifier.semantics(mergeDescendants = true) {
         contentDescription = (if (hasta != null) "Quedan " else if (grande) "Tiempo de sesión " else "Conectado ") +
             "${seg / 3600} horas ${(seg / 60) % 60} minutos"
     }) {
-        Text(prefijo + t.principal, color = if (grande) BLANCO else BLANCO_SUAVE, fontWeight = FontWeight.Bold, style = estilo, maxLines = 1, softWrap = false,
-            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = if (grande) 12.sp else 9.sp,
-                maxFontSize = estilo.fontSize, stepSize = 1.sp))
-        if (grande) t.segundos?.let { Text(it, color = BLANCO_SUAVE, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = CIFRAS), maxLines = 1) }
+        Text(prefijo + t.principal + if (grande) t.segundos?.let { " $it" }.orEmpty() else "", color = if (grande) BLANCO else MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold, style = estilo, maxLines = 1, softWrap = false,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = estilo.fontSize, stepSize = 1.sp))
     }
 }
 
@@ -699,7 +665,7 @@ private fun AroNauta(ahora: androidx.compose.runtime.State<Long>, fin: Long?, to
             easing = androidx.compose.animation.core.LinearEasing)), label = "g")
     val degradado = remember { androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Marca.AzulClaro, CIAN, TURQUESA, Marca.AzulClaro)) }
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = giro?.value ?: 0f }) {
-        val grosor = 14.dp.toPx()
+        val grosor = 7.dp.toPx()
         val radio = size.minDimension / 2 - grosor
         val arco = androidx.compose.ui.graphics.drawscope.Stroke(grosor, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         drawCircle(BLANCO.copy(alpha = 0.06f), radius = radio - grosor)
@@ -720,9 +686,9 @@ private fun PastillaConectado(quieta: Boolean) {
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
     androidx.compose.material3.Surface(color = CIAN.copy(alpha = 0.14f), shape = RoundedCornerShape(50),
         border = androidx.compose.foundation.BorderStroke(1.dp, CIAN.copy(alpha = 0.4f))) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).graphicsLayer { alpha = alfa?.value ?: 1f }.background(CIAN, androidx.compose.foundation.shape.CircleShape))
-            Text("Conectado", color = CIAN, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+        Row(Modifier.padding(horizontal = 9.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).graphicsLayer { alpha = alfa?.value ?: 1f }.background(CIAN, androidx.compose.foundation.shape.CircleShape))
+            Text("Conectado", color = CIAN, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp))
         }
     }
@@ -733,50 +699,12 @@ private fun PastillaConectado(quieta: Boolean) {
 private fun MascotaFlotando(quieta: Boolean) {
     val y = if (quieta) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "flota").animateFloat(-3f, 3f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1800), androidx.compose.animation.core.RepeatMode.Reverse), label = "y")
-    Box(Modifier.graphicsLayer { translationY = (y?.value ?: 0f) * density }) { Mascota(EstadoMascota.CONECTADO, tamano = 56.dp) }
-}
-
-/** Cuenta conectada (sin contraseña) y pastillas: desde qué hora, tipo de cuenta y velocidad aproximada. */
-@Composable
-private fun TarjetaCuenta(alias: String, usuario: String?, inicio: Long?, red: TipoCuenta?, modifier: Modifier = Modifier) {
-    androidx.compose.material3.Surface(color = BLANCO.copy(alpha = 0.08f), shape = RoundedCornerShape(22.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, BLANCO.copy(alpha = 0.12f)), modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Avatar en degradado ARVIKO con la inicial del alias.
-                Box(Modifier.size(44.dp).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(CIAN, Marca.AzulClaro, Marca.Azul)),
-                    androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                    Text(alias.trim().firstOrNull()?.uppercase() ?: "N", color = MARINO, fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.titleMedium)
-                }
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text(alias.ifBlank { "Tu cuenta" }, color = BLANCO, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    usuario?.let { Text(it, color = BLANCO_SUAVE, style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-                }
-            }
-            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                inicio?.let { Pastilla("Desde " + java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-                    .format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()))) }
-                pastillasSinRepetir(alias, listOfNotNull(nombreTipo(red ?: TipoCuenta.WIFI),
-                    usuario?.let { org.arviko.connect.datos.UsuarioNauta.tipo(it) })).forEach { Pastilla(it) }
-                Velocidad()
-            }
-        }
-    }
-}
-
-@Composable
-private fun Pastilla(texto: String) {
-    androidx.compose.material3.Surface(color = BLANCO.copy(alpha = 0.1f), shape = RoundedCornerShape(50)) {
-        Text(texto, color = BLANCO, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-    }
+    Box(Modifier.graphicsLayer { translationY = (y?.value ?: 0f) * density }) { Mascota(EstadoMascota.CONECTADO, tamano = 54.dp) }
 }
 
 /** Velocidad de bajada aproximada (todo el teléfono), cada 2 s; si Android no la da, no sale. */
 @Composable
-private fun Velocidad() {
+private fun Velocidad(modifier: Modifier) {
     var bps by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) {
         var antes = android.net.TrafficStats.getTotalRxBytes()
@@ -787,11 +715,26 @@ private fun Velocidad() {
             bps = ((ya - antes) / 2).coerceAtLeast(0); antes = ya
         }
     }
-    bps?.let { b -> Pastilla("↓ " + when {
+    bps?.let { b -> DatoChico("Bajada", modifier) { CifraChica(when {
         b >= 1_048_576 -> "%.1f MB/s".format(b / 1_048_576.0)
         b >= 1024 -> "${b / 1024} KB/s"
         else -> "$b B/s"
-    }) }
+    }) } }
+}
+
+@Composable
+internal fun DialogoAlarmaExacta(alCerrar: () -> Unit) {
+    val contexto = LocalContext.current
+    AlertDialog(onDismissRequest = alCerrar,
+        title = { Text("Para cerrar a la hora justa") },
+        text = { Text("El cierre ya está programado, pero sin el permiso «Alarmas y recordatorios» Android puede retrasarlo hasta una hora y gastarías tiempo de tu cuenta. ARVIKO solo lo usa para esto.") },
+        confirmButton = { BotonPrincipal(onClick = {
+            alCerrar()
+            if (android.os.Build.VERSION.SDK_INT >= 31) org.arviko.connect.telefonia.abrirSeguro(contexto,
+                android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + contexto.packageName)),
+                "Búscalo en los ajustes de Android: Alarmas y recordatorios.")
+        }) { Text("Dar permiso") } },
+        dismissButton = { TextButton(onClick = alCerrar, modifier = Modifier.pulsable()) { Text("Ahora no") } })
 }
 
 /** Hoja «Aviso de tiempo»: avisar en 15/30/60 min, en los que digas o a una hora del reloj; opción de cerrar la sesión sola. */
@@ -812,12 +755,12 @@ internal fun ContenidoAvisoTiempo(actual: Pair<Long, Boolean>?, alGuardar: (Int,
     val reloj = androidx.compose.material3.rememberTimePickerState(
         initialHour = java.time.LocalTime.now().plusHours(1).hour, initialMinute = 0, is24Hour = true)
     run {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Mascota(EstadoMascota.VACIO, tamano = 48.dp)
+                Icon(Iconos.Reloj, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.padding(start = 12.dp)) {
                     Text("Aviso de tiempo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Te aviso para que no se te vaya el tiempo.", style = MaterialTheme.typography.bodyMedium,
+                    Text("Te aviso para que no se te vaya el tiempo.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -846,11 +789,11 @@ internal fun ContenidoAvisoTiempo(actual: Pair<Long, Boolean>?, alGuardar: (Int,
                     Text("Además del aviso, ARVIKO cierra la sesión.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                androidx.compose.material3.Switch(cierra, { cierra = it })
+                InterruptorAzul(cierra) { cierra = it }
             }
             val elegidos = propio.toIntOrNull()?.takeIf { it in 1..720 } ?: minutos
             BotonPrincipal(onClick = { if (aUnaHora) alGuardarHora(reloj.hour, reloj.minute, cierra) else alGuardar(elegidos, cierra) },
-                shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(if (aUnaHora) "%s a las %02d:%02d".format(if (cierra) "Cerrar" else "Avisarme", reloj.hour, reloj.minute)
                     else "Avisarme en $elegidos min", style = MaterialTheme.typography.titleSmall)
             }
@@ -859,7 +802,7 @@ internal fun ContenidoAvisoTiempo(actual: Pair<Long, Boolean>?, alGuardar: (Int,
     }
 }
 
-/** «Autenticar»: intenta entrar directo; si el certificado no valida, explica y abre la ventana oficial con autocompletado. */
+/** «Conectar»: intenta entrar directo; si el certificado no valida, explica y abre la ventana oficial con autocompletado. */
 @Composable
 private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: () -> Unit, abrirOficial: () -> Unit) {
     val contexto = LocalContext.current
@@ -867,7 +810,7 @@ private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: (
     var estado by remember { mutableStateOf<org.arviko.connect.nauta.ResultadoLogin?>(null) }
     var trabajando by remember { mutableStateOf(false) }
     val activo = autocompletadoActivo(contexto)
-    // Se pulsó «Autenticar»: empieza ya, sin otro botón.
+    // Se pulsó «Conectar»: empieza ya, sin otro botón.
     LaunchedEffect(cuenta.id) {
         trabajando = true
         estado = org.arviko.connect.nauta.NautaDirecto.autenticar(contexto, cuenta)
@@ -907,7 +850,7 @@ private fun DialogoAutenticar(cuenta: CuentaNauta, s: SesionDirecta, alCerrar: (
                         estado = org.arviko.connect.nauta.NautaDirecto.autenticar(contexto, cuenta)
                         trabajando = false; s.refrescar(); s.mensaje = null
                     }
-                }, modifier = Modifier.width(160.dp), descripcionEspera = "Entrando") { Text("Autenticar") }
+                }, modifier = Modifier.width(160.dp), descripcionEspera = "Entrando") { Text("Conectar") }
                 is org.arviko.connect.nauta.ResultadoLogin.Conectado -> {
                     val vista = androidx.compose.ui.platform.LocalView.current
                     LaunchedEffect(Unit) { vibrar(vista, true) }

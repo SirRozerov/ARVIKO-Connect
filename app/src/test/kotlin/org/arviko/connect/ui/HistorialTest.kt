@@ -95,10 +95,10 @@ class HistorialTest {
         regla.setContent { ConnectApp(Pestana.MAS, AjustesApariencia(modo = ModoTema.OSCURO, reducirAnimaciones = true)) }
         regla.onNodeWithText("Historial").performScrollTo().performClick()
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Pedido: Combinado 6 GB").fetchSemanticsNodes().isNotEmpty() }
-        regla.onNodeWithText("Pedidos 360 CUP").assertExists()
+        regla.onNode(androidx.compose.ui.test.hasText("360 CUP") and androidx.compose.ui.test.hasAnySibling(androidx.compose.ui.test.hasText("Total pedido"))).assertExists()
         regla.onNodeWithText("+360 CUP").assertExists()
         // «Repetir compra» abre la confirmación de ARVIKO (no compra sola).
-        regla.onAllNodesWithText("Repetir compra")[0].performClick()
+        regla.onAllNodes(androidx.compose.ui.test.hasContentDescription("Repetir compra"))[0].performClick()
         regla.onNodeWithText("¿Comprar", substring = true).assertExists()
         regla.onNodeWithText("Cancelar").performClick()
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }

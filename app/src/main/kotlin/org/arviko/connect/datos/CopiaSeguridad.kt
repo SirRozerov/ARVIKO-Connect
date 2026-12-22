@@ -4,6 +4,8 @@ import android.content.Context
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
+import org.arviko.connect.telefonia.Sim
+import org.arviko.connect.telefonia.Sims
 
 /**
  * Copia de seguridad local en JSON: agenda, cuentas Nauta (SIN contraseña), historial Nauta, recargas apuntadas,
@@ -18,6 +20,8 @@ data class Copia(
     val favoritos: List<String> = emptyList(),
     val avisos: Map<String, Any> = emptyMap(),
     val sesionesNauta: List<SesionPasada> = emptyList(),
+    /** subId → ranura en el teléfono de la copia: el subId lo pone cada Android y en otro teléfono no es el mismo. */
+    val ranuras: Map<Int, Int> = emptyMap(),
 )
 
 data class CuentaSinClave(val usuario: String, val alias: String, val tipo: TipoCuenta, val clave: String? = null) {
@@ -28,7 +32,8 @@ object CopiaSeguridad {
     const val VERSION = 1
     const val NOMBRE_ARCHIVO = "arviko-connect-copia.json"
     private val AVISOS_PERMITIDOS = mapOf("saldo_bajo" to Boolean::class, "umbral_cup" to Long::class,
-        "paquetes" to Boolean::class, "recarga" to Boolean::class, "dias_antes" to Long::class)
+        "paquetes" to Boolean::class, "recarga" to Boolean::class, "dias_antes" to Long::class,
+        "recarga_hora" to Int::class, "recarga_dias_antes" to Int::class)
 
     fun aJson(c: Copia, ahoraMs: Long = System.currentTimeMillis(), conClaves: Boolean = false): String = JSONObject().apply {
         put("app", "ARVIKO Connect"); put("version", VERSION); put("creada", ahoraMs)
@@ -42,6 +47,7 @@ object CopiaSeguridad {
         put("favoritos", JSONArray(c.favoritos))
         put("avisos", JSONObject(c.avisos.filterKeys { it in AVISOS_PERMITIDOS }))
         put("sesiones_nauta", JSONArray(HistorialNauta.aJson(c.sesionesNauta)))
+        put("ranuras", JSONArray(c.ranuras.map { (subId, ranura) -> JSONObject().put("subId", subId).put("ranura", ranura) }))
     }.toString(2)
 
     /** Lee una copia. Descarta lo que no tenga la forma esperada; un archivo que no es de ARVIKO lanza error. */
@@ -77,11 +83,13 @@ object CopiaSeguridad {
                 AVISOS_PERMITIDOS.mapNotNull { (k, tipo) ->
                     if (!a.has(k)) null else when (tipo) {
                         Boolean::class -> a.optBoolean(k).let { k to it }
+                        Int::class -> a.optInt(k, -1).takeIf { it in (if (k == "recarga_hora") AvisoRecarga.HORAS else AvisoRecarga.DIAS_ANTES) }?.let { k to it }
                         else -> a.optLong(k).takeIf { it in (if (k == "dias_antes") Alertas.DIAS_OPCIONES else Alertas.UMBRALES) }?.let { k to it }
                     }
                 }.toMap()
             }.orEmpty(),
             sesionesNauta = HistorialNauta.deJson(o.optJSONArray("sesiones_nauta")?.toString()),
+            ranuras = lista("ranuras").filter { it.has("subId") && it.has("ranura") }.associate { it.optInt("subId") to it.optInt("ranura") },
         )
     }
 
@@ -96,8 +104,14 @@ object CopiaSeguridad {
             favoritos = org.arviko.connect.ui.Favoritos.lista(c),
             avisos = avisos,
             sesionesNauta = HistorialNauta.lista(c),
+            ranuras = Sims.lista(c).associate { it.subId to it.ranura },
         )
     }
+
+    /** La SIM de este teléfono para lo que venía con [subId]: la de la misma ranura, la misma si sigue puesta o la elegida. */
+    internal fun simAqui(subId: Int, ranuras: Map<Int, Int>, sims: List<Sim>, elegida: Int): Int =
+        ranuras[subId]?.let { r -> sims.firstOrNull { it.ranura == r } }?.subId
+            ?: sims.firstOrNull { it.subId == subId }?.subId ?: elegida
 
     /** Añade la copia a lo que hay (no borra nada). Las cuentas llegan sin contraseña. Devuelve un resumen. */
     suspend fun restaurar(c: Context, copia: Copia): String {
@@ -113,14 +127,20 @@ object CopiaSeguridad {
             else RepositorioNauta.de(c).guardar(ya.id, ya.usuario, ya.alias, ya.tipo, cu.clave.toCharArray())
         }.size
         val recargasYa = base.consultas().todasRecargas().map { Triple(it.subId, it.diaEpoca, it.importeCup) }.toSet()
-        copia.recargas.filter { Triple(it.subId, it.diaEpoca, it.importeCup) !in recargasYa }.forEach { base.consultas().anotar(it.copy(id = 0)) }
+        val sims = Sims.lista(c)
+        val elegida = Sims.elegida(c, sims)?.subId ?: -1
+        copia.recargas.filter { Triple(it.subId, it.diaEpoca, it.importeCup) !in recargasYa }
+            .map { it.copy(id = 0, subId = simAqui(it.subId, copia.ranuras, sims, elegida)) }
+            .filter { Triple(it.subId, it.diaEpoca, it.importeCup) !in recargasYa }.forEach { base.consultas().anotar(it) }
         val comprasYa = base.compras().lista().map { it.productoId to it.fechaMs }.toSet()
-        copia.compras.filter { (it.productoId to it.fechaMs) !in comprasYa }.forEach { base.compras().apuntar(it.copy(id = 0)) }
+        copia.compras.filter { (it.productoId to it.fechaMs) !in comprasYa }
+            .forEach { base.compras().apuntar(it.copy(id = 0, subId = simAqui(it.subId, copia.ranuras, sims, elegida))) }
         copia.favoritos.filter { org.arviko.connect.ui.Favoritos.valido(it) && !org.arviko.connect.ui.Favoritos.contiene(c, it) }
             .forEach { org.arviko.connect.ui.Favoritos.alternar(c, it) }
         c.getSharedPreferences("avisos", Context.MODE_PRIVATE).edit().apply {
-            copia.avisos.forEach { (k, v) -> if (v is Boolean) putBoolean(k, v) else putLong(k, v as Long) }
+            copia.avisos.forEach { (k, v) -> when (v) { is Boolean -> putBoolean(k, v); is Int -> putInt(k, v); else -> putLong(k, v as Long) } }
         }.apply()
+        Alertas.reprogramar(c)
         val sesiones = HistorialNauta.anadir(c, copia.sesionesNauta)
         return buildString {
             append("Recuperado: ${copia.destinatarios.size} contactos frecuentes, ${nuevas.size} cuentas Nauta nuevas")

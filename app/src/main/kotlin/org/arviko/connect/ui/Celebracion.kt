@@ -104,29 +104,3 @@ fun MascotaEntrada(estado: org.arviko.connect.core.designsystem.EstadoMascota, t
         dibujo(estado)
     }
 }
-
-private val ESTRELLAS = listOf(0.08f to 0.10f, 0.22f to 0.55f, 0.36f to 0.18f, 0.52f to 0.72f, 0.64f to 0.30f,
-    0.80f to 0.62f, 0.92f to 0.14f, 0.15f to 0.85f, 0.72f to 0.92f, 0.45f to 0.40f)
-
-/** Estrellas pixel cian en la franja de arriba del negro puro: la «órbita» de ARVIKO. Solo redibuja, no recompone. */
-@Composable
-fun Modifier.estrellasArviko(): Modifier {
-    val quieta = sinAnimaciones()
-    val turno = remember { mutableIntStateOf(0) }
-    if (!quieta) LaunchedEffect(Unit) { while (true) { delay(1100); turno.intValue++ } }
-    return drawBehind {
-        val lado = 2.dp.toPx()
-        val alto = minOf(size.height, 300.dp.toPx())
-        ESTRELLAS.forEachIndexed { i, (px, py) ->
-            val fase = if (quieta) 1 else (turno.intValue + i * 3) % 7
-            val alfa = when (fase) { 0 -> 0.75f; 1 -> 0.4f; else -> 0.18f }
-            val c = Offset(px * size.width, py * alto)
-            drawRect(Marca.Cian.copy(alpha = alfa), c, Size(lado, lado))
-            if (fase == 0) {
-                val brillo = Marca.Cian.copy(alpha = 0.3f)
-                drawRect(brillo, c + Offset(-lado, 0f), Size(lado, lado)); drawRect(brillo, c + Offset(lado, 0f), Size(lado, lado))
-                drawRect(brillo, c + Offset(0f, -lado), Size(lado, lado)); drawRect(brillo, c + Offset(0f, lado), Size(lado, lado))
-            }
-        }
-    }
-}

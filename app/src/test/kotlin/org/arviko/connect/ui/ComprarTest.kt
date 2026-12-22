@@ -29,8 +29,8 @@ class ComprarTest {
 
     @Test fun elegirYContratarAbreElMenuOficialConConfirmacion() {
         regla.setContent { ConnectApp(Pestana.COMPRAR, AjustesApariencia(reducirAnimaciones = true)) }
-        // Una tarjeta por grupo: el botón está apagado hasta elegir un paquete.
-        regla.onAllNodesWithContentDescription("Comprar: elige un paquete primero")[0].assertIsNotEnabled()
+        // Sin elegir un paquete no hay con qué comprar.
+        regla.onNode(androidx.compose.ui.test.hasTestTag("barra-comprar")).assertDoesNotExist()
         regla.onNodeWithText("Combinado 2 GB").performClick()
         val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         java.io.File(dir, "2-comprar-elegido.png").outputStream().use {

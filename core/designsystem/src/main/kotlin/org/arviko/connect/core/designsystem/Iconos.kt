@@ -191,5 +191,6 @@ object Iconos {
     val Pregunta = icono("pregunta", relleno = { circulo(12f, 17.5f, 1.2f) }) {
         moveTo(9f, 9f); arcTo(3f, 3f, 0f, false, true, 15f, 9f); arcTo(3f, 3f, 0f, false, true, 12.5f, 12f); lineTo(12f, 12.3f); lineTo(12f, 14f)
     }
+    val Buscar = icono("buscar") { circulo(10.5f, 10.5f, 6.5f); moveTo(15.5f, 15.5f); lineTo(21f, 21f) }
     val Atras = icono("atras") { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) }
 }

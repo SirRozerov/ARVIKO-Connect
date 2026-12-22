@@ -23,9 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +45,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.arviko.connect.core.designsystem.ConnectTheme
 import org.arviko.connect.core.designsystem.EstadoMascota
+import org.arviko.connect.core.designsystem.Iconos
 import org.arviko.connect.core.designsystem.Mascota
 
 /** Un permiso que ARVIKO usa de verdad, con su para qué en palabras sencillas. */
@@ -113,7 +112,7 @@ fun PantallaPermisos(alTerminar: () -> Unit) {
                                 Text(p.titulo, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                                 Text(p.para, style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
                             }
-                            Switch(elegidos[p.permiso] == true, onCheckedChange = null)
+                            InterruptorAzul(elegidos[p.permiso] == true)
                         }
                     }
                 }
@@ -131,7 +130,7 @@ fun PantallaPermisos(alTerminar: () -> Unit) {
     }
 }
 
-/** Ajustes → Permisos: estado real de cada uno y el camino a los ajustes de Android. */
+/** Más → Alertas y permisos: estado real de cada uno y el camino a los ajustes de Android. */
 @Composable
 fun EstadoPermisos() {
     val c = LocalContext.current
@@ -180,14 +179,14 @@ private fun PasoBase(paso: Int, saltar: (() -> Unit)? = null, contenido: @Compos
 
 @Composable
 private fun PasoBienvenida(seguir: () -> Unit, saltar: () -> Unit) = PasoBase(1, saltar) {
-    MascotaEntrada(EstadoMascota.ALEGRE, 128.dp)
+    MascotaEntrada(EstadoMascota.ALEGRE, 104.dp)
     Text("¡Hola! Soy ARVIKO Connect", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     Text("Tu línea Cubacel y tu Nauta, a un toque:", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-    listOf("Saldo, datos, minutos y SMS sin teclear códigos", "Compra planes: ETECSA te pide confirmar", "Transfiere saldo y recarga",
-        "Entra al Wi-Fi Nauta o a tu Nauta Hogar").forEachIndexed { i, it ->
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().aparecer(i + 1)) {
-            Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(14.dp))
-        }
+    ListaPlana(Modifier.aparecer(1)) {
+        FilaPlana("Saldo, datos, minutos y SMS sin teclear códigos", icono = Iconos.Saldo)
+        FilaPlana("Compra planes: ETECSA te pide confirmar", icono = Iconos.Comprar)
+        FilaPlana("Transfiere saldo y recarga", icono = Iconos.Transferir)
+        FilaPlana("Entra al Wi-Fi Nauta o a tu Nauta Hogar", icono = Iconos.Wifi)
     }
     Text("Todo se guarda solo en este teléfono. ARVIKO no es una app oficial de ETECSA.", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -203,7 +202,7 @@ private fun PasoListo(entrar: () -> Unit) = PasoBase(3) {
     Text("¡Todo listo!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     Text("En Inicio, toca tu saldo o tus datos y ARVIKO pregunta a ETECSA. Si tienes dos SIM, elige cuál usar arriba.",
         style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-    Text("Los permisos se cambian cuando quieras en Más → Permisos.", style = MaterialTheme.typography.bodySmall,
+    Text("Los permisos se cambian cuando quieras en Más → Alertas y permisos.", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     BotonPrincipal(onClick = entrar, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Ir a Inicio") }
 }

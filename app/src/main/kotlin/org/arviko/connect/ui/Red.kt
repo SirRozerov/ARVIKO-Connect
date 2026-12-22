@@ -112,7 +112,7 @@ fun TuRed(modifier: Modifier = Modifier) {
                 }
             }
         }
-        if (estados.any { it.generacion == null }) Text("Para ver si es 2G, 3G o 4G, da el permiso «Estado del teléfono» en Ajustes → Permisos.",
+        if (estados.any { it.generacion == null }) Text("Para ver si es 2G, 3G o 4G, da el permiso «Estado del teléfono» en Más → Alertas y permisos.",
             style = MaterialTheme.typography.bodySmall, color = col.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
             TextButton(onClick = { estados = leerRed(c); conexion = conexionActual(c) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) { Text("Actualizar") }

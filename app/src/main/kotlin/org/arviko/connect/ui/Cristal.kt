@@ -61,7 +61,8 @@ fun rememberFuenteCristal(): FuenteCristal {
 fun Modifier.comoFuenteDeCristal(fuente: FuenteCristal): Modifier = this
     .onGloballyPositioned { fuente.origen = it.positionInWindow() }
     .drawWithContent {
-        fuente.capa.record(this, layoutDirection, size.toIntSize()) { this@drawWithContent.drawContent() }
+        // El «record» de DrawScope, no el de la capa: con el otro el contenido se pinta en pantalla y la capa queda vacía, sin nada que desenfocar.
+        fuente.capa.record { this@drawWithContent.drawContent() }
         drawLayer(fuente.capa)
     }
 

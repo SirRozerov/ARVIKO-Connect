@@ -27,7 +27,7 @@ class RecargaEnPruebaTest {
 
     @Test fun recargarConTarjetaDiceQueEstaEnPrueba() {
         regla.setContent { ConnectApp(primerArranque = false, aparienciaInicial = AjustesApariencia(reducirAnimaciones = true)) }
-        regla.onNode(hasText("Con el código de la tarjeta") and hasClickAction(), useUnmergedTree = false).performScrollTo().performClick()
+        regla.onNode(hasText("Recargar") and hasClickAction()).performScrollTo().performClick()
         regla.waitForIdle()
         regla.onNodeWithText("En prueba").assertExists()
         regla.onNodeWithText("Aún no se ha comprobado", substring = true).assertExists()

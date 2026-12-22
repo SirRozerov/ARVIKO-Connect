@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
 import org.arviko.connect.core.designsystem.AjustesApariencia
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.onNodeWithContentDescription
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +37,7 @@ class NautaTest {
     @Test fun laPantallaDeLaContrasenaNoDejaHacerCapturas() {
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(reducirAnimaciones = true)) }
         assertEquals(0, segura())
-        regla.onNodeWithText("+ Agregar cuenta").performClick()
+        regla.onNode(androidx.compose.ui.test.hasText("Añade tu cuenta Nauta") or androidx.compose.ui.test.hasText("Agregar cuenta")).performClick()
         regla.onNodeWithText("Contraseña (opcional)").assertExists()
         assertEquals(WindowManager.LayoutParams.FLAG_SECURE, segura())
         regla.onNodeWithText("Cancelar").performClick()
@@ -46,7 +47,7 @@ class NautaTest {
 
     @Test fun unUsuarioQueNoEsNautaNoSeGuarda() {
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(reducirAnimaciones = true)) }
-        regla.onNodeWithText("+ Agregar cuenta").performClick()
+        regla.onNode(androidx.compose.ui.test.hasText("Añade tu cuenta Nauta") or androidx.compose.ui.test.hasText("Agregar cuenta")).performClick()
         regla.onNodeWithText("Guardar").performClick()
         regla.onNodeWithText("Escribe tu usuario Nauta completo", substring = true).assertExists()
     }
@@ -61,19 +62,19 @@ class NautaTest {
         }
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(reducirAnimaciones = true)) }
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Casa").fetchSemanticsNodes().isNotEmpty() }
-        // La primera queda elegida: «Autenticar» listo. Lo avanzado está escondido.
-        regla.onNodeWithText("Autenticar").assertIsEnabled()
+        // La primera queda elegida: «Conectar» listo. Lo avanzado está escondido.
+        regla.onNodeWithText("Conectar").assertIsEnabled()
         regla.onNodeWithText("Abrir ventana oficial").assertDoesNotExist()
         // El usuario se ve a medias, nunca entero.
-        regla.onNodeWithText("pr•••a1@nauta.com.cu").assertExists()
-        regla.onNodeWithText("prueba1@nauta.com.cu").assertDoesNotExist()
+        regla.onNodeWithText("pr•••a1@nauta.com.cu", substring = true).assertExists()
+        regla.onNodeWithText("prueba1@nauta.com.cu", substring = true).assertDoesNotExist()
         val dir = java.io.File(System.getProperty("capturas.dir") ?: "build/capturas").apply { mkdirs() }
         java.io.File(dir, "5-nauta-v2.png").outputStream().use {
             regla.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         // La de sin contraseña no deja autenticar.
         regla.onNodeWithText("Trabajo").performClick()
-        regla.onNodeWithText("Autenticar").assertIsNotEnabled()
+        regla.onNodeWithText("Conectar").assertIsNotEnabled()
         // Mantener pulsado: editar o borrar.
         regla.onNodeWithText("Casa").performTouchInput { longClick() }
         regla.onNodeWithText("Editar").assertExists()
@@ -126,8 +127,8 @@ class NautaTest {
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Cerrar sesión").fetchSemanticsNodes().isNotEmpty() }
         if (restante != null) {
             regla.onNodeWithText("Tiempo restante").assertExists()
-            regla.onNodeWithText("Tiempo restante no disponible").assertDoesNotExist()
-        } else regla.onNodeWithText("Tiempo restante no disponible").assertExists()
+            regla.onNodeWithContentDescription("Tiempo restante no disponible").assertDoesNotExist()
+        } else regla.onNodeWithContentDescription("Tiempo restante no disponible").assertExists()
         regla.onNodeWithText("Aviso de tiempo").assertExists()
         capturar(nombre)
     }
@@ -209,8 +210,8 @@ class NautaTest {
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Casa").fetchSemanticsNodes().isNotEmpty() }
         // Una sola pantalla: sin pestañas «Wi-Fi | Hogar»; el tipo sale en cada cuenta.
         regla.onNodeWithText("Hogar").assertDoesNotExist()
-        regla.onNodeWithText("Nauta Hogar").assertExists()
-        regla.onNodeWithText("Wi-Fi ETECSA").assertExists()
+        regla.onNode(androidx.compose.ui.test.hasText("Casa") and androidx.compose.ui.test.hasText("Nauta Hogar", substring = true)).assertExists()
+        regla.onNode(androidx.compose.ui.test.hasText("Móvil") and androidx.compose.ui.test.hasText("Wi-Fi ETECSA", substring = true)).assertExists()
         capturar(nombre)
     }
 
@@ -219,7 +220,7 @@ class NautaTest {
 
     @Test fun agregarCuentaEligeElTipo() {
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(org.arviko.connect.core.designsystem.ModoTema.OSCURO, reducirAnimaciones = true)) }
-        regla.onNodeWithText("+ Agregar cuenta").performClick()
+        regla.onNode(androidx.compose.ui.test.hasText("Añade tu cuenta Nauta") or androidx.compose.ui.test.hasText("Agregar cuenta")).performClick()
         regla.onNodeWithText("Nauta (Wi-Fi ETECSA)").assertExists()
         regla.onNodeWithText("Nauta Hogar").performClick()
         regla.waitForIdle()

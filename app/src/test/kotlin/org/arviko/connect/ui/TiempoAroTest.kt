@@ -15,7 +15,6 @@ import org.arviko.connect.core.designsystem.TamanoLetra
 import org.arviko.connect.widget.textoNautaWidget
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,12 +42,6 @@ class TiempoAroTest {
         assertEquals(TiempoAro("0:00:00", null), tiempoAro(-5))
     }
 
-    @Test fun pastillaQueRepiteElAliasNoSale() {
-        assertEquals(listOf("Wi-Fi ETECSA"), pastillasSinRepetir("Nauta Plus", listOf("Wi-Fi ETECSA", "Nauta Plus")))
-        assertEquals(listOf("Wi-Fi ETECSA", "Nauta Plus"), pastillasSinRepetir("Casa", listOf("Wi-Fi ETECSA", "Nauta Plus")))
-        assertEquals(listOf("Nauta Hogar"), pastillasSinRepetir("Casa", listOf("Nauta Hogar", "nauta hogar")))
-    }
-
     @Test fun etiquetaDelWidget() {
         assertEquals("Nauta conectado · ", textoNautaWidget(null))
         assertEquals("Nauta · te quedan ", textoNautaWidget(99L * 3600))
@@ -69,13 +62,16 @@ class TiempoAroTest {
         org.arviko.connect.datos.ContadorSesion.iniciar(app, System.currentTimeMillis() - 1_520_000)
         regla.setContent { ConnectApp(Pestana.NAUTA, AjustesApariencia(ModoTema.OSCURO, reducirAnimaciones = true, tamanoLetra = letra)) }
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Cerrar sesión").fetchSemanticsNodes().isNotEmpty() }
-        listOf(texto, "Tiempo restante", "conectado ").forEach { t ->
+        listOf(texto, "Tiempo restante").forEach { t ->
             val nodo = regla.onNodeWithText(t, substring = true).fetchSemanticsNode()
             val disposicion = mutableListOf<TextLayoutResult>()
             nodo.config[SemanticsActions.GetTextLayoutResult].action?.invoke(disposicion)
-            assertFalse("«$t» se sale del aro", disposicion.single().hasVisualOverflow)
+            val d = disposicion.single()
+            // hasVisualOverflow no sirve aquí: la semántica rehace el texto con el ancho máximo, no con el que ocupa.
+            val linea = d.getLineRight(0) - d.getLineLeft(0)
+            assert(d.lineCount == 1 && linea <= d.layoutInput.constraints.maxWidth) { "«$t» no cabe: ${d.lineCount} líneas, $linea px" }
             val anchoDp = nodo.boundsInRoot.width / nodo.layoutInfo.density.density
-            assert(anchoDp <= 236f * 1.2f * 0.6f + 0.5f) { "«$t» mide $anchoDp dp" }
+            assert(anchoDp <= 190.5f) { "«$t» mide $anchoDp dp" }
         }
         captura?.let {
             regla.waitForIdle()

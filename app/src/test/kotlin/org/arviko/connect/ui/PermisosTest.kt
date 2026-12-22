@@ -61,7 +61,7 @@ class PermisosTest {
         regla.onNodeWithText("¡Todo listo!").assertExists()
         regla.onNodeWithText("Ir a Inicio").performScrollTo().performClick()
         regla.waitForIdle()
-        regla.onNodeWithText("Tu línea hoy").assertExists()
+        regla.onNodeWithText("Saldo principal").assertExists()
         assertTrue(PrimerArranque.hecho(RuntimeEnvironment.getApplication()))
     }
 
@@ -78,7 +78,7 @@ class PermisosTest {
         regla.setContent { ConnectApp(primerArranque = true, aparienciaInicial = AjustesApariencia(reducirAnimaciones = true)) }
         regla.onNodeWithText("Saltar").performClick()
         regla.waitForIdle()
-        regla.onNodeWithText("Tu línea hoy").assertExists()
+        regla.onNodeWithText("Saldo principal").assertExists()
         assertTrue(PrimerArranque.hecho(RuntimeEnvironment.getApplication()))
     }
 }

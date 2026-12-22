@@ -28,6 +28,8 @@
     <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Solo para cerrar Nauta a la hora elegida: sin él, Android 12+ puede retrasar el cierre hasta una hora. Se pide al programar un cierre. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Solo para «Velocidad en la barra» (apagada por defecto): enseña la velocidad con la pantalla encendida. -->
     <!-- «Gasto de datos por día»: acceso especial que la persona activa a mano en Ajustes del teléfono, solo si quiere. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
@@ -129,6 +131,9 @@
         <receiver android:name=".datos.ArranqueReceptor" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

@@ -81,18 +81,3 @@ fun DialogoPermisoVentanita(control: ControlVentanita) {
         confirmButton = { TextButton(onClick = control::abrirPermiso, modifier = Modifier.pulsable()) { Text("Abrir permiso") } },
         dismissButton = { TextButton(onClick = { control.explicando = false }, modifier = Modifier.pulsable()) { Text("Ahora no") } })
 }
-
-/** Botón azul de la pantalla Nauta: un toque enciende o apaga la ventanita. */
-@Composable
-fun BotonVentanita(control: ControlVentanita, modifier: Modifier = Modifier) {
-    BotonPrincipal(onClick = { control.poner(!control.activa) }, shape = RoundedCornerShape(20.dp),
-        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp), vidrio = true) {
-        Mascota(EstadoMascota.ALEGRE, tamano = 36.dp)
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text("Ventanita de velocidad", style = MaterialTheme.typography.titleSmall)
-            Text(if (control.activa) "Encendida. Toca para quitarla." else "Ver la velocidad encima de otras apps",
-                style = MaterialTheme.typography.bodySmall)
-        }
-    }
-    DialogoPermisoVentanita(control)
-}

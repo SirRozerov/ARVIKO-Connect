@@ -14,7 +14,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -75,8 +74,9 @@ fun AjustesApariencia.esOscuro(): Boolean = when (modo) {
 // Base de Shop (fondos, superficies, textos) + acento de Connect (primary, secondary, tertiary).
 private val Oscuro = darkColorScheme(
     primary = Color(0xFF7AA2FF), onPrimary = Color(0xFF0B1A4D),
-    primaryContainer = Color(0xFF2B3A86), onPrimaryContainer = Color(0xFFE3E9FF),
-    secondary = Color(0xFF5EF0E6), onSecondary = Color(0xFF00302C),
+    primaryContainer = Color(0xFF0B3A94), onPrimaryContainer = Color(0xFFE3E9FF),
+    // Un solo acento: azul ARVIKO (Roz, 22 dic 2026). El cian queda para la mascota y el logo.
+    secondary = Color(0xFF7AA2FF), onSecondary = Color(0xFF0B1A4D),
     // Fondo de botones tonales, chips elegidos y SIM: azul ARVIKO, no verde azulado (Roz, 17 dic 2026). Blanco encima ≈ 6:1.
     secondaryContainer = Color(0xFF0A5BD6), onSecondaryContainer = Color.White,
     tertiary = Color(0xFFFFD38A), onTertiary = Color(0xFF3A2600),
@@ -123,22 +123,22 @@ private val EstadoClaro = ColoresEstado(Color(0xFF1B7A3E), Color(0xFFDDF5E5), Co
 
 /** Formas redondeadas y amables (las mismas que Shop). */
 private val Formas = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(22.dp),
 )
 
 /** Espaciado común: todas las pantallas usan estos pasos. */
 @Immutable
 data class Espaciado(
     val xs: Dp = 4.dp,
-    val s: Dp = 8.dp,
-    val m: Dp = 12.dp,
-    val l: Dp = 16.dp,
-    val xl: Dp = 24.dp,
-    val xxl: Dp = 32.dp,
+    val s: Dp = 6.dp,
+    val m: Dp = 8.dp,
+    val l: Dp = 14.dp,
+    val xl: Dp = 20.dp,
+    val xxl: Dp = 28.dp,
 )
 
 /** Inter (licencia OFL, docs/licencias/Inter-OFL.txt): fuente variable, un solo archivo con todos los pesos. */
@@ -154,21 +154,21 @@ const val CIFRAS = "tnum"
 
 private fun tipografia(): Typography {
     val t = Typography()
-    fun TextStyle.inter(peso: FontWeight? = null, espacio: Double? = null) =
-        copy(fontFamily = Inter, fontWeight = peso ?: fontWeight, letterSpacing = espacio?.sp ?: letterSpacing)
+    fun TextStyle.inter(tamano: Int, renglon: Int, peso: FontWeight? = null, espacio: Double = 0.0) =
+        copy(fontFamily = Inter, fontWeight = peso ?: fontWeight, fontSize = tamano.sp, lineHeight = renglon.sp, letterSpacing = espacio.sp)
     return t.copy(
-        displayLarge = t.displayLarge.inter(FontWeight.ExtraBold, -1.2),
-        displayMedium = t.displayMedium.inter(FontWeight.ExtraBold, -1.0),
-        displaySmall = t.displaySmall.inter(FontWeight.ExtraBold, -0.8),
-        headlineLarge = t.headlineLarge.inter(FontWeight.Bold, -0.6),
-        headlineMedium = t.headlineMedium.inter(FontWeight.Bold, -0.5),
-        headlineSmall = t.headlineSmall.inter(FontWeight.SemiBold, -0.3),
-        titleLarge = t.titleLarge.inter(FontWeight.SemiBold, -0.2),
-        titleMedium = t.titleMedium.inter(FontWeight.Medium),
-        titleSmall = t.titleSmall.inter(FontWeight.Medium),
-        bodyLarge = t.bodyLarge.inter(), bodyMedium = t.bodyMedium.inter(), bodySmall = t.bodySmall.inter(),
-        labelLarge = t.labelLarge.inter(FontWeight.SemiBold), labelMedium = t.labelMedium.inter(FontWeight.Medium),
-        labelSmall = t.labelSmall.inter(FontWeight.Medium),
+        displayLarge = t.displayLarge.inter(44, 50, FontWeight.ExtraBold, -1.2),
+        displayMedium = t.displayMedium.inter(34, 40, FontWeight.ExtraBold, -1.0),
+        displaySmall = t.displaySmall.inter(28, 34, FontWeight.ExtraBold, -0.8),
+        headlineLarge = t.headlineLarge.inter(26, 32, FontWeight.Bold, -0.6),
+        headlineMedium = t.headlineMedium.inter(22, 28, FontWeight.Bold, -0.5),
+        headlineSmall = t.headlineSmall.inter(20, 26, FontWeight.SemiBold, -0.3),
+        titleLarge = t.titleLarge.inter(19, 24, FontWeight.SemiBold, -0.3),
+        titleMedium = t.titleMedium.inter(15, 20, FontWeight.SemiBold),
+        titleSmall = t.titleSmall.inter(14, 18, FontWeight.SemiBold),
+        bodyLarge = t.bodyLarge.inter(15, 20), bodyMedium = t.bodyMedium.inter(14, 19), bodySmall = t.bodySmall.inter(12, 16),
+        labelLarge = t.labelLarge.inter(14, 18, FontWeight.SemiBold), labelMedium = t.labelMedium.inter(12, 16, FontWeight.Medium),
+        labelSmall = t.labelSmall.inter(11, 14, FontWeight.Medium),
     )
 }
 
@@ -178,21 +178,6 @@ val LocalEspaciado = staticCompositionLocalOf { Espaciado() }
 
 /** Letra final: la de Android por la de la app, sin pasar de 2× salvo que Android ya pida más. */
 fun escalaLetra(sistema: Float, tamano: TamanoLetra): Float = minOf(sistema * tamano.escala, maxOf(2f, sistema))
-
-private const val ANCHO_SIN_ESCALAR_DP = 400f
-private const val ALTO_SIN_ESCALAR_DP = 760f
-// Por debajo de 0,82 los botones de 48 dp quedan demasiado pequeños para el dedo.
-private const val ESCALA_MINIMA = 0.82f
-
-// Lado corto y lado largo, no ancho y alto: girar el teléfono no debe cambiar el tamaño de todo.
-fun escalaPantalla(anchoDp: Int, altoDp: Int): Float {
-    if (anchoDp <= 0 || altoDp <= 0) return 1f
-    val corto = minOf(anchoDp, altoDp)
-    val largo = maxOf(anchoDp, altoDp)
-    return minOf(1f, corto / ANCHO_SIN_ESCALAR_DP, largo / ALTO_SIN_ESCALAR_DP).coerceAtLeast(ESCALA_MINIMA)
-}
-
-val LocalCompacto = staticCompositionLocalOf { false }
 
 /** Negro puro: fondos #000 de verdad y superficies casi negras (los textos y acentos no cambian). */
 private val OscuroNegro = Oscuro.copy(
@@ -209,17 +194,14 @@ fun esquemaDe(oscuro: Boolean, negroPuro: Boolean) = if (oscuro) (if (negroPuro)
 fun ConnectTheme(ajustes: AjustesApariencia = AjustesApariencia(), contenido: @Composable () -> Unit) {
     val oscuro = ajustes.esOscuro()
     val densidad = LocalDensity.current
-    val configuracion = LocalConfiguration.current
-    val escala = escalaPantalla(configuracion.screenWidthDp, configuracion.screenHeightDp)
-    val densidadFinal = remember(densidad, ajustes.tamanoLetra, escala) {
-        Density(densidad.density * escala, escalaLetra(densidad.fontScale, ajustes.tamanoLetra))
+    val densidadFinal = remember(densidad, ajustes.tamanoLetra) {
+        Density(densidad.density, escalaLetra(densidad.fontScale, ajustes.tamanoLetra))
     }
     CompositionLocalProvider(
         LocalAjustesApariencia provides ajustes,
         LocalColoresEstado provides if (oscuro) EstadoOscuro else EstadoClaro,
         LocalEspaciado provides Espaciado(),
         LocalDensity provides densidadFinal,
-        LocalCompacto provides (escala < 1f || densidadFinal.fontScale >= 1.3f),
     ) {
         MaterialTheme(colorScheme = esquemaDe(oscuro, ajustes.negroPuro), typography = remember { tipografia() }, shapes = Formas, content = contenido)
     }
