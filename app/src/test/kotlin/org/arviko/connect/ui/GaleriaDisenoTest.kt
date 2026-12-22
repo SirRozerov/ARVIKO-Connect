@@ -58,6 +58,8 @@ class GaleriaDisenoTest {
     private val dia = 24 * 3_600_000L
 
     @Before fun datos() {
+        // Estas capturas van a la web y al README: sin el traje de la fecha en que se saquen.
+        app.getSharedPreferences(org.arviko.connect.datos.FechasEspeciales.ARCHIVO, Context.MODE_PRIVATE).edit().putBoolean("activas", false).commit()
         shadowOf(app).grantPermissions(Manifest.permission.READ_PHONE_STATE)
         shadowOf(app.getSystemService(TelephonyManager::class.java)).setActiveModemCount(1)
         shadowOf(app.getSystemService(SubscriptionManager::class.java)).setActiveSubscriptionInfos(
@@ -86,6 +88,7 @@ class GaleriaDisenoTest {
         RepositorioConsultas.ponerParaPruebas(null)
         runBlocking { BaseConnect.de(app).cuentas().let { it.borrar("a"); it.borrar("b") } }
         ContadorSesion.terminar(app)
+        org.arviko.connect.datos.FechasEspeciales.borrar(app)
         listOf("sesion_nauta_directa", HistorialNauta.ARCHIVO).forEach { app.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
     }
 
@@ -120,6 +123,7 @@ class GaleriaDisenoTest {
 
     @Test fun nautaConectado() {
         app.getSharedPreferences("sesion_nauta_directa", Context.MODE_PRIVATE).edit().putString("cuenta", "a").putString("alias", "Casa").commit()
+        org.arviko.connect.nauta.SesionNauta.guardarRestante(app, 4 * 3600 + 1234)
         ContadorSesion.iniciar(app, System.currentTimeMillis() - 3_723_000)
         abrir(Pestana.NAUTA); esperar("Cerrar sesión"); guardar("3-nauta-conectado")
     }

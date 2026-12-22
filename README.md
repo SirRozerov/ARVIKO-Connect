@@ -34,12 +34,17 @@ Es **sin costo**, no tiene anuncios ni cuentas, y **todo se queda en tu teléfon
 ## Capturas
 
 <div align="center">
-<img src="img/inicio.png" width="200" alt="Inicio: tarjeta de saldo principal con datos, minutos y SMS, y accesos rápidos">
-<img src="img/comprar.png" width="200" alt="Comprar planes: paquetes combinados con su precio en CUP">
-<img src="img/nauta-conectado.png" width="200" alt="Nauta conectada: aro con el tiempo restante y botón para cerrar la sesión">
-<img src="img/nauta.png" width="200" alt="Nauta: añadir una cuenta y autenticar">
+<img src="img/inicio.png" width="220" alt="Inicio: tarjeta de saldo principal con el bono, datos, minutos y SMS, y accesos rápidos en dos columnas">
+<img src="img/comprar.png" width="220" alt="Comprar planes: lista de paquetes combinados y de datos con su precio en CUP">
+<img src="img/nauta-conectado.png" width="220" alt="Nauta conectada: tiempo restante, cuenta en uso y botón para cerrar la sesión">
 
-<sub>Inicio · Comprar · Nauta conectada · Nauta. Capturas con <b>datos de ejemplo</b>.</sub>
+<sub>Inicio · Comprar · Nauta conectada</sub>
+
+<img src="img/historial.png" width="220" alt="Historial: gráfico del mes, en qué se va el saldo y los últimos movimientos">
+<img src="img/mas.png" width="220" alt="Más: lista con todos los apartados de la app, cada uno en su pantalla">
+<img src="img/inicio-claro.png" width="220" alt="Inicio con el tema claro">
+
+<sub>Historial · Más · Tema claro. Capturas de la 1.6.0 con <b>datos de ejemplo</b>.</sub>
 </div>
 
 ## Qué hace
@@ -49,14 +54,14 @@ Es **sin costo**, no tiene anuncios ni cuentas, y **todo se queda en tu teléfon
 <td width="50%" valign="top">
 
 **📊 Tu línea de un vistazo**<br>
-Saldo, bono, datos, minutos y SMS con barras de lo que queda, la fecha de vencimiento y
+Saldo, bono, datos, minutos y SMS juntos al abrir la app, con la fecha de vencimiento y
 cuándo puedes volver a recargar.
 
 </td>
 <td width="50%" valign="top">
 
 **🛍️ Comprar planes**<br>
-Datos, voz, SMS y combinados con su precio. Eliges el paquete y ETECSA te pide
+Datos, voz, SMS y combinados con su precio. Tocas el paquete, confirmas y ETECSA te pide
 «Marque 1 para confirmar»: solo se compra si confirmas tú.
 
 </td>
@@ -72,7 +77,7 @@ tarjeta, pide un adelanto o manda una tarjeta para «Pedir saldo».
 <td valign="top">
 
 **📶 Nauta en un toque**<br>
-Guarda tus cuentas Nauta, nacional o Nauta Plus y autentícate en la Wi-Fi de ETECSA.
+Guarda tus cuentas Nauta, nacional o Nauta Plus y conéctate a la Wi-Fi de ETECSA.
 Mira el tiempo que te queda, pon un aviso y cierra la sesión para no gastar.
 
 </td>
@@ -98,7 +103,7 @@ Sin cuentas, sin anuncios, sin rastreo.
 También trae widgets para la pantalla de inicio, un acceso a Nauta en los ajustes rápidos,
 «¿Qué me alcanza?» con tu saldo, historial y resumen del mes, llamadas *99 y #31#, información
 de tu red, ayuda sin internet, modo sencillo con botones grandes (pensado para mayores), letra
-grande, negro puro y a ARVIKO, la mascota, con sus medallas.
+grande, tema claro u oscuro con negro puro, Modo cristal opcional y a ARVIKO, la mascota, con sus medallas.
 
 <div align="center">
 <img src="img/widget.png" width="320" alt="Widget de ARVIKO Connect con el saldo">
@@ -146,7 +151,7 @@ y solo ese número llega a la app.
 
 - **Todo en tu teléfono.** Sin servidor, sin cuentas, sin analítica, sin anuncios.
 - **Tus contraseñas Nauta**, cifradas con el almacén seguro de Android. Solo se envían al portal
-  oficial de ETECSA cuando tocas «Autenticar».
+  oficial de ETECSA cuando tocas «Conectar».
 - **Tu PIN de transferencia** y el código de la tarjeta se usan en ese momento y no se guardan.
 - **Nada sin tu toque.** La app nunca envía consultas, compras ni transferencias sola.
 - **Aviso de versión nueva:** cada pocas horas mira un archivo público en la web de ARVIKO, sin datos
@@ -161,7 +166,7 @@ La huella SHA-256 del certificado es:
 
 `75:36:28:EA:89:56:DA:65:69:61:CE:42:7A:68:FA:DD:5D:31:91:34:0B:7C:53:4F:37:52:6B:A4:E6:C2:FF:A5`
 
-Puedes comprobarla con `apksigner verify --print-certs ARVIKO-Connect-1.0.0.apk`. Android no deja
+Puedes comprobarla con `apksigner verify --print-certs ARVIKO-Connect-X.Y.Z.apk`. Android no deja
 instalar una actualización encima si la firma no coincide.
 
 ## Preguntas frecuentes
@@ -191,7 +196,7 @@ Google. Para pasarlas a otro teléfono, usa la copia cifrada con contraseña.
 <summary><b>Sale «Opción no válida» al comprar</b></summary>
 
 Suele pasar si ETECSA aún tenía abierta otra consulta. Espera un minuto y vuelve a intentarlo. Si se
-repite, copia el «Registro técnico» de Ajustes y repórtalo.
+repite, copia el «Registro técnico» (en Más → Información y códigos) y repórtalo.
 </details>
 
 <details>
