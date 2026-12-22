@@ -1113,7 +1113,7 @@ private fun RecargaYTransferencia(parte: String, simTexto: String, abrirMenuTran
         TituloHoja("Recargar", Iconos.Recargar, etiqueta = "En prueba")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             run {
-                Text("Aún no se ha comprobado con tarjetas reales. Si algo sale raro, cuéntanoslo desde Ajustes.",
+                Text("Aún no se ha comprobado con tarjetas reales. Si algo sale raro, cuéntanoslo desde Más → Acerca de.",
                     style = MaterialTheme.typography.bodySmall, color = ConnectTheme.estado.aviso)
                 Text("Con el código de la tarjeta. Solo se usa para esta recarga: no se guarda.", style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant)

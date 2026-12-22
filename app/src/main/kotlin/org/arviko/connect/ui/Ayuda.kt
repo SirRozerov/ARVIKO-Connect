@@ -37,20 +37,20 @@ internal val PREGUNTAS = listOf(
     "¿Por qué pide el permiso «Teléfono»?" to "Para preguntar a ETECSA tu saldo y tus datos con tu SIM, y para abrir las compras en la SIM que elegiste. Sin el permiso, se abre el marcador y lo envías tú.",
     "Tengo dos SIM, ¿cuál usa?" to "La que eliges arriba en Inicio. Si el teléfono no deja saber cuál es, ARVIKO abre el marcador para que elijas tú.",
     "Sale «Error Temporal»" to "ETECSA está ocupada en ese momento. Espera unos minutos y vuelve a tocar. ARVIKO no repite compras ni transferencias por su cuenta.",
-    "Sale «Opción no válida» al comprar" to "Suele pasar si ETECSA aún tenía abierta otra consulta. Espera un minuto y vuelve a intentarlo. Si se repite, ve a Ajustes, «Registro técnico», cópialo y repórtalo.",
+    "Sale «Opción no válida» al comprar" to "Suele pasar si ETECSA aún tenía abierta otra consulta. Espera un minuto y vuelve a intentarlo. Si se repite, ve a Más → Información y códigos, copia el «Registro técnico» y repórtalo.",
     "¿Dónde quedan mis cuentas Nauta?" to "Solo en este teléfono, con la contraseña cifrada. Al actualizar ARVIKO se conservan. No van a copias de Google ni pasan a otro teléfono.",
     "¿Cómo cierro la sesión Nauta?" to "En la pestaña Nauta, «Cerrar sesión». Puedes poner un aviso de tiempo para que ARVIKO te avise o la cierre sola.",
     "¿Guarda mi PIN de transferencia?" to "No. El PIN y el código de la tarjeta de recarga solo se usan en ese momento y se borran. Nunca se guardan ni salen en el registro técnico.",
     "El historial dice «Pedido»" to "ARVIKO apunta lo que envías a ETECSA. Si no confirmaste o ETECSA no lo aceptó, no se cobró: el SMS de ETECSA es el que vale.",
-    "¿Cómo borro todo?" to "Ajustes, «Tus datos», «Borrar todo». Se borra lo de ARVIKO en este teléfono; tu línea y tu saldo en ETECSA no cambian.",
+    "¿Cómo borro todo?" to "Más → Tus datos, «Borrar todo». Se borra lo de ARVIKO en este teléfono; tu línea y tu saldo en ETECSA no cambian.",
     "¿ARVIKO es de ETECSA?" to "No. ARVIKO no es una app oficial de ETECSA: solo te ayuda a usar sus códigos y canales oficiales.",
 )
 
 // Solo mensajes que ETECSA mandó de verdad en las pruebas (9–11 dic 2026). No añadir ninguno sin verlo en un teléfono.
 internal val GUIA_ERRORES = listOf(
     "«Error Temporal»" to "ETECSA estaba ocupada y no atendió el código. No se cobró nada. Espera un minuto y vuelve a tocar. ARVIKO lo reintenta una sola vez en consultas, nunca en compras ni transferencias.",
-    "«Opción no válida»" to "ETECSA no entendió la opción, casi siempre porque aún tenía abierta la operación anterior. No se compró nada. Espera un minuto y vuelve a intentarlo. Si se repite, copia el «Registro técnico» de Ajustes y repórtalo.",
-    "«Ud ha alcanzado el monto de recarga permitido…»" to "Ya recargaste el máximo que ETECSA deja en ese periodo. El mismo mensaje dice desde qué día puedes volver a recargar; ARVIKO lo muestra en Inicio y te puede avisar ese día (Ajustes, «Día de recarga»).",
+    "«Opción no válida»" to "ETECSA no entendió la opción, casi siempre porque aún tenía abierta la operación anterior. No se compró nada. Espera un minuto y vuelve a intentarlo. Si se repite, copia el «Registro técnico» (Más → Información y códigos) y repórtalo.",
+    "«Ud ha alcanzado el monto de recarga permitido…»" to "Ya recargaste el máximo que ETECSA deja en ese periodo. El mismo mensaje dice desde qué día puedes volver a recargar; ARVIKO lo muestra en Inicio y te puede avisar ese día (Más → Alertas y permisos, «Día de recarga»).",
 )
 
 @Composable

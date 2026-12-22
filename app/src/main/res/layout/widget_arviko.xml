@@ -12,8 +12,8 @@
         android:importantForAccessibility="no" android:scaleType="fitCenter" android:src="@drawable/ic_launcher_foreground" />
 
     <TextView android:id="@+id/arviko_saldo" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:maxLines="1" android:text="—" android:textColor="#F2F3FF" android:textSize="18sp" android:textStyle="bold" />
+        android:maxLines="1" android:text="—" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
 
     <TextView android:id="@+id/arviko_fecha" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:gravity="center" android:maxLines="2" android:text="@string/widget_sin_datos" android:textColor="#A9AFD6" android:textSize="11sp" />
+        android:gravity="center" android:maxLines="2" android:text="@string/widget_sin_datos" android:textColor="#DCE7FF" android:textSize="11sp" />
 </LinearLayout>

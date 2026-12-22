@@ -54,7 +54,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 if (codigo == BiometricPrompt.ERROR_USER_CANCELED || codigo == BiometricPrompt.ERROR_CANCELED ||
                     codigo == BiometricPrompt.ERROR_NEGATIVE_BUTTON) return
                 android.widget.Toast.makeText(this@MainActivity, "No se pudo comprobar que eres tú: $texto. " +
-                    "Revisa el bloqueo del teléfono o cambia el límite en Ajustes.", android.widget.Toast.LENGTH_LONG).show()
+                    "Revisa el bloqueo del teléfono o cambia el límite en Más → Seguridad y privacidad.", android.widget.Toast.LENGTH_LONG).show()
             }
         }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(titulo)
             .setSubtitle("Con tu huella o el bloqueo del teléfono").setAllowedAuthenticators(permitidos).build())
