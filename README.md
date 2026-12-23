@@ -143,6 +143,9 @@ funcionando.
 | **Ubicación** | Android la exige para leer el nombre de la Wi-Fi (Nauta) y la celda (Tu red). No se guarda ni se envía. |
 | **Notificaciones** | Contador de Nauta, día de recarga y alertas que actives. |
 | **Internet** | Solo el portal oficial de Nauta y el aviso de versión nueva. |
+| **Mostrar encima de otras apps** | Solo si activas la ventanita de velocidad. |
+| **Acceso a datos de uso** | Solo para ver tu gasto de datos por día y por app. No sale del teléfono. |
+| **Alarmas y recordatorios** | Solo si programas el cierre de Nauta, para que se cierre a su hora. |
 
 ARVIKO Connect **no lee tus SMS** ni tu agenda: para elegir un contacto, Android te deja escoger uno
 y solo ese número llega a la app.
