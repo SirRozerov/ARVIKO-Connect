@@ -1,7 +1,7 @@
 {
-  "versionCode": 105,
-  "versionName": "1.0.0",
-  "url": "https://arviko-app.github.io/connect/ARVIKO-Connect-1.0.0.apk",
-  "sha256": "bdb5367ff47b7c472fbad589e4456c526d44965b22851bed5555b8d9791a2472",
-  "notas": "La primera versión pública de ARVIKO Connect."
+  "versionCode": 129,
+  "versionName": "1.7.0",
+  "url": "https://arviko-app.github.io/connect/ARVIKO-Connect-1.7.0.apk",
+  "sha256": "521c41e54746aec156b93f6ac90593793b20af06dfc84b942af0f1aaed9b0ac8",
+  "notas": "Inicio renovado, barra inferior flotante y varios arreglos."
 }

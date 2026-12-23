@@ -11,7 +11,7 @@
 <meta property="og:locale" content="es_ES">
 <meta property="og:url" content="https://arviko-app.github.io/connect/">
 <meta property="og:title" content="ARVIKO Connect">
-<meta property="og:description" content="Tu línea Cubacel y tu Nauta, claras y a mano. Descárgala directamente, sin cuentas.">
+<meta property="og:description" content="Tu línea Cubacel y tu Nauta, claras y a mano. Descárgala directamente, sin registrarte.">
 <meta property="og:image" content="https://arviko-app.github.io/img/portada.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -32,6 +32,11 @@
   }
   .arviko-descarga a.boton:hover, .arviko-descarga a.boton:focus { transform: scale(1.04); }
   .arviko-descarga .detalle { margin-top: 8px; font-size: .9rem; opacity: .75; }
+  #capturas .pantallas { max-width: 720px; margin-inline: auto; }
+  @media (max-width: 600px) {
+    #capturas .pantallas { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x proximity; padding: 6px 12px 16px 6px; }
+    #capturas .telefono { flex: none; scroll-snap-align: center; }
+  }
   .huella { font-family: monospace; font-size: .8rem; word-break: break-all; }
   .aviso-etecsa { border-left: 4px solid #1BFBFD; padding: 10px 14px; margin-top: 18px; }
 </style>
@@ -58,13 +63,13 @@
     <div>
       <a class="volver" href="../index.html#apps">← Todas las apps</a>
       <h1 translate="no">ARVIKO&nbsp;Connect</h1>
-      <p class="tipo">App para Android, versión 1.0</p>
+      <p class="tipo">App para Android, versión 1.7.0</p>
       <p class="intro">Tu línea Cubacel y tu Nauta, claras y a mano. Te digo cuánto saldo, datos, minutos y SMS te quedan, te ayudo a comprar planes y te conecto a Nauta con un toque.</p>
       <div id="descargar" class="arviko-descarga">
-        <a class="boton" href="ARVIKO-Connect-1.0.0.apk" download="ARVIKO-Connect-1.0.0.apk">⬇ Descargar ARVIKO Connect</a>
-        <div class="detalle">Versión 1.0.0 · 3 MB · Android 8 o posterior</div>
+        <a class="boton" href="ARVIKO-Connect-1.7.0.apk" download="ARVIKO-Connect-1.7.0.apk">⬇ Descargar ARVIKO Connect</a>
+        <div class="detalle">Versión 1.7.0 · 3 MB · Android 8 o posterior</div>
       </div>
-      <p class="dato">Sin costo, sin anuncios y sin cuentas. Todo se queda en tu teléfono.</p>
+      <p class="dato">Sin costo, sin anuncios y sin registrarte. Todo se queda en tu teléfono.</p>
       <p class="aviso-etecsa caja">ARVIKO Connect es una app independiente. <strong>No es de ETECSA</strong> ni está vinculada a ETECSA: solo te ayuda a usar sus códigos y canales oficiales. Los precios son orientativos; lo que vale es lo que responde ETECSA.</p>
     </div>
   </div>
@@ -74,12 +79,12 @@
   <div class="envoltura">
     <div class="titulo"><span class="sprite s-buscar" aria-hidden="true"></span><h2>Lo que hago por ti</h2></div>
     <div class="funciones">
-      <article class="funcion caja"><h3>Tu línea de un vistazo</h3><p>Saldo, bono, datos, minutos y SMS con barras de lo que queda, la fecha de vencimiento y cuándo puedes volver a recargar.</p></article>
+      <article class="funcion caja"><h3>Tu línea de un vistazo</h3><p>Saldo, bono, datos, minutos y SMS juntos al abrir la app, con la fecha de vencimiento y cuándo puedes volver a recargar.</p></article>
       <article class="funcion caja"><h3>Comprar planes</h3><p>Datos, voz, SMS y combinados con su precio. ETECSA te pide «Marque 1 para confirmar»: solo se compra si confirmas tú.</p></article>
       <article class="funcion caja"><h3>Transferir y recargar</h3><p>Transfiere saldo deslizando para confirmar, recarga con el código de la tarjeta, pide un adelanto o manda una tarjeta para «Pedir saldo».</p></article>
-      <article class="funcion caja"><h3>Nauta en un toque</h3><p>Guarda tus cuentas Nauta y autentícate en la Wi-Fi de ETECSA. Mira el tiempo que te queda y cierra la sesión para no gastar.</p></article>
+      <article class="funcion caja"><h3>Nauta en un toque</h3><p>Guarda tus cuentas Nauta y conéctate a la Wi-Fi de ETECSA. Mira el tiempo que te queda y cierra la sesión para no gastar.</p></article>
       <article class="funcion caja"><h3>Avisos que tú eliges</h3><p>El día de recarga, saldo bajo y paquete a punto de vencer. Nunca consulto sola: uso lo que ya te respondió ETECSA.</p></article>
-      <article class="funcion caja"><h3>Fácil de leer</h3><p>Modo sencillo con botones grandes, letra grande, negro puro, widgets y ayuda sin internet.</p></article>
+      <article class="funcion caja"><h3>Fácil de leer</h3><p>Todo ordenado en listas claras. Modo sencillo con botones grandes, letra grande, tema claro u oscuro con negro puro, widgets y ayuda sin internet.</p></article>
     </div>
   </div>
 </section>
@@ -87,12 +92,15 @@
 <section id="capturas">
   <div class="envoltura">
     <div class="titulo"><span class="sprite s-reposo" aria-hidden="true"></span><h2>Así me veo</h2></div>
-    <div class="pantallas" style="margin-top:0">
-      <figure class="telefono"><img src="img/inicio.png" width="200" height="413" loading="lazy" alt="Inicio: tarjeta de saldo principal con datos, minutos y SMS, y accesos rápidos"><figcaption>Inicio</figcaption></figure>
-      <figure class="telefono"><img src="img/comprar.png" width="200" height="375" loading="lazy" alt="Comprar planes: paquetes combinados con su precio en CUP"><figcaption>Comprar</figcaption></figure>
-      <figure class="telefono"><img src="img/nauta-conectado.png" width="200" height="400" loading="lazy" alt="Nauta conectada: aro con el tiempo restante y botón para cerrar la sesión"><figcaption>Nauta</figcaption></figure>
+    <div class="pantallas" style="margin-top:0" tabindex="0" role="group" aria-label="Capturas de la app">
+      <figure class="telefono"><img src="img/inicio.webp" width="200" height="444" loading="lazy" alt="Inicio: tarjeta de saldo principal con el bono, datos, minutos y SMS, y accesos rápidos de un toque y la barra inferior flotante"><figcaption>Inicio</figcaption></figure>
+      <figure class="telefono"><img src="img/comprar.webp" width="200" height="444" loading="lazy" alt="Comprar planes: lista de paquetes combinados y de datos con su precio en CUP"><figcaption>Comprar</figcaption></figure>
+      <figure class="telefono"><img src="img/nauta-conectado.webp" width="200" height="444" loading="lazy" alt="Nauta conectada: tiempo restante, cuenta en uso y botón para cerrar la sesión"><figcaption>Nauta</figcaption></figure>
+      <figure class="telefono"><img src="img/historial.webp" width="200" height="444" loading="lazy" alt="Historial: gráfico del mes, en qué se va el saldo y los últimos movimientos"><figcaption>Historial</figcaption></figure>
+      <figure class="telefono"><img src="img/mas.webp" width="200" height="444" loading="lazy" alt="Más: lista con todos los apartados de la app, cada uno en su pantalla"><figcaption>Más</figcaption></figure>
+      <figure class="telefono"><img src="img/inicio-claro.webp" width="200" height="444" loading="lazy" alt="Inicio con el tema claro"><figcaption>Tema claro</figcaption></figure>
     </div>
-    <p class="nota">Capturas con datos de ejemplo.</p>
+    <p class="nota">Capturas de la versión 1.7.0 con datos de ejemplo.</p>
   </div>
 </section>
 
@@ -112,12 +120,12 @@
   <div class="envoltura">
     <div class="titulo"><span class="sprite s-buscar" aria-hidden="true"></span><h2>Preguntas frecuentes</h2></div>
     <div class="faq">
-      <details><summary>¿Es seguro instalarla?</summary><p>Sí. El código es abierto y cualquiera puede revisarlo. Como no está en Google Play, Play Protect puede avisarte de que es una app desconocida: toca <strong>«Más detalles»</strong> y luego <strong>«Instalar de todas formas»</strong>. Descárgala solo desde esta página o desde nuestro GitHub.</p><p>Si sabes comprobarlo, esta es la huella SHA-256 del certificado de firma, la misma en todas las versiones:</p><p><code class="huella">75:36:28:EA:89:56:DA:65:69:61:CE:42:7A:68:FA:DD:5D:31:91:34:0B:7C:53:4F:37:52:6B:A4:E6:C2:FF:A5</code></p><p>Y este es el código SHA-256 del archivo ARVIKO-Connect-1.0.0.apk:</p><p><code class="huella">bdb5367ff47b7c472fbad589e4456c526d44965b22851bed5555b8d9791a2472</code></p></details>
+      <details><summary>¿Es seguro instalarla?</summary><p>Sí. El código es abierto y cualquiera puede revisarlo. Como no está en Google Play, Play Protect puede avisarte de que es una app desconocida: toca <strong>«Más detalles»</strong> y luego <strong>«Instalar de todas formas»</strong>. Descárgala solo desde esta página o desde nuestro GitHub.</p><p>Si sabes comprobarlo, esta es la huella SHA-256 del certificado de firma, la misma en todas las versiones:</p><p><code class="huella">75:36:28:EA:89:56:DA:65:69:61:CE:42:7A:68:FA:DD:5D:31:91:34:0B:7C:53:4F:37:52:6B:A4:E6:C2:FF:A5</code></p><p>Y este es el código SHA-256 del archivo ARVIKO-Connect-1.7.0.apk:</p><p><code class="huella">521c41e54746aec156b93f6ac90593793b20af06dfc84b942af0f1aaed9b0ac8</code></p></details>
       <details><summary>¿ARVIKO puede comprar sin que yo quiera?</summary><p>No. Primero confirmas en ARVIKO y luego ETECSA te pregunta «Marque 1 para confirmar». Si no marcas 1, no se compra. Las compras y transferencias nunca se repiten solas.</p></details>
       <details><summary>¿Cuesta algo?</summary><p>ARVIKO Connect es sin costo y no tiene anuncios. Lo que compras lo cobra ETECSA de tu saldo, al precio que te dice ETECSA antes de confirmar.</p></details>
       <details><summary>¿Qué permisos pide?</summary><p>Cada permiso se pide cuando usas la función que lo necesita: <strong>teléfono</strong> para las consultas, <strong>ubicación</strong> porque Android la exige para leer el nombre de la Wi-Fi (no se guarda ni se envía), <strong>notificaciones</strong> para los avisos e <strong>internet</strong> solo para Nauta y el aviso de versión nueva. No lee tus SMS ni tu agenda.</p></details>
       <details><summary>¿Dónde quedan mis cuentas Nauta?</summary><p>Solo en tu teléfono, con la contraseña cifrada. Al actualizar se conservan. Para pasarlas a otro teléfono, usa la copia cifrada con contraseña.</p></details>
-      <details><summary>Encontré un error, ¿qué hago?</summary><p>Escríbenos a <a href="mailto:arviko.app@gmail.com?subject=Reporte%20ARVIKO%20Connect">arviko.app@gmail.com</a> contando qué pasó y el modelo de tu teléfono. En Ajustes puedes copiar el «Registro técnico» para mandarlo.</p></details>
+      <details><summary>Encontré un error, ¿qué hago?</summary><p>Escríbenos a <a href="mailto:arviko.app@gmail.com?subject=Reporte%20ARVIKO%20Connect">arviko.app@gmail.com</a> contando qué pasó y el modelo de tu teléfono. En Más → Información y códigos puedes copiar el «Registro técnico» para mandarlo.</p></details>
     </div>
   </div>
 </section>
@@ -127,7 +135,7 @@
     <div class="titulo"><span class="sprite s-candado" aria-hidden="true"></span><h2>Tus cosas, en tu teléfono</h2></div>
     <ul>
       <li><strong>Sin servidor.</strong> Sin cuentas, sin analítica, sin anuncios.</li>
-      <li><strong>Contraseñas Nauta cifradas</strong> con el almacén seguro de Android. Solo van al portal oficial de ETECSA cuando tocas «Autenticar».</li>
+      <li><strong>Contraseñas Nauta cifradas</strong> con el almacén seguro de Android. Solo van al portal oficial de ETECSA cuando tocas «Conectar».</li>
       <li><strong>Nada sin tu toque.</strong> Nunca envío consultas, compras ni transferencias sola.</li>
       <li><strong>PIN o huella</strong> para abrir la app, y copia de seguridad con contraseña.</li>
       <li><strong>Código abierto.</strong> Cualquiera puede revisar cómo funciono por dentro.</li>

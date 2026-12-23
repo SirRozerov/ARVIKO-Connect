@@ -40,11 +40,12 @@ aapt2 dump badging app/build/outputs/apk/release/app-release.apk | head -3      
 
 1. Instalar el APK anterior; crear una cuenta Nauta con contraseña, cambiar un ajuste, hacer una consulta.
 2. `adb install -r` del APK nuevo (encima, sin desinstalar).
-3. Abrir: la cuenta sigue y «Autenticar» funciona sin escribir la contraseña; ajustes e historial siguen.
+3. Abrir: la cuenta sigue y «Conectar» funciona sin escribir la contraseña; ajustes e historial siguen.
 
 ## Después
 
 - [ ] Apuntar el `versionCode` entregado en `app/ultimo-version-code-entregado.txt` y hacer commit.
 - [ ] Publicar `version.json` con el `versionCode` nuevo (aviso de versión dentro de la app).
+- [ ] Actualizar `lanzamiento/connect/` (página, `version.json` y fotos), el README, las fotos de `img/` y la web (`connect/` en ARVIKO-Web: versión, tamaño, sha256 en Preguntas, `version.json`, fotos) para que ninguna quede con la versión anterior.
 - [ ] Copias de Google y paso a otro teléfono: desactivados a propósito (`allowBackup=false` y
       `reglas_extraccion.xml`). Las contraseñas no salen del teléfono. Actualizar NO depende de eso.

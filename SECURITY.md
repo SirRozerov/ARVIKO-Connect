@@ -15,4 +15,8 @@ Respondemos en un máximo de **72 horas**. Publicamos el aviso cuando la correcc
 
 ## Verificar que tu APK es auténtico
 
-Las versiones oficiales se publican solo en la web del proyecto, en GitHub Releases y, si procede, en F-Droid. Todas van firmadas con la misma clave. La huella SHA-256 del certificado se publicará aquí con la primera versión.
+Las versiones oficiales se publican solo en la web del proyecto, en GitHub Releases y, si procede, en F-Droid. Todas van firmadas con la misma clave. Huella SHA-256 del certificado de firma:
+
+`75:36:28:EA:89:56:DA:65:69:61:CE:42:7A:68:FA:DD:5D:31:91:34:0B:7C:53:4F:37:52:6B:A4:E6:C2:FF:A5`
+
+Se comprueba con `apksigner verify --print-certs ARVIKO-Connect-X.Y.Z.apk`.
