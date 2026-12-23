@@ -230,7 +230,7 @@ class InicioTest {
         regla.mainClock.autoAdvance = true
         regla.waitForIdle()
         regla.mainClock.autoAdvance = false
-        regla.onNodeWithText("Transferir").performScrollTo().performClick()
+        regla.onNodeWithText("Transferir saldo").performScrollTo().performClick()
         regla.mainClock.autoAdvance = true
         regla.waitUntil(5_000) { regla.onAllNodesWithText("Número Cubacel").fetchSemanticsNodes().isNotEmpty() }
         regla.mainClock.autoAdvance = false

@@ -638,7 +638,7 @@ private val AZUL_HONDO = androidx.compose.ui.graphics.Color(0xFF0A3FA8)
 private val CIAN = androidx.compose.ui.graphics.Color(0xFF1BFBFD)
 private val TURQUESA = androidx.compose.ui.graphics.Color(0xFF5EF0E6)
 private val BLANCO = androidx.compose.ui.graphics.Color.White
-private val ROJO_CIERRE = androidx.compose.ui.graphics.Color(0xFFC62828)
+internal val ROJO_CIERRE = androidx.compose.ui.graphics.Color(0xFFC62828)
 private val BLANCO_SUAVE = androidx.compose.ui.graphics.Color(0xFFD5E2FF)
 
 /** Contador: solo este texto se recompone cada segundo. [hasta]: cuenta atrás; [desde]: lo que llevas. */

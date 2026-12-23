@@ -145,7 +145,7 @@ fun PantallaComprar(relleno: PaddingValues, modifier: Modifier = Modifier) {
             start = relleno.calculateStartPadding(LayoutDirection.Ltr), end = relleno.calculateEndPadding(LayoutDirection.Ltr),
             top = relleno.calculateTopPadding(), bottom = if (plan == null) abajo else 8.dp),
             verticalArrangement = Arrangement.spacedBy(e.s)) {
-            item { Column {
+            item { Column(verticalArrangement = Arrangement.spacedBy(e.s)) {
                 if (t != null && (t.sims.size > 1 || (t.hayVariasRanuras && !t.puedeListarSims))) ElegirSim(t)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(e.s)) {
                     FiltroPlan.entries.forEach { f ->

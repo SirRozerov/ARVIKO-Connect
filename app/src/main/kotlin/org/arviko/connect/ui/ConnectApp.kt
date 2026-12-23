@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -154,11 +155,11 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
         ) { relleno ->
             val e = ConnectTheme.espaciado
             // El fondo va dentro de la fuente: sin él la capa desenfocada es transparente a trozos y se lee el texto nítido de debajo.
-            Box(Modifier.fillMaxSize().then(if (apariencia.cristal) Modifier.comoFuenteDeCristal(fuenteCristal).background(MaterialTheme.colorScheme.background) else Modifier)) {
+            val cielo = pestana == Pestana.INICIO && seccion == null
+            Box(Modifier.fillMaxSize().then(if (cielo) Modifier.background(MaterialTheme.colorScheme.background).estrellasDeFondo(MaterialTheme.colorScheme.background.luminance() < 0.2f, WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current).toFloat(), with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }) else Modifier).then(if (apariencia.cristal) Modifier.comoFuenteDeCristal(fuenteCristal).background(MaterialTheme.colorScheme.background) else Modifier)) {
             Column(Modifier.fillMaxSize().halo(org.arviko.connect.core.designsystem.esNegroPuro()).statusBarsPadding().sinBotonesDeAndroidALosLados()) {
                 BarraSuperior(pestana, seccion?.titulo ?: apartadoVisible, { moverMenu(true) }, { if (seccion != null) seccion = null else apartado = null }) {
-                    if (pestana == Pestana.INICIO) AccionesInicio()
-                    if (pestana == Pestana.MAS) androidx.compose.material3.IconButton(onClick = { buscando = !buscando }, modifier = Modifier.pulsable()) {
+                                        if (pestana == Pestana.MAS) androidx.compose.material3.IconButton(onClick = { buscando = !buscando }, modifier = Modifier.pulsable()) {
                         Icon(Iconos.Buscar, contentDescription = "Buscar un ajuste", modifier = Modifier.size(22.dp))
                     }
                 }
@@ -171,7 +172,7 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
                     val s = SeccionMenu.entries.firstOrNull { it.name == clave }
                     if (s != null) PaginaSeccion(s, margen.verticalScroll(rememberScrollState()).padding(interior))
                     else when (Pestana.valueOf(clave.substringBefore('/'))) {
-                        Pestana.INICIO -> PantallaInicio({ pestana = it }, margen.verticalScroll(rememberScrollState()).abrirMenuDeslizando { moverMenu(true) }.padding(interior), { seccion = it })
+                        Pestana.INICIO -> PantallaInicio({ pestana = it }, margen.verticalScroll(rememberScrollState()).abrirMenuDeslizando { moverMenu(true) }.padding(interior))
                         Pestana.COMPRAR -> PantallaComprar(interior, margen)
                         Pestana.MAS -> PantallaAjustes(apariencia, cambiarApariencia, margen.verticalScroll(rememberScrollState()).padding(interior),
                             clave.substringAfter('/', "").ifEmpty { null }, { apartado = it }, buscando)
@@ -181,7 +182,7 @@ fun ConnectApp(pestanaInicial: Pestana = Pestana.INICIO, aparienciaInicial: Ajus
             }
             }
         }
-        if (!menu.isOpen) BordeMenu({ moverMenu(true) }, Modifier.align(Alignment.CenterStart).padding(bottom = 80.dp))
+        if (!menu.isOpen) BordeMenu({ moverMenu(true) }, Modifier.align(Alignment.CenterStart).padding(bottom = 120.dp))
         }
         }
         }
@@ -222,15 +223,24 @@ private fun BarraSuperior(pestana: Pestana, tituloAbierto: String?, abrirMenu: (
         } else androidx.compose.material3.IconButton(onClick = volver, modifier = Modifier.pulsable()) {
             Icon(Iconos.Atras, contentDescription = "Volver")
         }
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(tituloAbierto ?: if (pestana == Pestana.INICIO) "Tu línea" else pestana.titulo, style = MaterialTheme.typography.titleLarge,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() })
-            if (tituloAbierto == null) Text(detalleCabecera(pestana), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1,
+        val titulo = tituloAbierto ?: if (pestana == Pestana.INICIO) "Tu línea hoy" else pestana.titulo
+        val detalle = if (tituloAbierto == null) detalleCabecera(pestana) else ""
+        val apilado = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+        // Con letra muy grande el detalle («SIM 1 · Principal») no cabe al lado del título y se cortaba: baja a su línea.
+        val textoTitulo: @Composable () -> Unit = { Text(titulo, style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() }) }
+        if (apilado) Column(Modifier.weight(1f)) {
+            textoTitulo()
+            if (detalle.isNotEmpty()) Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        } else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            textoTitulo()
+            if (detalle.isNotEmpty()) Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
         }
         if (tituloAbierto == null) acciones()
-        ArvikoCabecera(pestana)
+        if (pestana != Pestana.INICIO) ArvikoCabecera(pestana)
     }
 }
 
@@ -238,7 +248,8 @@ private fun BarraSuperior(pestana: Pestana, tituloAbierto: String?, abrirMenu: (
 private fun detalleCabecera(pestana: Pestana): String {
     val contexto = androidx.compose.ui.platform.LocalContext.current
     return when (pestana) {
-        Pestana.INICIO, Pestana.COMPRAR -> LocalTelefonia.current?.let { t -> t.sim?.let { org.arviko.connect.datos.SimsPersonales.etiqueta(contexto, it, t.sims.size > 1) } }.orEmpty()
+        Pestana.INICIO -> saludoDeLaHora(androidx.compose.runtime.remember { java.time.LocalTime.now().hour })
+        Pestana.COMPRAR -> LocalTelefonia.current?.let { t -> t.sim?.let { org.arviko.connect.datos.SimsPersonales.etiqueta(contexto, it, t.sims.size > 1) } }.orEmpty()
         Pestana.NAUTA -> "Wi-Fi y Hogar"
         Pestana.MAS -> "versión ${org.arviko.connect.BuildConfig.VERSION_NAME}"
     }
@@ -249,37 +260,49 @@ private fun BarraInferior(actual: Pestana?, alElegir: (Pestana) -> Unit) {
     val c = MaterialTheme.colorScheme
     val quieta = org.arviko.connect.core.designsystem.sinAnimaciones()
     val vidrio = cristalActivo()
-    val linea = c.outlineVariant
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()
-        .then(if (vidrio) Modifier.cristal(androidx.compose.ui.graphics.RectangleShape, conFondo = true) else Modifier.background(c.background))
-        .drawBehind { drawRect(linea, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
-        .navigationBarsPadding()) {
-        val ancho = maxWidth / Pestana.entries.size
-        val indice = actual?.ordinal ?: -1
-        val destinoX = with(androidx.compose.ui.platform.LocalDensity.current) { (ancho * indice.coerceAtLeast(0) + (ancho - ANCHO_PILDORA) / 2).toPx() }
-        // La píldora se mueve solo en graphicsLayer: no vuelve a medir la barra.
-        val x by androidx.compose.animation.core.animateFloatAsState(destinoX,
-            if (quieta) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f), label = "píldora")
-        val visible by androidx.compose.animation.core.animateFloatAsState(if (indice >= 0) 1f else 0f,
-            if (quieta) androidx.compose.animation.core.snap() else tween(180), label = "píldora-visible")
-        Box(Modifier.padding(top = 7.dp).size(ANCHO_PILDORA, 28.dp).graphicsLayer { translationX = x; alpha = visible }
-            .background(org.arviko.connect.core.designsystem.Marca.Azul, RoundedCornerShape(50)))
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
-            Pestana.entries.forEach { p ->
-                val elegida = p == actual
-                val tinta by androidx.compose.animation.animateColorAsState(if (elegida) androidx.compose.ui.graphics.Color.White else c.onSurfaceVariant,
-                    if (quieta) androidx.compose.animation.core.snap() else tween(180), label = "icono")
-                Column(Modifier.weight(1f).heightIn(min = 56.dp).selectable(elegida, interactionSource = null, indication = null, role = Role.Tab,
-                    onClick = { alElegir(p) }).pulsable().padding(top = 7.dp, bottom = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(ANCHO_PILDORA, 28.dp), contentAlignment = Alignment.Center) {
-                        Icon(p.icono, contentDescription = null, tint = tinta, modifier = Modifier.size(21.dp))
+    val forma = RoundedCornerShape(50)
+    val azul = org.arviko.connect.core.designsystem.Marca.Azul
+    Box(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to c.background.copy(alpha = 0f), 0.14f to c.background.copy(alpha = 0.97f), 0.3f to c.background))
+        .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        // Cuatro pestañas en una píldora no caben con letra 2.0: la barra se queda en 1.3, el resto de la app sigue la letra elegida.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, 1.3f))) {
+        androidx.compose.material3.Surface(Modifier.fillMaxWidth().widthIn(max = 520.dp).cristal(forma, conFondo = true), shape = forma,
+            color = if (vidrio) androidx.compose.ui.graphics.Color.Transparent else c.surfaceContainer,
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant.copy(alpha = 0.8f)), shadowElevation = if (vidrio) 0.dp else 12.dp) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(6.dp)) {
+                val hueco = 4.dp
+                val ancho = (maxWidth - hueco * (Pestana.entries.size - 1)) / Pestana.entries.size
+                val indice = actual?.ordinal ?: -1
+                val destinoX = with(androidx.compose.ui.platform.LocalDensity.current) { ((ancho + hueco) * indice.coerceAtLeast(0)).toPx() }
+                val x by androidx.compose.animation.core.animateFloatAsState(destinoX,
+                    if (quieta) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f), label = "píldora")
+                val visible by androidx.compose.animation.core.animateFloatAsState(if (indice >= 0) 1f else 0f,
+                    if (quieta) androidx.compose.animation.core.snap() else tween(180), label = "píldora-visible")
+                Box(Modifier.matchParentSize()) {
+                    Box(Modifier.width(ancho).fillMaxHeight().graphicsLayer { translationX = x; alpha = visible }
+                        .then(if (quieta) Modifier else Modifier.shadow(8.dp, forma, ambientColor = azul, spotColor = azul))
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(org.arviko.connect.core.designsystem.Marca.AzulClaro, azul)), forma))
+                }
+                Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(hueco)) {
+                    Pestana.entries.forEach { p ->
+                        val elegida = p == actual
+                        Box(Modifier.weight(1f).heightIn(min = 54.dp).clip(forma).selectable(elegida, role = Role.Tab, onClick = { alElegir(p) }).pulsable(),
+                            contentAlignment = Alignment.Center) {
+                            val color = if (elegida) androidx.compose.ui.graphics.Color.White else c.onSurfaceVariant
+                            Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(p.icono, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                                Text(p.titulo, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, softWrap = false,
+                                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp,
+                                        maxFontSize = MaterialTheme.typography.labelSmall.fontSize, stepSize = 0.5.sp),
+                                    fontWeight = if (elegida) androidx.compose.ui.text.font.FontWeight.Bold else null)
+                            }
+                        }
                     }
-                    Text(p.titulo, style = MaterialTheme.typography.labelSmall, color = if (elegida) c.onBackground else c.onSurfaceVariant, maxLines = 1, softWrap = false,
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp,
-                            maxFontSize = MaterialTheme.typography.labelSmall.fontSize, stepSize = 0.5.sp),
-                        fontWeight = if (elegida) androidx.compose.ui.text.font.FontWeight.Bold else null, modifier = Modifier.padding(top = 2.dp))
                 }
             }
+        }
         }
     }
 }

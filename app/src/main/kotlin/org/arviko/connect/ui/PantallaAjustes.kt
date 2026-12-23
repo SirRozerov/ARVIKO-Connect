@@ -659,7 +659,7 @@ internal fun ElegirTraje(logros: Set<org.arviko.connect.datos.Logro>) {
             val libre = org.arviko.connect.datos.Trajes.desbloqueado(t, logros)
             val puesto = t == actual
             val falta = org.arviko.connect.datos.Trajes.logroDe(t)?.titulo
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width((96 * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)).dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (puesto) cs.primaryContainer else cs.surfaceContainerHigh)
                 .selectable(selected = puesto, enabled = libre, role = androidx.compose.ui.semantics.Role.RadioButton) {

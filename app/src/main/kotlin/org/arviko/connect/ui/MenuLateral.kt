@@ -81,13 +81,16 @@ fun ContenidoMenu(pestana: Pestana, seccion: SeccionMenu?, alElegirPestana: (Pes
             SeccionMenu.entries.forEachIndexed { i, s ->
                 FilaMenu(s.titulo, s.icono, seccion == s, Modifier.aparecerCuando(abierto, i + 3)) { alElegirSeccion(s) }
             }
-            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 6.dp).aparecerCuando(abierto, 9), color = MaterialTheme.colorScheme.outlineVariant)
             Text("Se abren en tu navegador", style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, bottom = 2.dp))
-            listOfNotNull(urls["etecsa"]?.let { "Portal ETECSA" to it.url }, urls["portal_nauta"]?.let { "Portal Nauta" to it.url }).forEach { (nombre, url) ->
-                FilaMenu(nombre, Iconos.Web, false) { abrirOficial(c, url) }
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, bottom = 2.dp).aparecerCuando(abierto, 9))
+            val externas = listOfNotNull(urls["etecsa"]?.let { "Portal ETECSA" to it.url }, urls["portal_nauta"]?.let { "Portal Nauta" to it.url }) +
+                ("Código en GitHub" to org.arviko.connect.acerca.Enlaces.GITHUB)
+            externas.forEachIndexed { i, (nombre, url) ->
+                FilaMenu(nombre, if (nombre.startsWith("Código")) Iconos.Github else Iconos.Web, false, Modifier.aparecerCuando(abierto, 9 + i)) {
+                    if (nombre.startsWith("Código")) abrirWeb(c, url) else abrirOficial(c, url)
+                }
             }
-            FilaMenu("Código en GitHub", Iconos.Github, false) { abrirWeb(c, org.arviko.connect.acerca.Enlaces.GITHUB) }
         }
     }
 }

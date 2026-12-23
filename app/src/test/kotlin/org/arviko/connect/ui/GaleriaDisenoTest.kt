@@ -147,7 +147,7 @@ class GaleriaDisenoTest {
 
     @Test fun hojas() {
         abrir(Pestana.INICIO); esperar("297 MB")
-        regla.onNodeWithText("Transferir").performClick()
+        regla.onNodeWithText("Transferir saldo").performClick()
         esperar("Número Cubacel")
         val dir = File(System.getProperty("capturas.dir") ?: "build/capturas", "diseno").apply { mkdirs() }
         val raices = regla.onAllNodes(androidx.compose.ui.test.isRoot())

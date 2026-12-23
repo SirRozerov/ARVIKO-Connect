@@ -552,23 +552,30 @@ fun ConTelefonia(contenido: @Composable () -> Unit) {
 
 /** Las SIM para elegir; con dos ranuras y sin permiso, un botón para pedirlo. */
 @Composable
-fun ElegirSim(t: Telefonia) {
+fun ElegirSim(t: Telefonia, conTexto: Boolean = false) {
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { t.refrescarSims() }
     val contexto = androidx.compose.ui.platform.LocalContext.current
     @Suppress("UNUSED_VARIABLE") val v = org.arviko.connect.datos.SimsPersonales.version
     var editando by remember { mutableStateOf<org.arviko.connect.telefonia.Sim?>(null) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val textoCabe = conTexto && maxWidth >= 400.dp
+    // Con letra grande las dos SIM no caben en una fila: se desliza en vez de cortar el nombre.
+    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         t.sims.forEach { s ->
             FilterChip(selected = s.subId == t.sim?.subId, onClick = { t.elegir(s) },
-                label = { Text(org.arviko.connect.datos.SimsPersonales.etiqueta(contexto, s, t.sims.size > 1).removePrefix("SIM "),
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                label = { Text(org.arviko.connect.datos.SimsPersonales.etiqueta(contexto, s, t.sims.size > 1).removePrefix("SIM "), maxLines = 1) },
                 leadingIcon = { PuntoSim(s) },
-                modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp).testTag("sim-${s.ranura}").pulsable())
+                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = AZUL_BOTON,
+                    selectedLabelColor = androidx.compose.ui.graphics.Color.White),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("sim-${s.ranura}").pulsable())
         }
-        if (t.sims.size > 1) androidx.compose.material3.IconButton(onClick = { editando = t.sim }, modifier = Modifier.size(48.dp).pulsable()) {
+        if (t.sims.size > 1 && textoCabe) TextButton(onClick = { editando = t.sim }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {
+            Text("Nombre y color", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+        } else if (t.sims.size > 1) androidx.compose.material3.IconButton(onClick = { editando = t.sim }, modifier = Modifier.size(48.dp).pulsable()) {
             androidx.compose.material3.Icon(org.arviko.connect.core.designsystem.Iconos.Ajustes, "Nombre y color",
                 tint = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         }
+    }
     }
     if (t.hayVariasRanuras && !t.puedeListarSims) {
         TextButton(onClick = { permiso.launch(Manifest.permission.READ_PHONE_STATE) }, modifier = Modifier.heightIn(min = 48.dp).pulsable()) {

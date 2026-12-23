@@ -85,7 +85,7 @@ fun proximosDias(ultimas: Map<String, ConsultaGuardada>, recargaDesde: LocalDate
         principalDe(tipo, c.respuesta, c.fechaMs)?.vence?.let { Proximo(titulo, it, c.fechaMs) }
     } + listOfNotNull(
         ultimas[TipoConsulta.SALDO.name]?.let { c -> org.arviko.connect.datos.Alertas.lineaActivaHasta(c.respuesta)?.let { Proximo("Vence tu línea", it, c.fechaMs) } },
-        recargaDesde?.let { Proximo("Ya puedes recargar", it, null) },
+        recargaDesde?.let { Proximo(if (it.isAfter(hoy)) "Podrás recargar" else "Ya puedes recargar", it, null) },
     )
     return lista.filter { !it.fecha.isBefore(hoy) && !it.fecha.isAfter(hoy.plusDays(dias)) }.sortedWith(compareBy({ it.fecha }, { it.titulo }))
 }

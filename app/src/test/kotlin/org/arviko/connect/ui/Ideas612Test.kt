@@ -69,7 +69,8 @@ class Ideas612Test {
                 respuesta = "Saldo: 30.00 CUP. Linea activa hasta 13-12-26.", fechaMs = ms(hoy.minusDays(2))),
         )
         val l = proximosDias(ultimas, hoy.plusDays(1), hoy)
-        assertEquals(listOf("Ya puedes recargar", "Vence tu línea"), l.map { it.titulo })
+        assertEquals(listOf("Podrás recargar", "Vence tu línea"), l.map { it.titulo })
+        assertEquals("Ya puedes recargar", proximosDias(ultimas, hoy, hoy).first().titulo)
         assertEquals("mañana", cuandoTexto(l[0].fecha, hoy))
         assertEquals("en 2 días · 13 dic 2026", cuandoTexto(l[1].fecha, hoy))
         assertTrue(proximosDias(ultimas, hoy.minusDays(1), hoy.plusDays(5)).isEmpty())

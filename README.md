@@ -34,7 +34,7 @@ Es **sin costo**, no tiene anuncios ni cuentas, y **todo se queda en tu teléfon
 ## Capturas
 
 <div align="center">
-<img src="img/inicio.png" width="220" alt="Inicio: tarjeta de saldo principal con el bono, datos, minutos y SMS, y accesos rápidos en dos columnas">
+<img src="img/inicio.png" width="220" alt="Inicio: tarjeta de saldo principal con el bono, datos, minutos y SMS, y accesos rápidos de un toque y la barra inferior flotante">
 <img src="img/comprar.png" width="220" alt="Comprar planes: lista de paquetes combinados y de datos con su precio en CUP">
 <img src="img/nauta-conectado.png" width="220" alt="Nauta conectada: tiempo restante, cuenta en uso y botón para cerrar la sesión">
 
@@ -44,7 +44,7 @@ Es **sin costo**, no tiene anuncios ni cuentas, y **todo se queda en tu teléfon
 <img src="img/mas.png" width="220" alt="Más: lista con todos los apartados de la app, cada uno en su pantalla">
 <img src="img/inicio-claro.png" width="220" alt="Inicio con el tema claro">
 
-<sub>Historial · Más · Tema claro. Capturas de la 1.6.0 con <b>datos de ejemplo</b>.</sub>
+<sub>Historial · Más · Tema claro. Capturas de la 1.7.0 con <b>datos de ejemplo</b>.</sub>
 </div>
 
 ## Qué hace

@@ -73,7 +73,7 @@ fun Modifier.aparecerCuando(visible: Boolean, indice: Int): Modifier {
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
         avance.snapTo(0f)
-        delay(40L * indice.coerceIn(0, 7))
+        delay(35L * indice.coerceIn(0, 12))
         avance.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
     }
     return graphicsLayer { alpha = avance.value; translationX = (1f - avance.value) * -16f * density }
